@@ -17,7 +17,7 @@ const KINDS: [DrawKind, string][] = [
 export function ToolOptions() {
   const { ui } = useContext(SessionContext);
   return (
-    <Show when={ui.tool() === "wall"}>
+    <Show when={ui.tool() === "wall" || ui.tool() === "room"}>
       {/* biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset */}
       <div class="tool-options" role="group" aria-label="Tool options">
         <label class="place-pick" title="Automatic: exterior walls outdoors, interior ones inside">
