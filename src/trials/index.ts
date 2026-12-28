@@ -3,6 +3,7 @@
 const TRIALS: Record<string, (root: HTMLElement) => unknown> = {
   house: async (root) => (await import("./houseTrial.ts")).houseTrial(root),
   plan: async (root) => (await import("./planTrial.tsx")).planTrial(root),
+  print: async (root) => (await import("./printTrial.tsx")).printTrial(root),
   roofs: async (root) => (await import("./roofTrial.ts")).roofTrial(root),
 };
 
