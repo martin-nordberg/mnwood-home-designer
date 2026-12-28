@@ -23,6 +23,7 @@ import {
   DimProperties,
   ItemProperties,
   ManualDimProperties,
+  ManyProperties,
   NoteProperties,
   OpeningProperties,
   RoomProperties,
@@ -48,9 +49,7 @@ export function PropertiesPane() {
     <div class="props">
       <Switch fallback={<DesignProperties />}>
         <Match when={selection.items().length > 1}>
-          <Section title={`${selection.items().length} items`}>
-            <p class="prop-empty">Select one item to see its properties.</p>
-          </Section>
+          <ManyProperties items={selection.items()} />
         </Match>
         <Match when={one("site")}>
           <SiteProperties />

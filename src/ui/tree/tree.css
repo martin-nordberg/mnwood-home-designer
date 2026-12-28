@@ -88,3 +88,7 @@
   font-weight: 600;
   color: var(--text-strong);
 }
+
+.tree-row.folder .tree-name {
+  color: var(--text-muted);
+}

@@ -569,3 +569,135 @@ export function ItemProperties(props: { item: Of<"item"> }) {
     </Show>
   );
 }
+
+/** What several values are together: NaN, which shows as an empty box, if they differ. */
+const shared = (list: number[]) =>
+  list.every((v) => Math.abs(v - (list[0] as number)) < 0.001) ? (list[0] as number) : Number.NaN;
+const sharedKind = <T extends string>(list: T[]): T | "" =>
+  list.every((v) => v === list[0]) ? (list[0] as T) : "";
+
+/** Several walls, or several openings, of one level: what they have in common [UI-06]. */
+export function ManyProperties(props: { items: readonly SelItem[] }) {
+  const edit = useEdit();
+  const same = (kind: "wall" | "opening") => {
+    const list = props.items.flatMap((s) =>
+      (s.kind === "wall" || s.kind === "opening") && s.kind === kind ? [s] : [],
+    );
+    const [first] = list;
+    return first && list.length === props.items.length && list.every((s) => s.level === first.level)
+      ? list
+      : undefined;
+  };
+  const first = () => (same("wall") ?? same("opening"))?.[0] ?? { building: "", level: "" };
+  const { at, level } = useLevel(first);
+  const ids = () => props.items.flatMap((s) => ("id" in s ? [s.id] : []));
+  const walls = () => (same("wall") ? ids().flatMap((id) => level()?.walls[id] ?? []) : []);
+  const openings = () =>
+    same("opening") ? ids().flatMap((id) => level()?.openings[id] ?? []) : [];
+  const wallEdits = (key: "thickness" | "height") => {
+    const args = (v: number) => ({ ...at(), ids: ids(), [key]: v });
+    return {
+      onPreview: (v: number) => edit.preview(updateWall, args(v)),
+      onCommit: (v: number) => edit.run(updateWall, args(v)),
+      onCancel: edit.cancel,
+    };
+  };
+  const openingEdits = (key: "width" | "height" | "sill") => {
+    const args = (v: number) => ({ ...at(), ids: ids(), change: { [key]: v } });
+    return {
+      onPreview: (v: number) => edit.preview(updateOpening, args(v)),
+      onCommit: (v: number) => edit.run(updateOpening, args(v)),
+      onCancel: edit.cancel,
+    };
+  };
+  /** Doors stay doors, and windows windows. */
+  const types = (): readonly OpeningType[] =>
+    openings().every((o) => isWindow(o.type))
+      ? WINDOW_TYPES
+      : openings().every((o) => !isWindow(o.type))
+        ? [...DOOR_TYPES, "cased"]
+        : [];
+  return (
+    <Section
+      title={`${props.items.length} ${walls().length ? "walls" : openings().length ? "openings" : "items"}`}
+    >
+      <Show when={walls().length}>
+        <Row label="Kind">
+          <Choice
+            label="Kind"
+            value={sharedKind(walls().map((w) => w.kind))}
+            options={WALL_KINDS.map((value) => ({
+              value,
+              label: value === "interior" ? "Interior wall" : WALL_NAMES[value],
+            }))}
+            onChange={(kind) => edit.run(updateWall, { ...at(), ids: ids(), kind })}
+          />
+        </Row>
+        <Row label="Thickness">
+          <MeasureInput
+            label="Thickness"
+            kind="thickness"
+            value={shared(walls().map(wallThickness))}
+            {...wallEdits("thickness")}
+          />
+        </Row>
+        <Show when={walls().every((w) => WALL_DEFAULTS[w.kind].height)}>
+          <Row label="Height">
+            <MeasureInput
+              label="Height"
+              kind="height"
+              value={shared(walls().map((w) => w.height ?? WALL_DEFAULTS[w.kind].height ?? 0))}
+              {...wallEdits("height")}
+            />
+          </Row>
+        </Show>
+      </Show>
+      <Show when={openings().length}>
+        <Show when={types().length}>
+          <Row label="Type">
+            <Choice
+              label="Type"
+              value={sharedKind(openings().map((o) => o.type))}
+              options={types().map((value) => ({ value, label: openingKind(value).name }))}
+              onChange={(type) =>
+                edit.run(updateOpening, { ...at(), ids: ids(), change: { type } })
+              }
+            />
+          </Row>
+        </Show>
+        <Row label="Width">
+          <MeasureInput
+            label="Width"
+            kind="opening"
+            value={shared(openings().map((o) => o.width))}
+            {...openingEdits("width")}
+          />
+        </Row>
+        <Row label="Height">
+          <MeasureInput
+            label="Height"
+            kind="opening"
+            value={shared(openings().map((o) => o.height))}
+            {...openingEdits("height")}
+          />
+        </Row>
+        <Show when={openings().every((o) => isWindow(o.type))}>
+          <Row label="Sill" hint="How high they start above the floor">
+            <MeasureInput
+              label="Sill height"
+              kind="opening"
+              min={0}
+              value={shared(openings().map((o) => o.sill))}
+              {...openingEdits("sill")}
+            />
+          </Row>
+        </Show>
+      </Show>
+      <Show when={!walls().length && !openings().length}>
+        <p class="prop-empty">
+          Select only walls, or only doors and windows, to change them together.
+        </p>
+      </Show>
+    </Section>
+  );
+}

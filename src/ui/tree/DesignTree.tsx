@@ -5,7 +5,7 @@
  */
 
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, Show, useContext } from "solid-js";
+import { createEffect, createSignal, For, Show, untrack, useContext } from "solid-js";
 import { renameItem } from "../../app/actions.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
@@ -39,6 +39,7 @@ function BuildingRow(props: { id: BuildingId }) {
       current={place().buildingId === props.id}
       rename
       count={levels().length}
+      holds={(s) => "building" in s && s.kind !== "building" && s.building === props.id}
     >
       <For each={levels()}>{(id) => <LevelRow building={props.id} id={id} />}</For>
     </Row>
@@ -53,9 +54,10 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
   const walls = () => Object.keys(level()?.walls ?? {});
   const openings = () => Object.keys(level()?.openings ?? {});
   const items = () => Object.keys(level()?.items ?? {});
-  const openingName = (id: string, i: number) => {
+  const inWall = (id: string) => openings().filter((o) => level()?.openings[o]?.host.wall === id);
+  const openingName = (id: string) => {
     const type = level()?.openings[id]?.type;
-    return type ? `${openingKind(type).name} ${i + 1}` : "";
+    return type ? `${openingKind(type).name} ${openings().indexOf(id) + 1}` : "";
   };
   const wallName = (id: string, i: number) => {
     const kind = level()?.walls[id]?.kind;
@@ -67,13 +69,8 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
       name={level()?.name ?? ""}
       current={place().levelId === props.id}
       rename
-      count={
-        (level()?.tracing ? 1 : 0) +
-        rooms().length +
-        walls().length +
-        openings().length +
-        items().length
-      }
+      count={(level()?.tracing ? 1 : 0) + rooms().length + walls().length + items().length}
+      holds={(s) => "level" in s && s.level === props.id && s.building === props.building}
     >
       <Show when={level()?.tracing}>
         <Row item={{ kind: "tracing", ...at() }} name="Tracing image" />
@@ -87,22 +84,102 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
           />
         )}
       </For>
-      <For each={walls()}>
-        {(id, i) => <Row item={{ kind: "wall", ...at(), id }} name={wallName(id, i())} />}
-      </For>
-      <For each={openings()}>
-        {(id, i) => <Row item={{ kind: "opening", ...at(), id }} name={openingName(id, i())} />}
-      </For>
-      <For each={items()}>
-        {(id) => (
-          <Row
-            item={{ kind: "item", ...at(), id }}
-            name={level()?.items[id]?.name || "Size rectangle"}
-            rename
-          />
-        )}
-      </For>
+      <Folder
+        name="Walls"
+        count={walls().length}
+        holds={(s) =>
+          (s.kind === "wall" || s.kind === "opening") &&
+          s.level === props.id &&
+          s.building === props.building
+        }
+      >
+        <For each={walls()}>
+          {(id, i) => (
+            <Row
+              item={{ kind: "wall", ...at(), id }}
+              name={wallName(id, i())}
+              count={inWall(id).length}
+              holds={(s) => s.kind === "opening" && inWall(id).includes(s.id)}
+              closed
+            >
+              <For each={inWall(id)}>
+                {(o) => <Row item={{ kind: "opening", ...at(), id: o }} name={openingName(o)} />}
+              </For>
+            </Row>
+          )}
+        </For>
+      </Folder>
+      <Folder
+        name="Size rectangles"
+        count={items().length}
+        holds={(s) => s.kind === "item" && s.level === props.id && s.building === props.building}
+      >
+        <For each={items()}>
+          {(id) => (
+            <Row
+              item={{ kind: "item", ...at(), id }}
+              name={level()?.items[id]?.name || "Size rectangle"}
+              rename
+            />
+          )}
+        </For>
+      </Folder>
     </Row>
+  );
+}
+
+/** Opens by itself when something inside is chosen elsewhere, such as in the plan. */
+function createOpen(start: boolean, holds: () => ((s: SelItem) => boolean) | undefined) {
+  const { selection } = useContext(SessionContext);
+  const [open, setOpen] = createSignal(start);
+  createEffect(
+    () => {
+      const [one, inside] = [selection.one(), holds()];
+      return one && inside?.(one) ? selKey(one) : undefined;
+    },
+    (key) => {
+      if (key) setOpen(true);
+    },
+  );
+  return [open, setOpen] as const;
+}
+
+function Caret(props: { name: string; open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      class="tree-caret"
+      aria-label={props.open ? `Close ${props.name}` : `Open ${props.name}`}
+      aria-expanded={props.open ? "true" : "false"}
+      onClick={props.onToggle}
+    >
+      {props.open ? "▾" : "▸"}
+    </button>
+  );
+}
+
+/** A group that isn't an item itself. It starts closed: a house has a lot of walls. */
+function Folder(props: {
+  name: string;
+  count: number;
+  holds: (s: SelItem) => boolean;
+  children: JSX.Element;
+}) {
+  const [open, setOpen] = createOpen(false, () => props.holds);
+  return (
+    <Show when={props.count}>
+      <li>
+        <div class="tree-row folder">
+          <Caret name={props.name} open={open()} onToggle={() => setOpen(!open())} />
+          <button type="button" class="tree-name" onClick={() => setOpen(!open())}>
+            {`${props.name} (${props.count})`}
+          </button>
+        </div>
+        <Show when={open()}>
+          <ul class="tree-children">{props.children}</ul>
+        </Show>
+      </li>
+    </Show>
   );
 }
 
@@ -113,12 +190,30 @@ function Row(props: {
   current?: boolean;
   rename?: boolean;
   count?: number;
+  /** Is this one of the things inside it? */
+  holds?: (s: SelItem) => boolean;
+  /** Starts closed. */
+  closed?: boolean;
   children?: JSX.Element;
 }) {
   const session = useContext(SessionContext);
   const { selection, ui } = session;
-  const [open, setOpen] = createSignal(true);
   const key = () => selKey(props.item);
+  const [open, setOpen] = createOpen(
+    untrack(() => !props.closed),
+    () => props.holds,
+  );
+  let row: HTMLDivElement | undefined;
+  // The one that's chosen is always in sight.
+  createEffect(
+    () => {
+      const one = selection.one();
+      return !!one && selKey(one) === key();
+    },
+    (chosen) => {
+      if (chosen) row?.scrollIntoView({ block: "nearest" });
+    },
+  );
   const choose = () => {
     const s = props.item;
     if (s.kind === "building") ui.choose(s.building);
@@ -145,18 +240,11 @@ function Row(props: {
       <div
         class={["tree-row", { selected: selection.has(props.item), current: !!props.current }]}
         role="none"
+        ref={(el) => (row = el)}
         onContextMenu={menu}
       >
         <Show when={props.count} fallback={<span class="tree-caret" />}>
-          <button
-            type="button"
-            class="tree-caret"
-            aria-label={open() ? `Close ${props.name}` : `Open ${props.name}`}
-            aria-expanded={open() ? "true" : "false"}
-            onClick={() => setOpen(!open())}
-          >
-            {open() ? "▾" : "▸"}
-          </button>
+          <Caret name={props.name} open={open()} onToggle={() => setOpen(!open())} />
         </Show>
         <Show
           when={ui.renaming() === key()}
@@ -164,6 +252,7 @@ function Row(props: {
             <button
               type="button"
               class="tree-name"
+              title={props.name}
               aria-pressed={selection.has(props.item) ? "true" : "false"}
               onClick={pick}
               onDblClick={() => props.rename && ui.setRenaming(key())}

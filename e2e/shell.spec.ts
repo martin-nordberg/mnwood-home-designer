@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openPlan } from "./plan-helpers.ts";
 
 const menu = async (page: Page, top: string, item: string) => {
   await page.getByRole("menuitem", { name: top, exact: true }).click();
@@ -119,4 +120,28 @@ test("menus and help work from the keyboard [UI-07]", async ({ page }) => {
   await expect(dialog).toContainText("PageUp");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+});
+
+test("the tree shows walls with their openings, and what's chosen in the plan [UI-03, UI-06]", async ({
+  page,
+}) => {
+  const plan = await openPlan(page, "&demo=house");
+  const tree = page.locator(".parts-tree");
+  await expect(tree.getByRole("button", { name: "Exterior wall 1", exact: true })).toHaveCount(0);
+  await plan.click(20, 0); // the front door
+  const door = tree.getByRole("button", { name: /^Hinged door/ });
+  await expect(door).toBeVisible();
+  await expect(door).toHaveAttribute("aria-pressed", "true");
+  await expect(door).toBeInViewport();
+  // Two windows get the same width at once.
+  await plan.click(5, 0);
+  await page.keyboard.down("Shift");
+  await plan.click(11, 0);
+  await page.keyboard.up("Shift");
+  const props = page.locator(".props");
+  await expect(props.getByRole("heading")).toHaveText("2 openings");
+  await props.getByLabel("Width", { exact: true }).fill("30");
+  await page.keyboard.press("Enter");
+  await plan.click(5, 0);
+  await expect(props.getByLabel("Width", { exact: true })).toHaveValue('30"');
 });
