@@ -173,3 +173,15 @@
 .plan-view.measuring [data-layer="names"] {
   opacity: 0.25;
 }
+
+.plan .plan-low {
+  fill: var(--plan-floor);
+  stroke: var(--plan-line);
+  stroke-width: 1.2px;
+}
+
+.plan .plan-dashed {
+  stroke: var(--plan-line);
+  stroke-width: 1.2px;
+  stroke-dasharray: 7 5;
+}

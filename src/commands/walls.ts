@@ -188,9 +188,9 @@ export const addWalls = defineCommand<At & { walls: NewWall[]; label?: string }>
     const level = levelIn(draft, a, ctx);
     if (!level) return NO_LEVEL;
     const was = original(level) as Level;
-    const before = Object.keys(level.walls).length;
     for (const w of a.walls) addLine(level, w, ctx);
-    if (Object.keys(level.walls).length === before) return { error: "There's a wall already." };
+    if (Object.keys(level.walls).every((id) => was.walls[id]))
+      return { error: "There's a wall already." };
     settle(level, was, ctx);
   },
 });

@@ -51,3 +51,19 @@ test("walls move with their neighbors, and rooms take typed sizes [WALL-04, WALL
   await page.keyboard.press("Control+z");
   await expect(width).toHaveValue("5' 7 1/2\"");
 });
+
+test("rooms can be divided without a wall, and walls change kind [WALL-08, WALL-12]", async ({
+  page,
+}) => {
+  const plan = await openPlan(page);
+  await page.keyboard.press("o");
+  await plan.drag([0, 0], [24, 20]);
+  await page.getByLabel("Kind of wall").selectOption({ label: "Divider" });
+  await plan.drag([4, 4], [14, 12]);
+  await expect(page.locator(".plan-dashed")).toHaveCount(4);
+  await expect(page.locator(".plan-floor")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await plan.click(12, 0);
+  await page.getByLabel("Kind", { exact: true }).selectOption({ label: "Glazed wall" });
+  await expect(page.locator(".plan-low")).toHaveCount(1);
+});

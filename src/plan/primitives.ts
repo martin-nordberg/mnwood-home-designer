@@ -8,9 +8,9 @@
  */
 
 import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
-import type { P2 } from "../derive/wallGraph.ts";
+import type { P2, Segment } from "../derive/wallGraph.ts";
 import { formatArea } from "../model/format.ts";
-import type { Level } from "../model/types.ts";
+import type { Level, WallKind } from "../model/types.ts";
 
 export type PathOp =
   | readonly ["M" | "L", x: number, y: number]
@@ -22,7 +22,19 @@ export type PathOp =
 export const PLAN_LAYERS = ["floors", "items", "walls", "openings", "names"] as const;
 export type PlanLayer = (typeof PLAN_LAYERS)[number];
 
-export type PlanStyle = "floor" | "wall" | "interior" | "line" | "thin" | "clear" | "name" | "area";
+export type PlanStyle =
+  | "floor"
+  | "wall"
+  | "interior"
+  /** Something lower than a wall, or see-through: only its outline. */
+  | "low"
+  | "line"
+  | "thin"
+  /** A line with nothing standing there. */
+  | "dashed"
+  | "clear"
+  | "name"
+  | "area";
 
 export type Prim = {
   /** Unique in the drawing: the item's own ID, and a part name if it has several. */
@@ -118,16 +130,75 @@ export function levelPrimitives(level: Level, prefix = ""): Prim[] {
   const parts = new Map<string, number>();
   for (const s of graph.segments) {
     const wall = level.walls[s.wall];
-    if (!wall || s.polygon.length < 3) continue;
+    if (!wall) continue;
     const n = parts.get(s.wall) ?? 0;
     parts.set(s.wall, n + 1);
-    out.push({
-      id: `${prefix}wall:${s.wall}:${n}`,
-      layer: "walls",
-      style: wall.kind === "exterior" ? "wall" : "interior",
-      kind: "path",
-      d: pathData(polygonOps(s.polygon)),
+    for (const [part, style, ops] of segmentShapes(wall.kind, s))
+      out.push({
+        id: `${prefix}wall:${s.wall}:${n}${part}`,
+        // A divider passes under the walls it ends at.
+        layer: style === "dashed" ? "items" : "walls",
+        style,
+        kind: "path",
+        d: pathData(ops),
+      });
+  }
+  return out;
+}
+
+/** Glazed walls have a post at least this often (inches). */
+export const POST_SPACING = 48;
+export const POST_WIDTH = 3.5;
+
+/** Distances along a glazed stretch to the middles of its posts, its ends included. */
+export function postsAlong(length: number): number[] {
+  if (length < POST_WIDTH * 2) return [length / 2];
+  const bays = Math.max(1, Math.ceil((length - POST_WIDTH) / POST_SPACING));
+  return Array.from(
+    { length: bays + 1 },
+    (_, i) => POST_WIDTH / 2 + (i * (length - POST_WIDTH)) / bays,
+  );
+}
+
+/** How each kind of wall is drawn [WALL-07, WALL-08, WALL-12]. */
+function segmentShapes(
+  kind: WallKind,
+  s: Segment,
+): [part: string, style: PlanStyle, ops: PathOp[]][] {
+  const line = (a: P2, b: P2): PathOp[] => [
+    ["M", a[0], a[1]],
+    ["L", b[0], b[1]],
+  ];
+  if (kind === "divider") return [["", "dashed", line(s.from, s.to)]];
+  if (s.polygon.length < 3) return [];
+  const body = polygonOps(s.polygon);
+  if (kind === "exterior") return [["", "wall", body]];
+  if (kind === "interior") return [["", "interior", body]];
+  /** A place on the wall: along it from the start of its left face, and across to the right. */
+  const [l0, l1] = s.leftFace;
+  const length = Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]);
+  const u: P2 = [(s.to[0] - s.from[0]) / length, (s.to[1] - s.from[1]) / length];
+  const [r0] = s.rightFace;
+  const wide = Math.abs((r0[0] - l0[0]) * u[1] - (r0[1] - l0[1]) * u[0]);
+  const reach = (p: P2) => (p[0] - s.from[0]) * u[0] + (p[1] - s.from[1]) * u[1];
+  // Between the faces' ends, whichever is shorter at a miter.
+  const start = Math.max(reach(l0), reach(r0));
+  const end = Math.min(reach(l1), reach(s.rightFace[1]));
+  const off = (l0[0] - s.from[0]) * -u[1] + (l0[1] - s.from[1]) * u[0];
+  const at = (t: number, across: number): P2 => [
+    s.from[0] + u[0] * t - u[1] * (off - across),
+    s.from[1] + u[1] * t + u[0] * (off - across),
+  ];
+  const along = (k: number) => line(at(start, wide * k), at(end, wide * k));
+  const out: ReturnType<typeof segmentShapes> = [["", "low", body]];
+  if (kind === "railing") out.push([":rail", "thin", along(0.5)]);
+  if (kind === "glazed" && end > start) {
+    out.push([":glass", "thin", [...along(0.4), ...along(0.6)]]);
+    const posts = postsAlong(end - start).flatMap((t) => {
+      const [a, b] = [start + t - POST_WIDTH / 2, start + t + POST_WIDTH / 2];
+      return polygonOps([at(a, wide), at(b, wide), at(b, 0), at(a, 0)]);
     });
+    out.push([":posts", "wall", posts]);
   }
   return out;
 }
