@@ -1,0 +1,291 @@
+/* Menus, toolbar, measurement control, preferences and pie menu. Copied from Emmenwood Designer, src/ui/chrome.css at 9e81b76; colors named by purpose. */
+
+.menubar-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.doc-title {
+  margin-left: auto;
+  padding-right: 1rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.menubar {
+  display: flex;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu-top {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 0.3rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.menu-top:hover,
+.menu-top.open,
+.menu-top:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+
+.menu-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 50;
+  min-width: 15rem;
+  padding: 0.25rem 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 18px var(--shadow);
+}
+
+.menu-item {
+  display: grid;
+  grid-template-columns: 1.2rem 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.35rem 0.75rem 0.35rem 0.5rem;
+  font-size: 0.88rem;
+  cursor: default;
+  min-height: 1.8rem;
+}
+
+.menu-item:hover,
+.menu-item:focus {
+  background: var(--accent);
+  color: var(--on-accent);
+  outline: none;
+}
+
+.menu-item.disabled {
+  color: var(--text-faint);
+}
+
+.menu-item.disabled:hover {
+  background: transparent;
+  color: var(--text-faint);
+}
+
+.menu-shortcut {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.menu-heading {
+  padding: 0.4rem 0.75rem 0.15rem 2.2rem;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.menu-sep {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 0.25rem 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.tb-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 0.5rem;
+  margin-right: 0.25rem;
+  border-right: 1px solid var(--border);
+}
+
+.tb-group:last-child {
+  border-right: 0;
+}
+
+.tb-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.tb-button:disabled {
+  color: var(--text-faint);
+  opacity: 0.6;
+}
+
+.tb-button:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--border);
+}
+
+.tb-button.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.measure {
+  display: grid;
+  gap: 0.2rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.measure-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.measure-text {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 0.4rem;
+  background: var(--field);
+  color: var(--text-strong);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-text:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.measure-text.invalid {
+  border-color: var(--danger);
+  box-shadow: inset 0 -2px 0 var(--danger);
+}
+
+.measure-arrows {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+}
+
+.measure-arrows button {
+  width: 32px;
+  min-height: 16px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.6rem;
+  line-height: 1;
+  touch-action: none;
+}
+
+.measure-arrows button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.measure-picks {
+  height: 32px;
+  max-width: 5.5rem;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.measure-slider {
+  width: 100%;
+  accent-color: var(--accent);
+  touch-action: none;
+}
+
+.prefs-form {
+  min-width: 22rem;
+}
+
+.prefs-form h3 {
+  margin: 0.9rem 0 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.prefs-form h3:first-child {
+  margin-top: 0;
+}
+
+.pref-row {
+  display: grid;
+  grid-template-columns: 1fr 9rem;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.3rem 0;
+  font-size: 0.9rem;
+}
+
+.pref-row input[type="checkbox"] {
+  justify-self: start;
+}
+
+.pref-row input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.prefs-note {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.express-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.express-keys {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.express-keys li {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+}
+
+.express-note {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+.express-card > .express-note {
+  grid-column: 1 / -1;
+}
+
+.measure-unit {
+  align-self: center;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}

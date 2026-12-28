@@ -1,0 +1,123 @@
+/* The properties pane. Copied from Emmenwood Designer, src/ui/properties/properties.css at 9e81b76; colors named by purpose. */
+
+.props {
+  font-size: 0.85rem;
+  padding-bottom: 1rem;
+}
+
+.prop-section {
+  border-bottom: 1px solid var(--border-soft);
+  padding: 0.4rem 0.6rem 0.6rem;
+}
+
+.prop-section h3 {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.prop-row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.1rem;
+}
+
+.prop-label {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prop-value {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.prop-value > .measure {
+  flex: 1;
+}
+
+.prop-readonly {
+  color: var(--text);
+}
+
+.prop-sub {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.prop-empty {
+  margin: 0.25rem 0;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.prop-text,
+.prop-select,
+.prop-number {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 0.4rem;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+
+textarea.prop-text {
+  padding: 0.3rem 0.4rem;
+  resize: vertical;
+}
+
+.prop-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.9rem;
+}
+
+.prop-check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.props button.small {
+  min-height: 28px;
+  font-size: 0.8rem;
+  padding: 0.15rem 0.6rem;
+}
+
+.accordion-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+
+.badge {
+  margin-left: auto;
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--text);
+  font-size: 0.72rem;
+  text-align: center;
+}

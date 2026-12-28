@@ -1,0 +1,177 @@
+// Copied from Emmenwood Designer, src/app/ui.ts at 9e81b76, and changed.
+/**
+ * A window's UI state that is never part of undo: the active tool, the building and level being
+ * edited, menus, messages, and requests to the viewports.
+ */
+
+import { type Accessor, createSignal } from "solid-js";
+import type { BuildingId, LevelId } from "../model/types.ts";
+import type { SelItem } from "./selection.ts";
+
+export type ToolId =
+  | "select"
+  | "wall"
+  | "room"
+  | "door"
+  | "window"
+  | "opening"
+  | "stairs"
+  | "cabinet"
+  | "roof"
+  | "paint"
+  | "dimension"
+  | "measure"
+  | "section"
+  | "walk";
+
+export type ViewName = "plan" | "front" | "back" | "left" | "right" | "iso" | "top" | "bottom";
+
+export type ViewRequest =
+  | { kind: "view"; view: ViewName }
+  | { kind: "fit" }
+  | { kind: "fitSelection" }
+  | { kind: "perspective"; on: boolean }
+  /** The active perspective view's distance, a step closer or farther. */
+  | { kind: "distance"; step: -1 | 1 };
+
+/** What the active viewport shows, for menus and actions. */
+export interface ActiveView {
+  index: number;
+  kind: ViewName | "free";
+  perspective: boolean;
+}
+
+export function createEmitter<T>() {
+  const listeners = new Set<(value: T) => void>();
+  return {
+    emit(value: T) {
+      for (const l of listeners) l(value);
+    },
+    on(listener: (value: T) => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+export type Emitter<T> = ReturnType<typeof createEmitter<T>>;
+
+export interface PieState {
+  x: number;
+  y: number;
+  sector: number | undefined;
+}
+
+export interface ContextMenuState {
+  x: number;
+  y: number;
+  /** What was under the pointer; undefined for empty space. */
+  target?: SelItem;
+  /** Its own items, instead of the usual ones: entries, or registered actions by ID. */
+  items?: (string | ContextItem)[];
+}
+
+/** A context-menu entry that isn't a registered action. */
+export type ContextItem =
+  | "-"
+  | { heading: string }
+  | {
+      label: string;
+      shortcut?: string;
+      checked?: boolean;
+      radio?: boolean;
+      disabled?: boolean;
+      run: () => void;
+    };
+
+export interface Notice {
+  id: number;
+  text: string;
+  level: "info" | "error";
+}
+
+export interface UiState {
+  tool: Accessor<ToolId>;
+  setTool(tool: ToolId): void;
+  /** The building and level last chosen. `Session.place` settles on ones that exist [UI-04]. */
+  chosen: Accessor<{ building?: BuildingId; level?: LevelId }>;
+  choose(building: BuildingId, level?: LevelId): void;
+  dimensionsVisible: Accessor<boolean>;
+  setDimensionsVisible(v: boolean): void;
+  /** The light theme is showing, whether chosen or because the computer uses it [UI-02]. */
+  lightTheme: Accessor<boolean>;
+  setLightTheme(v: boolean): void;
+  viewRequests: Emitter<ViewRequest>;
+  activeView: Accessor<ActiveView | undefined>;
+  setActiveView(v: ActiveView | undefined): void;
+  /** Text for the status bar while a tool runs. */
+  prompt: Accessor<string>;
+  setPrompt(text: string): void;
+  /** Pointer position in building coordinates, while over a viewport. */
+  cursor: Accessor<[number, number] | undefined>;
+  setCursor(p: [number, number] | undefined): void;
+  hover: Accessor<SelItem | undefined>;
+  setHover(item: SelItem | undefined): void;
+  pie: Accessor<PieState | undefined>;
+  setPie(state: PieState | undefined): void;
+  contextMenu: Accessor<ContextMenuState | undefined>;
+  openContextMenu(state: ContextMenuState): void;
+  closeContextMenu(): void;
+  /** The tree row whose name is being typed, by `selKey`. */
+  renaming: Accessor<string | undefined>;
+  setRenaming(key: string | undefined): void;
+  /** Short messages shown as toasts. */
+  notices: Accessor<Notice[]>;
+  notify(text: string, level?: Notice["level"]): void;
+  dismiss(id: number): void;
+}
+
+export function createUiState(): UiState {
+  const [tool, setTool] = createSignal<ToolId>("select");
+  const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
+  const [dimensionsVisible, setDimensionsVisible] = createSignal(true);
+  const [lightTheme, setLightTheme] = createSignal(false);
+  const [prompt, setPrompt] = createSignal("");
+  const [notices, setNotices] = createSignal<Notice[]>([]);
+  const [hover, setHover] = createSignal<SelItem | undefined>(undefined);
+  const [contextMenu, setContextMenu] = createSignal<ContextMenuState | undefined>(undefined);
+  const [pie, setPie] = createSignal<PieState | undefined>(undefined);
+  const [cursor, setCursor] = createSignal<[number, number] | undefined>(undefined);
+  const [activeView, setActiveView] = createSignal<ActiveView | undefined>(undefined);
+  const [renaming, setRenaming] = createSignal<string | undefined>(undefined);
+  let nextNotice = 1;
+  const dismiss = (id: number) => setNotices((list) => list.filter((n) => n.id !== id));
+  return {
+    tool,
+    setTool: (t) => setTool(t),
+    chosen,
+    choose: (building, level) => setChosen(() => ({ building, level })),
+    dimensionsVisible,
+    setDimensionsVisible: (v) => setDimensionsVisible(v),
+    lightTheme,
+    setLightTheme: (v) => setLightTheme(v),
+    viewRequests: createEmitter<ViewRequest>(),
+    activeView,
+    setActiveView: (v) => setActiveView(() => v),
+    prompt,
+    setPrompt: (t) => setPrompt(t),
+    cursor,
+    setCursor: (p) => setCursor(() => p),
+    hover,
+    setHover: (h) => setHover(() => h),
+    pie,
+    setPie: (s) => setPie(() => s),
+    contextMenu,
+    openContextMenu: (c) => setContextMenu(() => c),
+    closeContextMenu: () => setContextMenu(undefined),
+    renaming,
+    setRenaming: (k) => setRenaming(() => k),
+    notices,
+    notify(text, level = "info") {
+      const id = nextNotice++;
+      setNotices((list) => [...list.slice(-3), { id, text, level }]);
+      setTimeout(() => dismiss(id), level === "error" ? 6000 : 3500);
+    },
+    dismiss,
+  };
+}

@@ -1,0 +1,216 @@
+/** The properties pane: the selected item, or the design when nothing is selected [UI-06]. */
+
+import { Match, Show, Switch, useContext } from "solid-js";
+import { renameItem } from "../../app/actions.ts";
+import { type Session, SessionContext } from "../../app/session.ts";
+import {
+  setMeta,
+  setSettings,
+  setSite,
+  updateBuilding,
+  updateLevel,
+} from "../../commands/structure.ts";
+import { formatLength } from "../../model/format.ts";
+import { floorHeights } from "../../model/levels.ts";
+import { BUILDING_KINDS, type BuildingId, type LevelId } from "../../model/types.ts";
+import { MeasureInput } from "../measure/MeasureInput.tsx";
+import { Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
+import { BUILDING_NAMES } from "./labels.ts";
+
+export function PropertiesPane() {
+  const { selection } = useContext(SessionContext);
+  const one = <K extends string>(kind: K) => {
+    const s = selection.one();
+    return s?.kind === kind ? s : undefined;
+  };
+  const building = () => {
+    const s = one("building");
+    return s && "building" in s ? s.building : undefined;
+  };
+  const level = () => {
+    const s = selection.one();
+    return s && "level" in s ? s : undefined;
+  };
+  return (
+    <div class="props">
+      <Switch fallback={<DesignProperties />}>
+        <Match when={selection.items().length > 1}>
+          <Section title={`${selection.items().length} items`}>
+            <p class="prop-empty">Select one item to see its properties.</p>
+          </Section>
+        </Match>
+        <Match when={one("site")}>
+          <SiteProperties />
+        </Match>
+        <Match when={building()}>{(id) => <BuildingProperties id={id()} />}</Match>
+        <Match when={level()}>
+          {(s) => <LevelProperties building={s().building} id={s().level} />}
+        </Match>
+      </Switch>
+    </div>
+  );
+}
+
+function DesignProperties() {
+  const { store } = useContext(SessionContext);
+  const edit = useEdit();
+  const design = () => store.model();
+  return (
+    <>
+      <Section title="Design">
+        <Row label="Title">
+          <TextField
+            label="Title"
+            value={design().meta.title}
+            onCommit={(title) => title.trim() && edit.run(setMeta, { title: title.trim() })}
+          />
+        </Row>
+        <Row label="Notes">
+          <TextField
+            label="Notes"
+            multiline
+            value={design().meta.notes}
+            onCommit={(notes) => edit.run(setMeta, { notes })}
+          />
+        </Row>
+      </Section>
+      <Section title="Snapping">
+        <Row label="Drawing" hint="Wall lengths snap to this while drawing">
+          <MeasureInput
+            label="Drawing snap"
+            kind="opening"
+            slider={false}
+            value={design().settings.drawSnap}
+            onCommit={(drawSnap) => edit.run(setSettings, { drawSnap })}
+          />
+        </Row>
+        <Row label="Adjusting" hint="Moves snap to this once something is drawn">
+          <MeasureInput
+            label="Adjusting snap"
+            kind="opening"
+            slider={false}
+            value={design().settings.adjustSnap}
+            onCommit={(adjustSnap) => edit.run(setSettings, { adjustSnap })}
+          />
+        </Row>
+      </Section>
+    </>
+  );
+}
+
+function SiteProperties() {
+  const { place } = useContext(SessionContext);
+  const edit = useEdit();
+  const site = () => place().variant.site;
+  return (
+    <Section title="Site">
+      <Row label="North" hint="Degrees counter-clockwise from the top of the plan">
+        <NumberField
+          label="North"
+          value={site().north}
+          min={-180}
+          max={180}
+          unit="°"
+          onCommit={(north) => edit.run(setSite, { north })}
+        />
+      </Row>
+      <Row label="Latitude" hint="For the height of the sun">
+        <NumberField
+          label="Latitude"
+          value={site().latitude}
+          min={-66}
+          max={66}
+          unit="°"
+          onCommit={(latitude) => edit.run(setSite, { latitude })}
+        />
+      </Row>
+    </Section>
+  );
+}
+
+const named = (session: Session, item: { building: BuildingId; level?: LevelId }) => ({
+  onCommit: (name: string) => renameItem(session, item, name),
+});
+
+function BuildingProperties(props: { id: BuildingId }) {
+  const session = useContext(SessionContext);
+  const edit = useEdit();
+  const b = () => session.place().variant.buildings[props.id];
+  return (
+    <Show when={b()}>
+      {(building) => (
+        <Section title="Building">
+          <Row label="Name">
+            <TextField
+              label="Name"
+              value={building().name}
+              {...named(session, { building: props.id })}
+            />
+          </Row>
+          <Row label="Kind">
+            <Choice
+              label="Kind"
+              value={building().kind}
+              options={BUILDING_KINDS.map((value) => ({ value, label: BUILDING_NAMES[value] }))}
+              onChange={(kind) => edit.run(updateBuilding, { id: props.id, kind })}
+            />
+          </Row>
+          <Row label="Levels">
+            <span class="prop-readonly">{building().levelOrder.length}</span>
+          </Row>
+        </Section>
+      )}
+    </Show>
+  );
+}
+
+function LevelProperties(props: { building: BuildingId; id: LevelId }) {
+  const session = useContext(SessionContext);
+  const edit = useEdit();
+  const building = () => session.place().variant.buildings[props.building];
+  const level = () => building()?.levels[props.id];
+  const floor = () => {
+    const b = building();
+    return formatLength(b ? (floorHeights(b).get(props.id) ?? 0) : 0, "feet");
+  };
+  const at = () => ({ building: props.building, id: props.id });
+  return (
+    <Show when={level()}>
+      {(l) => (
+        <Section title="Level">
+          <Row label="Name">
+            <TextField
+              label="Name"
+              value={l().name}
+              {...named(session, { building: props.building, level: props.id })}
+            />
+          </Row>
+          <Row label="Ceiling">
+            <MeasureInput
+              label="Ceiling height"
+              kind="height"
+              value={l().ceiling}
+              quickPicks={[96, 108, 120].map((value) => ({ value }))}
+              onPreview={(ceiling) => edit.preview(updateLevel, { ...at(), ceiling })}
+              onCommit={(ceiling) => edit.run(updateLevel, { ...at(), ceiling })}
+              onCancel={edit.cancel}
+            />
+          </Row>
+          <Row label="Floor under it" hint="Thickness of the structure below this level's floor">
+            <MeasureInput
+              label="Floor thickness"
+              kind="thickness"
+              value={l().floorThickness}
+              onPreview={(floorThickness) => edit.preview(updateLevel, { ...at(), floorThickness })}
+              onCommit={(floorThickness) => edit.run(updateLevel, { ...at(), floorThickness })}
+              onCancel={edit.cancel}
+            />
+          </Row>
+          <Row label="Floor height" hint="Above the first floor">
+            <span class="prop-readonly">{floor()}</span>
+          </Row>
+        </Section>
+      )}
+    </Show>
+  );
+}

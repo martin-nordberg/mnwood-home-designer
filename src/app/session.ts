@@ -1,0 +1,78 @@
+// Copied from Emmenwood Designer, src/app/session.ts at 9e81b76, and changed.
+/**
+ * A window's session: one design per window, its store, the user's preferences and the UI state
+ * that isn't part of undo. The UI gets it through context.
+ */
+
+import { type Accessor, createContext, createMemo } from "solid-js";
+import { createModelStore, type ModelStore } from "../commands/store.ts";
+import { newDesign } from "../model/factory.ts";
+import type {
+  Building,
+  BuildingId,
+  Design,
+  Level,
+  LevelId,
+  Variant,
+  VariantId,
+} from "../model/types.ts";
+import { createDialogs, type Dialogs } from "./dialogs.ts";
+import type { PrefsStore } from "./prefs.ts";
+import { createProblems, type Problems } from "./problems.ts";
+import { createSelection, type Selection } from "./selection.ts";
+import { createUiState, type UiState } from "./ui.ts";
+
+/** What's being edited [UI-04]. A variant can be without buildings. */
+export interface Place {
+  variantId: VariantId;
+  variant: Variant;
+  buildingId?: BuildingId;
+  building?: Building;
+  levelId?: LevelId;
+  level?: Level;
+}
+
+export interface Session {
+  store: ModelStore;
+  prefs: PrefsStore;
+  ui: UiState;
+  selection: Selection;
+  problems: Problems;
+  dialogs: Dialogs;
+  place: Accessor<Place>;
+}
+
+/** The chosen building and level, or the nearest thing that exists. */
+export function placeIn(
+  design: Design,
+  variantId: VariantId,
+  chosen: { building?: BuildingId; level?: LevelId },
+): Place {
+  const variant = design.variants[variantId] as Variant;
+  const buildingId =
+    chosen.building && variant.buildings[chosen.building]
+      ? chosen.building
+      : variant.buildingOrder[0];
+  const building = buildingId ? variant.buildings[buildingId] : undefined;
+  if (!building) return { variantId, variant };
+  const levelId =
+    chosen.level && building.levels[chosen.level] ? chosen.level : building.firstFloor;
+  return { variantId, variant, buildingId, building, levelId, level: building.levels[levelId] };
+}
+
+export function createSession(prefs: PrefsStore, design: Design = newDesign()): Session {
+  const store = createModelStore(design);
+  const ui = createUiState();
+  const place = createMemo(() => placeIn(store.model(), store.variant(), ui.chosen()));
+  return {
+    store,
+    prefs,
+    ui,
+    selection: createSelection(() => place().variant),
+    problems: createProblems(),
+    dialogs: createDialogs(),
+    place,
+  };
+}
+
+export const SessionContext = createContext<Session>();

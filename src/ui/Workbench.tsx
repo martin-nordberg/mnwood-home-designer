@@ -1,0 +1,131 @@
+// Copied from Emmenwood Designer, src/ui/Workbench.tsx at 9e81b76, and changed.
+/** The main window: the shell filled with the menu bar, toolbar, panes and drawing area. */
+
+import type { JSX } from "@solidjs/web";
+import { createEffect, onSettled, useContext } from "solid-js";
+import { type ActionRegistry, createActions } from "../app/actions.ts";
+import { ActionsContext } from "../app/context.ts";
+import { type Session, SessionContext } from "../app/session.ts";
+import { onSystemTheme, showTheme } from "../app/theme.ts";
+import { APP_NAME } from "../app/version.ts";
+import { DialogHost, Toasts } from "./dialogs/DialogHost.tsx";
+import { About, ExpressKeyCard, printExpressKeyCard, ShortcutReference } from "./dialogs/help.tsx";
+import { MenuBar } from "./menubar/MenuBar.tsx";
+import { ProblemsDrawer, ProblemsTitle } from "./problems/ProblemsDrawer.tsx";
+import { PropertiesPane } from "./properties/PropertiesPane.tsx";
+import { Shell } from "./shell/Shell.tsx";
+import { StatusBar } from "./status/StatusBar.tsx";
+import { PlaceBar } from "./toolbar/PlaceBar.tsx";
+import { Toolbar } from "./toolbar/Toolbar.tsx";
+import { DesignTree } from "./tree/DesignTree.tsx";
+import { isTyping } from "./typing.ts";
+import { ContextMenu } from "./viewport/ContextMenu.tsx";
+
+/** The window title: a dot while there are unsaved changes. */
+export const windowTitle = (title: string, dirty: boolean) =>
+  `${dirty ? "• " : ""}${title} — ${APP_NAME}`;
+
+export function Workbench() {
+  const session = useContext(SessionContext);
+  const actions = createActions(session);
+  createEffect(
+    () => windowTitle(session.store.model().meta.title, session.store.dirty()),
+    (title) => {
+      document.title = title;
+    },
+  );
+  const theme = () => session.prefs.prefs().theme;
+  createEffect(theme, (choice) => session.ui.setLightTheme(showTheme(choice) === "light"));
+  onSettled(() =>
+    onSystemTheme(() =>
+      session.ui.setLightTheme(showTheme(session.prefs.current().theme) === "light"),
+    ),
+  );
+  bindHelp(session, actions);
+
+  onSettled(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      // A modal dialog owns the keyboard (Escape closes it).
+      if (document.querySelector("dialog[open]")) return;
+      if (isTyping(e.target)) {
+        // Saving and the like work everywhere. Undo and the clipboard are the field's own.
+        if (!(e.ctrlKey || e.metaKey) || /^[zyxcva]$/i.test(e.key)) return;
+      }
+      if (e.repeat && !/^Page/.test(e.key)) return;
+      if (actions.handleKey(e)) e.preventDefault();
+    };
+    // Outside text fields, a right click opens our own menus or nothing.
+    const onContextMenu = (e: MouseEvent) => {
+      if (isTyping(e.target) || window.getSelection()?.toString()) return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("contextmenu", onContextMenu);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("contextmenu", onContextMenu);
+    };
+  });
+
+  return (
+    <ActionsContext value={actions}>
+      <Shell
+        menubar={
+          <div class="menubar-row">
+            <MenuBar />
+            <span class="doc-title" data-dirty={session.store.dirty() ? "true" : "false"}>
+              {session.store.dirty() ? "• " : ""}
+              {session.store.model().meta.title}
+            </span>
+          </div>
+        }
+        toolbar={<Toolbar />}
+        left={<DesignTree />}
+        center={
+          <div class="drawing">
+            <PlaceBar />
+            <div class="drawing-area" />
+          </div>
+        }
+        right={<PropertiesPane />}
+        bottomTitle={<ProblemsTitle />}
+        bottom={<ProblemsDrawer />}
+        status={<StatusBar />}
+      />
+      <ContextMenu />
+      <DialogHost />
+      <Toasts />
+    </ActionsContext>
+  );
+}
+
+function bindHelp({ dialogs }: Session, actions: ActionRegistry): void {
+  const show = (title: string, body: () => JSX.Element, wide = false) =>
+    void dialogs.ask({
+      title,
+      body,
+      wide,
+      buttons: [{ label: "Close", value: "close", primary: true }],
+      dismissValue: "close",
+    });
+  actions.bind("help.shortcuts", {
+    run: () => show("Shortcuts and pen reference", () => <ShortcutReference />, true),
+  });
+  actions.bind("help.about", { run: () => show("About", () => <About />) });
+  actions.bind("help.expressKeys", {
+    run: async () => {
+      const a = await dialogs.ask({
+        title: "ExpressKey card",
+        body: () => <ExpressKeyCard />,
+        buttons: [
+          { label: "Print", value: "print" },
+          { label: "Close", value: "close", primary: true },
+        ],
+        dismissValue: "close",
+        wide: true,
+      });
+      if (a === "print") printExpressKeyCard();
+    },
+  });
+}

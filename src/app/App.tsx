@@ -1,14 +1,12 @@
+import { Workbench } from "../ui/Workbench.tsx";
+import { type Session, SessionContext } from "./session.ts";
 import { UpdateToast } from "./UpdateToast.tsx";
-import { APP_NAME, APP_VERSION } from "./version.ts";
 
-export function App() {
+export function App(props: { session: Session }) {
   return (
-    <>
-      <main class="placeholder">
-        <h1>{APP_NAME}</h1>
-        <p class="version">Version {APP_VERSION}</p>
-      </main>
+    <SessionContext value={props.session}>
+      <Workbench />
       <UpdateToast />
-    </>
+    </SessionContext>
   );
 }

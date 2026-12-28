@@ -1,0 +1,154 @@
+/* The window layout. Copied from Emmenwood Designer, src/ui/shell/shell.css at 9e81b76; colors named by purpose. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  overflow: auto; /* below the minimum size, the window scrolls instead of squeezing */
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--left) 5px minmax(0, 1fr) 5px var(--right);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "menu menu menu menu menu"
+    "tool tool tool tool tool"
+    "left lsplit center rsplit right"
+    "bottom bottom bottom bottom bottom"
+    "status status status status status";
+  min-width: 1280px;
+  min-height: 800px;
+  height: 100vh;
+  background: var(--background);
+  color: var(--text);
+}
+
+.shell-menubar {
+  grid-area: menu;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.shell-toolbar {
+  grid-area: tool;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.shell-left {
+  grid-area: left;
+  overflow: auto;
+  background: var(--pane);
+}
+
+.shell-center {
+  grid-area: center;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.shell-right {
+  grid-area: right;
+  overflow: auto;
+  background: var(--pane);
+}
+
+.shell-left.closed,
+.shell-right.closed {
+  visibility: hidden;
+}
+
+.shell-bottom {
+  grid-area: bottom;
+  display: grid;
+  grid-template-rows: 5px auto var(--bottom);
+  background: var(--pane);
+  border-top: 1px solid var(--border);
+}
+
+.shell-bottom-body {
+  overflow: auto;
+}
+
+.shell-bottom.closed .shell-bottom-body {
+  display: none;
+}
+
+.drawer-tab {
+  justify-self: start;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.2rem 0.75rem;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.shell-status {
+  grid-area: status;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  min-height: 1.6rem;
+}
+
+.splitter {
+  background: var(--hover);
+  touch-action: none;
+}
+
+.splitter:hover,
+.splitter:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+
+.drawing {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.drawing-area {
+  position: relative;
+  overflow: hidden;
+}
+
+.place-bar {
+  display: flex;
+  gap: 1rem;
+  padding: 0.3rem 0.6rem;
+  background: var(--pane);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.place-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.place-pick select {
+  height: 32px;
+  min-width: 8rem;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.splitter-col {
+  cursor: col-resize;
+}
+
+.splitter-row {
+  cursor: row-resize;
+}

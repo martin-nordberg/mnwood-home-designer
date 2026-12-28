@@ -1,0 +1,70 @@
+// Copied from Emmenwood Designer, src/app/selection.ts at 9e81b76, and changed.
+/**
+ * What's selected. It's UI state, never part of undo. Items that no longer exist in the variant
+ * being edited drop out of `items()` by themselves.
+ */
+
+import { type Accessor, createMemo, createSignal } from "solid-js";
+import type { BuildingId, LevelId, RoomId, Variant, WallId } from "../model/types.ts";
+
+export type SelItem =
+  | { kind: "site" }
+  | { kind: "building"; building: BuildingId }
+  | { kind: "level"; building: BuildingId; level: LevelId }
+  | { kind: "room"; building: BuildingId; level: LevelId; id: RoomId }
+  | { kind: "wall"; building: BuildingId; level: LevelId; id: WallId };
+
+export const selKey = (s: SelItem): string =>
+  [s.kind, "building" in s && s.building, "level" in s && s.level, "id" in s && s.id]
+    .filter(Boolean)
+    .join(":");
+
+function exists(v: Variant, s: SelItem): boolean {
+  if (s.kind === "site") return true;
+  const building = v.buildings[s.building];
+  if (s.kind === "building") return !!building;
+  const level = building?.levels[s.level];
+  if (s.kind === "level") return !!level;
+  return !!(s.kind === "room" ? level?.rooms[s.id] : level?.walls[s.id]);
+}
+
+export interface Selection {
+  items: Accessor<SelItem[]>;
+  /** The selected item, if there's exactly one. */
+  one: Accessor<SelItem | undefined>;
+  set(items: SelItem[]): void;
+  add(items: SelItem[]): void;
+  toggle(item: SelItem): void;
+  clear(): void;
+  has(item: SelItem): boolean;
+}
+
+export function createSelection(variant: Accessor<Variant>): Selection {
+  const [raw, setRaw] = createSignal<SelItem[]>([]);
+  const items = createMemo(
+    () => {
+      const v = variant();
+      return raw().filter((s) => exists(v, s));
+    },
+    {
+      equals: (a, b) =>
+        a.length === b.length && a.every((x, i) => selKey(x) === selKey(b[i] as SelItem)),
+    },
+  );
+  const keys = createMemo(() => new Set(items().map(selKey)));
+  const dedupe = (list: SelItem[]) => [...new Map(list.map((s) => [selKey(s), s])).values()];
+  return {
+    items,
+    one: () => (items().length === 1 ? items()[0] : undefined),
+    set: (list) => setRaw(dedupe(list)),
+    add: (list) => setRaw((cur) => dedupe([...cur, ...list])),
+    toggle: (item) =>
+      setRaw((cur) =>
+        cur.some((s) => selKey(s) === selKey(item))
+          ? cur.filter((s) => selKey(s) !== selKey(item))
+          : [...cur, item],
+      ),
+    clear: () => setRaw([]),
+    has: (item) => keys().has(selKey(item)),
+  };
+}

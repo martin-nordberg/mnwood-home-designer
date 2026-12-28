@@ -1,0 +1,122 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const menu = async (page: Page, top: string, item: string) => {
+  await page.getByRole("menuitem", { name: top, exact: true }).click();
+  await page.getByRole("menu", { name: top }).getByText(item, { exact: true }).click();
+};
+const level = (page: Page) => page.getByLabel("Level", { exact: true });
+
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", (e) => {
+    throw e;
+  });
+  await page.goto("/");
+});
+
+test("shows the design and edits it, with undo [UI-01, UI-06]", async ({ page }) => {
+  await page.getByLabel("Title", { exact: true }).fill("Lake house");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveTitle(/^• Lake house/);
+  await menu(page, "Edit", "Undo");
+  await expect(page).toHaveTitle(/^Untitled/);
+});
+
+test("adds and renames levels, and Page Down moves between them [UI-04, INPUT-04]", async ({
+  page,
+}) => {
+  await menu(page, "Insert", "Add level on top");
+  await expect(level(page).locator("option:checked")).toHaveText("Second floor");
+  await page.keyboard.press("F2");
+  await page.getByLabel("Name of Second floor").fill("Attic");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Attic", exact: true })).toBeVisible();
+  await expect(level(page).locator("option:checked")).toHaveText("Attic");
+  await page.keyboard.press("PageDown");
+  await expect(level(page).locator("option:checked")).toHaveText("First floor");
+});
+
+test("the measurement control types, steps, previews and undoes [UNIT-02, UNIT-03]", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "First floor", exact: true }).click();
+  const ceiling = page.getByRole("textbox", { name: "Ceiling height" });
+  await expect(ceiling).toHaveValue("9'");
+  const right = await ceiling.evaluate(
+    (el) => el.closest(".measure")?.getBoundingClientRect().right,
+  );
+  expect(right).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+  await ceiling.fill("9' 6 + 6\"");
+  await ceiling.press("Enter");
+  await expect(ceiling).toHaveValue("10'");
+  await ceiling.fill("tall");
+  await ceiling.press("Enter");
+  await expect(ceiling).toHaveAttribute("aria-invalid", "true");
+  await ceiling.press("Escape");
+  await expect(ceiling).toHaveValue("10'");
+  const slider = page.getByRole("slider", { name: "Ceiling height" });
+  await slider.focus();
+  await slider.press("ArrowRight");
+  await expect(ceiling).toHaveValue(`10' 3"`);
+  await page.locator(".tree-head").click();
+  await page.locator("body").press("Control+z");
+  await expect(ceiling).toHaveValue("10'");
+});
+
+test("a variant is a full copy [FILE-08]", async ({ page }) => {
+  await menu(page, "Edit", "Duplicate variant");
+  await menu(page, "Insert", "Garage");
+  await expect(page.getByRole("button", { name: "Garage", exact: true })).toBeVisible();
+  await page.getByLabel("Variant", { exact: true }).selectOption({ label: "Variant 1" });
+  await expect(page.getByRole("button", { name: "Garage", exact: true })).toHaveCount(0);
+});
+
+test("the theme switches and is remembered [UI-02]", async ({ page }) => {
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Light theme" }).click();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await page.waitForTimeout(500); // saved shortly after a change
+  await page.reload();
+  await expect(root).toHaveAttribute("data-theme", "light");
+});
+
+test("text is readable in both themes [UI-02]", async ({ page }) => {
+  for (const theme of ["dark", "light"]) {
+    await page.locator("html").evaluate((el, t) => {
+      el.dataset.theme = t;
+    }, theme);
+    const poor = await page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      const lum = (name: string) => {
+        const hex = css.getPropertyValue(name).trim().slice(1);
+        const [r, g, b] = [0, 2, 4].map((i) => {
+          const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        }) as [number, number, number];
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ratio = (a: string, b: string) => {
+        const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number];
+        return (x + 0.05) / (y + 0.05);
+      };
+      const pairs: [string, string, number][] = [];
+      for (const ground of ["--background", "--pane", "--surface", "--hover", "--field"])
+        for (const text of ["--text", "--text-muted"]) pairs.push([text, ground, 4.5]);
+      pairs.push(["--text", "--button", 4.5]);
+      for (const k of ["accent", "danger", "warning"]) pairs.push([`--on-${k}`, `--${k}`, 4.5]);
+      return pairs.filter(([a, b, least]) => ratio(a, b) < least).map(([a, b]) => `${a} on ${b}`);
+    });
+    expect(poor, theme).toEqual([]);
+  }
+});
+
+test("menus and help work from the keyboard [UI-07]", async ({ page }) => {
+  await page.getByRole("menuitem", { name: "Help", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: /^Shortcuts/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("PageUp");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

@@ -1,0 +1,90 @@
+/* The tree. Copied from Emmenwood Designer, src/ui/tree/tree.css at 9e81b76; colors named by purpose. */
+
+.parts-tree {
+  font-size: 0.86rem;
+}
+
+.tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.tree,
+.tree-children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tree-children {
+  padding-left: 1.4rem;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 32px;
+  padding: 0 0.25rem;
+  border-left: 3px solid transparent;
+}
+
+.tree-row:hover {
+  background: var(--surface);
+}
+
+.tree-row.selected {
+  background: var(--hover);
+  border-left-color: var(--accent);
+}
+
+.tree-row button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+}
+
+.tree-caret {
+  width: 1.2rem;
+  color: var(--text-muted);
+}
+
+.tree-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  min-height: 32px;
+}
+
+.tree-rename {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  background: var(--field);
+  color: var(--text-strong);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  font: inherit;
+}
+
+.tree {
+  min-height: 3rem;
+}
+
+.tree-row.current .tree-name {
+  font-weight: 600;
+  color: var(--text-strong);
+}

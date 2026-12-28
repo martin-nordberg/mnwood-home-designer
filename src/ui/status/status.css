@@ -1,0 +1,250 @@
+/* Status bar, problems, dialogs and toasts. Copied from Emmenwood Designer, src/ui/status/status.css at 9e81b76; colors named by purpose. */
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 100%;
+  padding: 0 0.6rem;
+  color: var(--text-muted);
+}
+
+.status-tool {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.status-prompt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-flag {
+  padding: 0 0.4rem;
+  border-radius: 3px;
+  background: var(--warning);
+  color: var(--on-warning);
+  font-weight: 600;
+}
+
+.status-flag.subtle {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 400;
+}
+
+.status-coords {
+  font-variant-numeric: tabular-nums;
+  min-width: 16rem;
+  text-align: right;
+}
+
+.status-sel {
+  min-width: 6rem;
+  text-align: right;
+}
+
+.problems-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.badge.ok {
+  background: var(--hover);
+}
+
+.badge.error {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.badge.warning {
+  background: var(--warning);
+  color: var(--on-warning);
+}
+
+.problems,
+.problems-empty {
+  padding: 0.25rem 0.75rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+.problems-empty {
+  color: var(--text-muted);
+  font-style: italic;
+  margin: 0;
+}
+
+.problems h4 {
+  margin: 0.3rem 0 0.15rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.problems ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.problem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 28px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  padding: 0 0.25rem;
+}
+
+.problem:hover {
+  background: var(--hover);
+}
+
+.problem.error .problem-icon {
+  color: var(--danger);
+}
+
+.problem.warning .problem-icon {
+  color: var(--warning);
+}
+
+.dialog {
+  min-width: 24rem;
+  max-width: min(40rem, 90vw);
+  padding: 1.1rem 1.25rem 1rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 12px 40px var(--shadow);
+}
+
+.dialog.wide {
+  max-width: min(60rem, 92vw);
+}
+
+.dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.dialog h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.1rem;
+  color: var(--text-strong);
+}
+
+.dialog-message {
+  margin: 0 0 0.8rem;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.dialog-buttons button {
+  min-width: 6rem;
+  min-height: 34px;
+}
+
+.dialog-buttons button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+.dialog-buttons button.danger {
+  background: var(--danger);
+  color: var(--on-danger);
+  border-color: var(--danger);
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 1.5rem;
+  font-size: 0.85rem;
+}
+
+.help-grid section.wide {
+  grid-column: 1 / -1;
+}
+
+.help-grid h3 {
+  margin: 0.4rem 0 0.25rem;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.help-grid th {
+  text-align: left;
+  font-weight: 400;
+  padding: 0.15rem 0.75rem 0.15rem 0;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+kbd {
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--field);
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.help-grid th kbd {
+  display: inline-block;
+  max-width: 18rem;
+  white-space: normal;
+}
+
+.toasts {
+  position: fixed;
+  right: 1rem;
+  bottom: 2.5rem;
+  z-index: 100;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 28rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.8rem;
+  border-radius: 4px;
+  background: var(--hover);
+  border-left: 4px solid var(--accent);
+  box-shadow: 0 6px 18px var(--shadow);
+  font-size: 0.88rem;
+}
+
+.toast.error {
+  border-left-color: var(--danger);
+}
+
+.toast-close {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
