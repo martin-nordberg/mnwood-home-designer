@@ -351,7 +351,7 @@ Dragging a wall by a distance *d* [WALL-04]:
 
 ### 7.4 Wall solids
 
-Each segment becomes one solid: its plan outline extruded, minus its openings, trimmed under the roof (§8.4). An exterior segment runs from its floor to the next floor, so siding is continuous past the floor edge. Interior segments stop at the ceiling structure. A glazed wall becomes posts, rails and panes instead [WALL-12].
+Each segment becomes one solid: its plan outline extruded, minus its openings, trimmed under the roof (§8.4). Every segment runs from the bottom of its own floor's structure up to the ceiling, so siding is continuous from level to level, also where an upper level reaches out over the one below. Floors then only fill the rooms. A glazed wall becomes posts, rails and panes instead [WALL-12].
 
 **All walls go through the kernel**, even plain ones. ARCH-04 left this open. Emmenwood Designer's measurements settle it: 500 boards with 288 joints took about 0.4 s in total, and one edited part well under 1 ms (its ADR 0001). A second, faster path for plain walls would add code and save nothing noticeable.
 

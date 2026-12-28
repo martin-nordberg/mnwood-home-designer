@@ -1,0 +1,247 @@
+/**
+ * The buildings in 3-D (design §10.3) [VIEW-04]: one mesh and one set of edge lines per piece. An
+ * edit changes only the pieces that look different. Each keeps its old shape, in its old place,
+ * until the new one arrives.
+ */
+
+import {
+  Box3,
+  Color,
+  Group,
+  type IUniform,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  type ShaderMaterial,
+  Vector3,
+} from "three";
+import type { SelItem } from "../app/selection.ts";
+import { levelPieces, type Piece } from "../derive/pieces.ts";
+import { floorHeights } from "../model/levels.ts";
+import type { Level, Variant } from "../model/types.ts";
+import type { SolidMaker } from "./solidSource.ts";
+import { SolidSource } from "./solidSource.ts";
+import { type Mark, SlotTable, surfaceMaterial, useSlots } from "./surfaces.ts";
+
+export type HouseItem = Extract<SelItem, { kind: "wall" | "opening" | "room" }>;
+
+interface Shown {
+  mesh: Mesh;
+  lines: LineSegments;
+  slots: number;
+  /** What it is now, and what it's turning into. */
+  piece: Piece;
+  next?: Piece;
+}
+
+interface LevelScene {
+  group: Group;
+  source?: Level;
+  shown: Map<string, Shown>;
+}
+
+export class House {
+  readonly group = new Group();
+  private readonly levels = new Map<string, LevelScene>();
+  private readonly source: SolidSource;
+  private readonly slots = new SlotTable();
+  private readonly table: IUniform = { value: this.slots.texture };
+  private readonly accent: IUniform<Color> = { value: new Color("#6fa8dc") };
+  private readonly solid: ShaderMaterial;
+  private readonly glass: ShaderMaterial;
+  private readonly edges = new LineBasicMaterial({ color: "#39424e" });
+  private variant?: Variant;
+  private state: Record<"selected" | "hovered", (i: HouseItem) => boolean> = {
+    selected: () => false,
+    hovered: () => false,
+  };
+
+  constructor(maker: SolidMaker, onChange: () => void) {
+    this.source = new SolidSource(maker, () => {
+      this.settle();
+      onChange();
+    });
+    const shared = { table: this.table, accent: this.accent };
+    this.solid = surfaceMaterial(shared);
+    this.glass = surfaceMaterial(shared, true);
+  }
+
+  sync(variant: Variant): void {
+    if (variant === this.variant) return;
+    this.variant = variant;
+    const now = new Set<string>();
+    for (const [building, b] of Object.entries(variant.buildings)) {
+      const floors = floorHeights(b);
+      for (const [level, source] of Object.entries(b.levels)) {
+        const key = `${building}/${level}`;
+        now.add(key);
+        let scene = this.levels.get(key);
+        if (!scene) {
+          scene = { group: new Group(), shown: new Map() };
+          this.levels.set(key, scene);
+          this.group.add(scene.group);
+        }
+        const { group } = scene;
+        const z = b.place.floorZ + (floors.get(level) ?? 0);
+        group.position.set(b.place.x, b.place.y, z);
+        group.rotation.z = (b.place.angle * Math.PI) / 180;
+        if (scene.source === source) continue;
+        scene.source = source;
+        this.syncLevel(scene, levelPieces(source), { building, level });
+      }
+    }
+    for (const [key, scene] of this.levels)
+      if (!now.has(key)) {
+        for (const s of scene.shown.values()) this.drop(s);
+        this.group.remove(scene.group);
+        this.levels.delete(key);
+      }
+    this.settle();
+    this.source.flush();
+  }
+
+  /** Every mesh that can be clicked. */
+  meshes(): Mesh[] {
+    return [...this.levels.values()].flatMap((l) =>
+      [...l.shown.values()].flatMap((s) => (s.mesh.visible ? [s.mesh] : [])),
+    );
+  }
+
+  /** From the descriptions, so it's right before the meshes arrive. */
+  bounds(of?: (item: HouseItem) => boolean): Box3 {
+    const box = new Box3();
+    const p = new Vector3();
+    this.group.updateMatrixWorld(true);
+    for (const { group, shown } of this.levels.values())
+      for (const s of shown.values()) {
+        const { spec, at, angle, glass } = s.next ?? s.piece;
+        const item = s.mesh.userData.item as HouseItem | undefined;
+        if (glass || (of && !(item && of(item)))) continue;
+        for (const { outline, z } of spec.prisms)
+          for (const [x, y] of outline[0] ?? [])
+            for (const h of z)
+              box.expandByPoint(
+                p
+                  .set(x, y, h)
+                  .applyAxisAngle(UP, angle)
+                  .add(new Vector3(...at))
+                  .applyMatrix4(group.matrixWorld),
+              );
+      }
+    return box;
+  }
+
+  highlight(state: House["state"], accent: string): void {
+    this.state = state;
+    this.accent.value.set(accent);
+    for (const l of this.levels.values()) for (const s of l.shown.values()) this.mark(s);
+  }
+
+  /** Other colors for everything, as when a scheme is switched [COLOR-09]. */
+  recolor(colors: (piece: Piece) => readonly string[]): void {
+    for (const l of this.levels.values())
+      for (const s of l.shown.values()) this.slots.paint(s.slots, colors(s.next ?? s.piece));
+  }
+
+  /** Everything on screen is up to date. */
+  get settled(): boolean {
+    return this.source.settled;
+  }
+
+  dispose(): void {
+    this.source.dispose();
+    this.slots.dispose();
+    this.solid.dispose();
+    this.glass.dispose();
+    this.edges.dispose();
+  }
+
+  private syncLevel(
+    scene: LevelScene,
+    pieces: readonly Piece[],
+    at: { building: string; level: string },
+  ): void {
+    const now = new Set<string>();
+    for (const p of pieces) {
+      now.add(p.id);
+      const old = scene.shown.get(p.id);
+      if (!old) {
+        scene.shown.set(p.id, this.add(scene.group, p, at));
+        continue;
+      }
+      // Take the new one first: they may well share a mesh.
+      this.source.hold(p.key, p.spec);
+      if (old.next) this.source.release(old.next.key);
+      old.next = p;
+    }
+    for (const [id, s] of scene.shown)
+      if (!now.has(id)) {
+        this.drop(s);
+        scene.shown.delete(id);
+      }
+  }
+
+  private add(group: Group, piece: Piece, at: { building: string; level: string }): Shown {
+    this.source.hold(piece.key, piece.spec);
+    const mesh = new Mesh(undefined, piece.glass ? this.glass : this.solid);
+    const lines = new LineSegments(undefined, this.edges);
+    lines.raycast = () => {};
+    lines.visible = !piece.glass;
+    mesh.add(lines);
+    mesh.visible = false;
+    if (piece.item) mesh.userData.item = { ...piece.item, ...at } satisfies HouseItem;
+    const slots = this.slots.take();
+    this.table.value = this.slots.texture;
+    this.slots.paint(slots, piece.colors);
+    useSlots(mesh, slots);
+    group.add(mesh);
+    const shown: Shown = { mesh, lines, slots, piece };
+    // Nothing is shown yet, so what it is now is also what it's turning into.
+    shown.next = piece;
+    this.source.hold(piece.key, piece.spec);
+    this.mark(shown);
+    return shown;
+  }
+
+  private drop(s: Shown): void {
+    s.mesh.removeFromParent();
+    this.source.release(s.piece.key);
+    if (s.next) this.source.release(s.next.key);
+    this.slots.mark(s.slots, "none");
+    this.slots.give(s.slots);
+  }
+
+  /** Shows the pieces whose meshes have come. */
+  private settle(): void {
+    for (const { shown } of this.levels.values())
+      for (const s of shown.values()) {
+        const made = s.next && this.source.get(s.next.key);
+        if (!s.next || !made) continue;
+        const { piece, next } = s;
+        s.mesh.geometry = made.faces;
+        s.lines.geometry = made.edges;
+        s.mesh.position.set(...next.at);
+        s.mesh.rotation.z = next.angle;
+        s.mesh.visible = true;
+        if (next.colors.join() !== piece.colors.join()) this.slots.paint(s.slots, next.colors);
+        s.piece = next;
+        s.next = undefined;
+        this.source.release(piece.key);
+      }
+    this.group.updateMatrixWorld(true);
+  }
+
+  private mark({ mesh, slots }: Shown): void {
+    const item = mesh.userData.item as HouseItem | undefined;
+    const mark: Mark = !item
+      ? "none"
+      : this.state.selected(item)
+        ? "selected"
+        : this.state.hovered(item)
+          ? "hovered"
+          : "none";
+    this.slots.mark(slots, mark);
+  }
+}
+
+const UP = new Vector3(0, 0, 1);

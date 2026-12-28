@@ -6,7 +6,7 @@
  */
 
 import { createEffect, createSignal, For, onSettled, Show, useContext } from "solid-js";
-import { Box3, type Mesh, Vector3 } from "three";
+import { Box3, Vector3 } from "three";
 import { VIEWS } from "../../app/actions.ts";
 import { ActionsContext } from "../../app/context.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
@@ -18,9 +18,10 @@ import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
 import { itemPoints, type PlanItem, pickPlan } from "../../plan/pick.ts";
 import { tracingCorners } from "../../plan/tracing.ts";
-import { Massing } from "../../render/massing.ts";
+import { House, type HouseItem } from "../../render/house.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
+import { workerMaker } from "../../render/solidSource.ts";
 import { VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
 import { pickOptions, visibleDims } from "../../tools/shared.ts";
 import type { ToolPointer } from "../../tools/tool.ts";
@@ -50,7 +51,7 @@ export function Viewports() {
   const [views, setViews] = createSignal<ViewInfo[]>([]);
   const [active, setActive] = createSignal(0);
   const [projections, setProjections] = createSignal<Projection[]>([], { ownedWrite: true });
-  const [live, setLive] = createSignal<{ r: Renderer; massing: Massing } | undefined>(undefined, {
+  const [live, setLive] = createSignal<{ r: Renderer; house: House } | undefined>(undefined, {
     ownedWrite: true,
   });
   let container: HTMLDivElement | undefined;
@@ -62,9 +63,15 @@ export function Viewports() {
   onSettled(() => {
     if (!container || !canvas) return;
     const r = new Renderer(canvas, container, { layout: prefs.current().layout.viewports });
-    const massing = new Massing();
-    massing.sync(place().variant);
-    r.world.add(massing.group);
+    const house = new House(
+      workerMaker((e) => {
+        console.error(e);
+        ui.notify("The 3-D view couldn't start. The plan still works.", "error");
+      }),
+      () => r.requestRender(),
+    );
+    house.sync(place().variant);
+    r.world.add(house.group);
     const orEmpty = (box: Box3) => (box.isEmpty() ? EMPTY_BOUNDS.clone() : box);
     // Measured once per variant: every frame's camera asks for it.
     let boundsFor: unknown;
@@ -72,8 +79,9 @@ export function Viewports() {
     r.bounds = () => {
       if (boundsFor !== place().variant) {
         boundsFor = place().variant;
-        massing.sync(place().variant);
-        bounds = orEmpty(massing.bounds());
+        house.sync(place().variant);
+        bounds = orEmpty(house.bounds());
+        r.setGround(house.bounds().isEmpty() ? 0 : bounds.min.z - 0.1);
       }
       return bounds.clone();
     };
@@ -112,16 +120,17 @@ export function Viewports() {
     /** Around the selected things, or everything. */
     const selectionBox = () => {
       const items = selection.items();
-      const inside = (w: Extract<SelItem, { kind: "wall" }>) =>
+      const inside = (w: HouseItem) =>
         items.some((s) => {
           if (s.kind === "site") return false;
           if (s.building !== w.building) return false;
           if (s.kind === "building") return true;
           return (
-            s.level === w.level && (s.kind === "level" || (s.kind === "wall" && s.id === w.id))
+            s.level === w.level &&
+            (s.kind === "level" || (s.kind === w.kind && "id" in s && s.id === w.id))
           );
         });
-      const box = massing.bounds((o) => inside(o.userData.item));
+      const box = house.bounds(inside);
       return box.isEmpty() ? r.bounds() : box;
     };
     const pick = (x: number, y: number): SelItem | undefined => {
@@ -140,11 +149,7 @@ export function Viewports() {
         );
         return item && { ...item, building: buildingId, level: levelId };
       }
-      const meshes: Mesh[] = [];
-      massing.group.traverse((o) => {
-        if (o.userData.item) meshes.push(o as Mesh);
-      });
-      return r.raycast(x, y, meshes)?.hits[0]?.object.userData.item;
+      return r.raycast(x, y, house.meshes())?.hits[0]?.object.userData.item;
     };
 
     const offViews = r.onViewsChange((vps) =>
@@ -308,9 +313,9 @@ export function Viewports() {
       else if (inPerspective(vp)) r.stepDistance(vp, req.step);
     });
 
-    setLive({ r, massing });
+    setLive({ r, house });
     if (new URLSearchParams(location.search).has("e2e"))
-      (window as unknown as { __mnhd: unknown }).__mnhd = { renderer: r, session };
+      (window as unknown as { __mnhd: unknown }).__mnhd = { renderer: r, session, house };
     return () => {
       offRequests();
       detach();
@@ -319,7 +324,7 @@ export function Viewports() {
       offViews();
       ui.setCursor(undefined);
       setLive(undefined);
-      massing.dispose();
+      house.dispose();
       r.dispose();
     };
   });
@@ -344,7 +349,7 @@ export function Viewports() {
   createEffect(
     () => ({ live: live(), at: place() }),
     ({ live: l, at }) => {
-      l?.massing.sync(at.variant);
+      l?.house.sync(at.variant);
       l?.r.requestRender();
     },
   );
@@ -377,7 +382,7 @@ export function Viewports() {
         gap: color("--border"),
         grid: color("--border-soft"),
       });
-      l.massing.highlight(
+      l.house.highlight(
         { selected: (i) => selected.has(selKey(i)), hovered: (i) => hovered === selKey(i) },
         color("--accent"),
       );

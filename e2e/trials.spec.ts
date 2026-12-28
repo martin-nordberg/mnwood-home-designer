@@ -34,3 +34,12 @@ test("the plan trial edits a full-size site quickly [NFR-01, NFR-02]", async ({ 
   // About 5 ms on a quiet computer. The requirement is 100 ms, and other tests run alongside.
   expect(report.drag.work).toBeLessThan(50);
 });
+
+test("the 3-D scene recolors a full-size site without new geometry (ADR 0004)", async ({
+  page,
+}) => {
+  await page.goto("/?trial=solids&n=2");
+  await expect(page.locator("#report")).toContainText("all colors", { timeout: 20_000 });
+  const report = JSON.parse((await page.locator("#report").textContent()) ?? "");
+  expect(report.pieces).toBeGreaterThan(700);
+});

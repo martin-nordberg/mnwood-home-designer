@@ -10,6 +10,7 @@
 import { type Dim, levelDims } from "../derive/dimensions.ts";
 import { itemCorners } from "../derive/items.ts";
 import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
+import { POST_WIDTH, postsAlong } from "../derive/posts.ts";
 import type { P2, Segment } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
 import type { ItemColor, Level, WallKind } from "../model/types.ts";
@@ -276,20 +277,6 @@ function dimPrimitives(
       ...(angle ? { angle } : {}),
     },
   ];
-}
-
-/** Glazed walls have a post at least this often (inches). */
-export const POST_SPACING = 48;
-export const POST_WIDTH = 3.5;
-
-/** Distances along a glazed stretch to the middles of its posts, its ends included. */
-export function postsAlong(length: number): number[] {
-  if (length < POST_WIDTH * 2) return [length / 2];
-  const bays = Math.max(1, Math.ceil((length - POST_WIDTH) / POST_SPACING));
-  return Array.from(
-    { length: bays + 1 },
-    (_, i) => POST_WIDTH / 2 + (i * (length - POST_WIDTH)) / bays,
-  );
 }
 
 /** How each kind of wall is drawn [WALL-07, WALL-08, WALL-12]. */

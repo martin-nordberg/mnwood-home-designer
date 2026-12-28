@@ -7,7 +7,7 @@ Each record captures one significant choice: its context, the decision, the evid
 | [0001](0001-roofs.md) | Roofs: one sweeping solver, joined by adding and subtracting | Accepted |
 | [0002](0002-wall-graph.md) | Walls: stored as runs, with rooms and joints worked out | Accepted |
 | [0003](0003-plan-as-a-drawing.md) | The plan is an SVG drawing, on screen and on paper | Accepted |
-| [0004](0004-surface-slots.md) | Colors through surface slots | Proposed: not tried yet |
+| [0004](0004-surface-slots.md) | Colors through surface slots | Accepted |
 | [0005](0005-file-format.md) | Files: versioned JSON, compressed when large | Accepted |
 
 Choices taken over from Emmenwood Designer unchanged (manifold-3d, one canvas for all 3-D views, an immutable model with patches for undo) are recorded [there](https://github.com/martin-nordberg/mnwood-designer/tree/main/docs/adr).

@@ -1,9 +1,10 @@
-/** Phase 0's test pages, opened with `?trial=<name>`. */
+/** Test pages for what the design had to find out, opened with `?trial=<name>`. */
 
 const TRIALS: Record<string, (root: HTMLElement) => unknown> = {
   house: async (root) => (await import("./houseTrial.ts")).houseTrial(root),
   plan: async (root) => (await import("./planTrial.tsx")).planTrial(root),
   print: async (root) => (await import("./printTrial.tsx")).printTrial(root),
+  solids: async (root) => (await import("./solidsTrial.ts")).solidsTrial(root),
   roofs: async (root) => (await import("./roofTrial.ts")).roofTrial(root),
 };
 

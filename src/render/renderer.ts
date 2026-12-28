@@ -454,6 +454,11 @@ export class Renderer {
     };
   }
 
+  /** The height the grid lies at. */
+  setGround(z: number): void {
+    this.grid.position.z = z;
+  }
+
   /** Ray-cast into `objects` at a canvas pixel. */
   raycast(
     x: number,

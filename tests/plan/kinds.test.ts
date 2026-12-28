@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { updateWall } from "../../src/commands/walls.ts";
+import { postsAlong } from "../../src/derive/posts.ts";
 import { pickPlan } from "../../src/plan/pick.ts";
-import { levelPrimitives, postsAlong } from "../../src/plan/primitives.ts";
+import { levelPrimitives } from "../../src/plan/primitives.ts";
 import { drive } from "../tools/drive.ts";
 
 const room = () => {
