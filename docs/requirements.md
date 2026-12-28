@@ -18,7 +18,7 @@
 
 - **Raised to Must**: copy and paste between designs, image tracing, pie menus and pen pressure, north arrow, bay windows, chimneys with gambrel, mansard and glass roofs, saved views and section plane, sunlight, public and private rooms, kitchen triangle, manual dimensions and notes, the room and color list, and the design documents.
 - **Raised to Should**: room graph, sightlines and "McMansion" hints.
-- To match: roof edges can have two pitches, sunlight has a latitude setting, there's a hint for guests crossing a private room, and the phases in §23 name the raised items.
+- To match: roof edges can have two pitches, sunlight has a latitude setting, there's a hint for guests crossing a private room, and the phases in §23 name the raised items. Image tracing moves from Phase 4 to Phase 1.
 
 ### Changes from v0.2
 
@@ -610,12 +610,12 @@ Typical US values, used until you change them. You made no corrections in round 
 | Phase | Theme | Contents |
 |---|---|---|
 | **0: Foundation** | A familiar shell | App shell, files, undo, viewports and pen input (with pie menus and pressure) copied from Emmenwood Designer. A document model with site, buildings, levels and variants. Prove the riskiest geometry: **irregular hip roofs**, roofs meeting roofs, and wall joins at odd angles. Design documents and decision records |
-| **1: Floor plan** | Draw a one-story home | Walls, rooms, dividers, doors, windows, room sizes and areas, size rectangles, manual dimensions and notes, copy and mirror, copy and paste between designs, printing. A basic 3-D view in the clean look |
+| **1: Floor plan** | Draw a one-story home | Walls, rooms, dividers, doors, windows, room sizes and areas, size rectangles, image tracing, manual dimensions and notes, copy and mirror, copy and paste between designs, printing. A basic 3-D view in the clean look |
 | **2: Whole house** | Make it a house | Levels, stairs, ceiling shapes, open to below, full roofs with dormers, chimneys, gambrel, mansard and glass roofs, bay windows, exterior elevations, dollhouse view, saved views and section plane, **basic walk-through** |
 | **3: Interiors** | Make it yours | Paint, color schemes, floor finishes, trim profiles, wall and ceiling treatments, standard and custom cabinets, fixtures and equipment, interior elevations, kitchen triangle, room and color list, suites, first reality hints |
-| **4: Site and finish** | Make it a place | Outbuildings, ground heights, north arrow, driveways, landscaping, porches and decks, exterior finishes and trim, style presets, shaded look with sunlight, sketch look, flow with public and private rooms, variants, image tracing, remaining hints |
+| **4: Site and finish** | Make it a place | Outbuildings, ground heights, north arrow, driveways, landscaping, porches and decks, exterior finishes and trim, style presets, shaded look with sunlight, sketch look, flow with public and private rooms, variants, remaining hints |
 
-Dormers and a basic walk-through are in Phase 2 because dormers belong with the roof work and walk-through is your favorite view. If Phase 4 has to slip, the sketch look goes first [A]. Image tracing was in that group until it became a Must.
+Dormers and a basic walk-through are in Phase 2 because dormers belong with the roof work and walk-through is your favorite view. If Phase 4 has to slip, the sketch look goes first [A]. Image tracing is in Phase 1 because it's most useful when first drawing a plan [A].
 
 ### Decisions: phasing
 
