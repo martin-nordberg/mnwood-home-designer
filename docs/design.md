@@ -1,0 +1,663 @@
+# Emmenwood Home Designer: Detailed Design
+
+| | |
+|---|---|
+| **Status** | Draft v0.1, for review |
+| **Implements** | `docs/requirements.md` v0.4 (requirement IDs are cited in brackets, e.g. [WALL-04]) |
+| **Plan** | `docs/implementation-plan.md` |
+| **Last updated** | 2026-12-28 |
+
+## 0. Decisions for your review
+
+The requirements didn't settle these. Each is my recommendation, and the design assumes it. Write "OK" or a change in the last column. The first eight change what you see and do. The rest are technical.
+
+| ID | Decision | Section | Answer |
+|---|---|---|---|
+| R-1 | Typing a room's width or depth moves its **right or back wall**. An arrow beside the field picks the opposite wall instead | §7.3 | OK|
+| R-2 | **Ctrl** while dragging an outer wall moves only that wall, leaving other levels alone | §7.3 | OK|
+| R-3 | A wall made thicker grows **inward** if it's exterior and evenly both ways if it's interior, so the house's overall size doesn't change | §5.3 | OK|
+| R-4 | **Open to below** is a property of a room. To open only part of a room, draw a divider and mark the new room | §5.4 | OK, with dividers in the room tool|
+| R-5 | When roof pitches differ, **eaves stay level** and the overhang varies to suit. A roof can turn this off | §8.3 | OK|
+| R-6 | Each side of a building's ground is either **level at a height** or **sloping** between its neighbors. Two level sides of different height meet in a retaining step | §9.7 | OK|
+| R-7 | One undo history covers all variants. Undoing a change in another variant **switches to it**, so nothing changes out of sight | §6.2 | OK|
+| R-8 | Attic floor area counts only where there's at least **5′ of headroom** | §13.2 | OK|
+| R-9 | The plan is a **purpose-made drawing** (SVG), not a top view of the 3-D model. The same drawing is used on screen and on paper | §10.2 | OK|
+| R-10 | The **roof solver is our own code**. The well-known library for this geometry (CGAL) has a GPL license for it, which doesn't fit Apache-2.0 | §8.2 | OK|
+| R-11 | Textures such as clapboard and brick are **computed patterns**, not image files | §10.4 | OK|
+| R-12 | Files are guaranteed to keep opening from the **end of Phase 1** on. Before that, the format may change freely | §14.1 | OK|
+
+---
+
+## 1. Overview
+
+Emmenwood Home Designer is a static, offline PWA. Everything runs in the browser, and the Cloudflare Worker only serves files [ARCH-01]. It has the same shape as Emmenwood Designer, with two differences: a layer of **derived plan data** (rooms, wall outlines, routes) between the model and the views, and a **plan drawing** that isn't 3-D at all.
+
+```mermaid
+flowchart LR
+  subgraph Main["Main thread (one window = one design)"]
+    UI["UI (SolidJS)"]
+    Tools["Tools, input,<br/>snapping"]
+    Store["Model store<br/>Immer commands, undo"]
+    Derive["Derived plan data<br/>wall graph, rooms, outlines"]
+    Plan["Plan drawing<br/>(SVG primitives)"]
+    Render["3-D renderer<br/>(Three.js)"]
+    Persist["Files, autosave"]
+  end
+  subgraph Worker["Worker"]
+    Eval["Evaluator<br/>walls, roofs, trim, cabinets"]
+    Kernel["manifold-3d"]
+    Flow["Walk grid<br/>routes, traffic"]
+    Lines["Hidden-line<br/>elevations"]
+  end
+  UI --> Store
+  Tools --> Store
+  Store --> Derive --> Plan
+  Store -- patches --> Eval
+  Eval --> Kernel
+  Eval -- meshes --> Render
+  Eval --> Lines
+  Store -- patches --> Flow
+  Flow --> Plan
+  Flow --> Render
+  Store --> Persist
+```
+
+**Layering rules** [ARCH-05]:
+
+- `model/` and `derive/` are pure data and pure functions, with no DOM, Three.js or WASM. Both threads use them.
+- `geometry/` uses the kernel interface only, and `geometry/kernel/manifold.ts` alone imports manifold-3d [ARCH-04].
+- `render/`, `plan/` and `ui/` read the store and change the model only through **commands**.
+
+The requirements' principles [DP-01 to DP-07] decide any doubtful case. In practice they mean: a command never refuses a change because it's impractical, only when it can't be carried out, and defaults come from data files that lean traditional.
+
+---
+
+## 2. Technology and copied code
+
+The stack is Emmenwood Designer's, at the same versions to start with: TypeScript (strict), SolidJS 2, Vite, Bun, Mise, Three.js, three-mesh-bvh, manifold-3d, Comlink, Immer, Valibot, vite-plugin-pwa, Biome, Playwright and Wrangler [ARCH-02, ARCH-03, DEV-01]. The only addition is `delaunator` (ISC license), for the ground surface [DEV-02].
+
+Emmenwood Designer is about 45,000 lines of source. I checked which parts depend on its woodworking model. The infrastructure mostly doesn't, and the feature code nearly all does [ARCH-07].
+
+| Copy | Modules | Work needed |
+|---|---|---|
+| **Nearly as is** | `commands/store.ts` (undo, previews), `persistence/`, `input/` (navigation, pen, pie), `geometry/kernel/`, `ui/measure/`, `ui/shell/`, `ui/menubar/`, dialogs base, `render/views.ts`, `render/viewCube.ts`, `app/pwa.ts`, prefs, palettes, `scripts/`, CI | Rename; swap the model type |
+| **Adapt** | `render/renderer.ts`, `sceneSync.ts`, `picking.ts`, `section*.ts`, `ui/viewport/`, `ui/overlay/`, `tools/tool.ts` and `host.ts`, `snapping/`, `app/actions.ts`, `model/parse.ts` and `format.ts`, `outputs/drawing/hlr.ts`, `outputs/sheets/primitives.ts` and `paper.ts` | Keep the structure, replace the part-specific pieces |
+| **Reuse as data** | `sherwin-williams.json`, `species.json` (colors) | None |
+| **Leave behind** | Joints, hardware, collisions, shaping, linked copies, cut lists, cutting diagrams, sheet editor, DXF | — |
+
+Each copied file starts with a comment naming its origin and commit, so later fixes can be compared across the two projects.
+
+---
+
+## 3. Repository layout
+
+```
+src/
+├── app/           # session, actions, preferences, palettes, files, PWA
+├── model/         # types, schema, migrations, units, parse, format, ids
+├── derive/        # wall graph, rooms, wall outlines, level outlines, room graph
+├── commands/      # store, and one file per area: walls, openings, roofs, cabinets…
+├── geometry/
+│   ├── kernel/    # copied
+│   ├── walls/ openings/ roofs/ stairs/ trim/ cabinets/ fixtures/ site/
+│   └── evaluate.ts
+├── flow/          # walk grid, path finding, traffic, sightlines
+├── hints/         # one small rule per file
+├── worker/        # worker entry, evaluation cache, flow and line services
+├── plan/          # plan drawing: model → primitives → SVG
+├── render/        # 3-D renderer, looks, picking, walk mode
+├── tools/ snapping/ input/
+├── outputs/       # print pages, PNG, room list, elevations
+├── persistence/
+├── ui/            # shell, tree, properties, viewport, dialogs, toolbar
+└── data/          # styles, sizes, profiles, finishes, palettes
+tests/  e2e/  docs/adr/
+```
+
+---
+
+## 4. Units and entry
+
+- Every length is a float64 in **inches** [UNIT-01], and angles are in degrees. The comparison tolerance is 0.001″.
+- **Display** [UNIT-02]: `formatLength(value, 'feet' | 'inches')`. Feet style gives `12' 6"`, and `12' 6 1/2"` where needed, to 1/16″. Inch style gives `24"`. A value between sixteenths gets Emmenwood Designer's `+` or `−` mark.
+- **Entry** [UNIT-06]: the existing parser already reads feet and inches, fractions and arithmetic. It gains one argument, the **default unit** for a bare number. In a feet field, `12` is 12′, `12.5` is 12′ 6″ and `12 6` is 12′ 6″. Any typed mark wins.
+- **Field kinds** are named (`roomSize`, `wallThickness`, `cabinetWidth`…) and carry the default unit, slider range, slider stop and arrow step [UNIT-03, UNIT-05]:
+
+| Field kind | Bare number | Slider range | Slider stop | Arrow |
+|---|---|---|---|---|
+| Room and wall length | feet | 0–40′ | 6″ | 1″ |
+| Heights (ceiling, sill, eave) | feet | 0–20′ | 3″ | 1″ |
+| Doors, windows, cabinets | inches | 0–96″ | 1″ | 1/4″ |
+| Thicknesses, trim | inches | 0–12″ | 1/4″ | 1/16″ |
+| Site distances | feet | 0–300′ | 1′ | 1″ |
+
+As in Emmenwood Designer, the maximum grows to 1.5× the current value.
+
+---
+
+## 5. Document model
+
+### 5.1 File, design and variants
+
+```ts
+interface MnhdFile { format: 'mnhd'; formatVersion: number; appVersion: string; design: Design; thumbnail?: string }
+
+interface Design {
+  id: string;
+  meta: { title: string; notes: string; created: string; modified: string };
+  settings: DesignSettings;              // snaps, dimension text size, hint switches, latitude
+  variants: Record<VariantId, Variant>;  // complete, independent copies [FILE-08]
+  variantOrder: VariantId[];
+  assets: Record<AssetId, Asset>;        // tracing images, shared by all variants [FILE-07]
+  colors: Record<ColorId, PaintColor>;   // colors in use, copied from palettes [COLOR-02]
+}
+
+interface Variant {
+  name: string;
+  site: Site;
+  buildings: Record<BuildingId, Building>;
+  schemes: { interior: SchemeSet; exterior: SchemeSet };  // [COLOR-09]
+  suites: Record<SuiteId, { name: string; tint: string }>; // [SUITE-02]
+  routines: Record<RoutineId, Routine>;                    // [FLOW-03]
+  savedViews: Record<ViewId, SavedView>;                   // [VIEW-09]
+}
+```
+
+- **Duplicating a variant** copies the `Variant` object. IDs only need to be unique within a variant, so they stay the same. That also lets two variants be compared item by item later.
+- Tracing images are held once in `assets`, scaled down to at most 4,096 px and stored as WebP. Otherwise three variants would triple the file.
+
+### 5.2 Buildings and levels
+
+```ts
+interface Building {
+  name: string; kind: 'house' | 'garage' | 'workshop' | 'shed' | 'other';
+  place: { x: number; y: number; angle: number; floorZ: number }; // on the site [SITE-03]
+  levels: Record<LevelId, Level>; levelOrder: LevelId[]; firstFloor: LevelId;
+  roofs: Record<RoofId, Roof>; dormers: Record<DormerId, Dormer>;
+  stairs: Record<StairId, Stair>; platforms: Record<PlatformId, Platform>; // decks, porches, balconies
+  trimStyle: StyleId;                    // [TRIM-03]
+}
+
+interface Level {
+  name: string; ceiling: number; floorThickness: number;
+  nodes: Record<NodeId, { x: number; y: number; on?: WallId }>;
+  walls: Record<WallId, Wall>;
+  openings: Record<OpeningId, Opening>;
+  rooms: Record<RoomId, Room>;
+  items: Record<ItemId, Item>;           // fixtures, appliances, equipment, size rectangles
+  runs: Record<RunId, CabinetRun>;
+  notes: Record<NoteId, Note>; dims: DimStore; tracing?: TracingImage;
+}
+```
+
+- Everything in a building uses the building's **own coordinates**. A rotated garage is stored square, and only `place` knows its angle. Editing it turns the plan's camera, not the data.
+- Level heights aren't stored as absolute numbers. They add up from the first floor (Z = 0): each level is its ceiling height plus the floor thickness above it [LEVEL-01, UNIT-04].
+
+### 5.3 Walls
+
+```ts
+interface Wall {
+  a: NodeId; b: NodeId;
+  kind: 'exterior' | 'interior' | 'half' | 'railing' | 'divider' | 'glazed'; // [WALL-03, 07, 08, 12]
+  thickness?: number; height?: number;   // override the kind's defaults
+  line: 'left' | 'center' | 'right';     // which part of the wall the node line follows
+  surfaces?: Record<SurfaceKey, SurfaceOverride>; // accent walls [COLOR-03]
+}
+```
+
+- A wall is **one straight run**, as the user drew it. Tees and crossings don't split it in the file.
+- **The node line** follows the outside face of an exterior wall and the center of an interior one [WALL-14]. This keeps overall house sizes on whole snaps, makes walls on different levels line up by their outside faces, and lets thickness change without moving the house (R-3).
+- A **tee** is a node with `on` set to the wall it sits on. Its coordinates are always stored too. Commands keep them up to date, so nothing has to be solved when a file is opened.
+
+### 5.4 Rooms
+
+```ts
+interface Room {
+  seed: { x: number; y: number };        // a point inside, used to find the room's outline
+  name: string; use: RoomUse;            // 'kitchen', 'bedroom', 'hall'…
+  ceiling?: number; ceilingShape: 'flat' | 'vaulted' | 'arched'; // [LEVEL-05, LEVEL-07]
+  floorOffset: number; openToBelow: boolean;                      // [LEVEL-10, LEVEL-06]
+  suite?: SuiteId | 'shared'; privacy: 'public' | 'private' | 'service'; // [SUITE-02, FLOW-06]
+  finishes: Partial<Record<Role, FinishRef>>; trim?: RoomTrim;
+}
+```
+
+Room **outlines are derived** from the walls (§7.1). The record holds only what the user chose. `use` comes from the name where it can ("Bedroom 2" → bedroom), and it drives the hints, suites and default privacy.
+
+### 5.5 Openings, cabinets, items and stairs
+
+```ts
+interface Opening {
+  host: { wall: WallId } | { dormer: DormerId };
+  at: number;                            // distance along the wall to the opening's center
+  width: number; height: number; sill: number; head: 'flat' | 'arched' | 'segmental'; // [OPEN-06]
+  type: DoorType | WindowType | 'cased' | 'bay';
+  style: string; hinge?: 'left' | 'right'; swing?: 'in' | 'out';
+  sidelights?: 'none' | 'left' | 'right' | 'both'; transom?: boolean; bay?: { depth: number; angle: number };
+}
+
+interface CabinetRun {                   // [FIX-01, FIX-12]
+  wall?: { id: WallId; side: Side };     // absent for an island
+  from: number; to: number; tier: 'base' | 'wall' | 'tall';
+  units: CabinetUnit[]; front: 'inset' | 'overlay'; doorStyle?: string; crown: boolean;
+}
+interface CabinetUnit {
+  id: string; width: number; pinned: boolean;
+  content: { kind: 'cabinet'; front: FrontNode; shape?: CustomShape } | { kind: 'appliance' | 'sink'; type: string } | { kind: 'filler' };
+}
+type FrontNode =                         // a front divided freely [FIX-13]
+  | { split: 'rows' | 'columns'; sizes: (number | 'auto')[]; parts: FrontNode[] }
+  | { fill: 'door' | 'pair' | 'drawer' | 'shelves' | 'open' | 'panel' | 'glass' };
+
+interface Stair {                        // [STAIR-01..03]
+  from: LevelId; shape: 'straight' | 'L' | 'U'; turn: 'left' | 'right';
+  at: Vec2; angle: number; width: number; split: number; tread: number;
+  sides: { left: 'open' | 'closed'; right: 'open' | 'closed' }; railing: string;
+}
+```
+
+- An ordinary cabinet and a **custom one use the same type**. A custom cabinet is a unit with its own size, a freely divided front, and optionally a `CustomShape` (angled ends, corner plan, sloped top). Saved custom cabinets go into a personal library in the browser, as Emmenwood Designer's assemblies do.
+- Items against a wall store the wall and a distance along it, so they follow when it moves. Free-standing items store a position and an angle.
+
+### 5.6 Roofs, dormers and platforms
+
+```ts
+interface Roof {                         // [ROOF-01..03, ROOF-07]
+  name: string; level: LevelId;          // rests on top of this level
+  outline: { follow: RegionRef } | { points: Vec2[] };
+  defaults: { pitch: number; overhang: number; levelEaves: boolean };
+  edges: Record<EdgeKey, RoofEdge>;      // only edges that differ from the defaults
+  thickness: number; finish: FinishRef; kind: 'solid' | 'glass';
+}
+interface RoofEdge {
+  type: 'hip' | 'gable' | 'none';        // 'hip' = this edge slopes; 'none' = meets a wall
+  pitch?: number; upperPitch?: number; breakHeight?: number;  // gambrel, mansard
+  eaveHeight?: number; overhang?: number;
+}
+interface Dormer { roof: RoofId; edge: EdgeKey; along: number; up: number; width: number; wallHeight: number; type: 'gable' | 'shed' | 'hip'; pitch: number }
+```
+
+`EdgeKey` is the **ID of the wall under the edge** (plus a number if one wall makes two edges). That's what lets a customized roof adapt: when a wall moves, its key and settings go with it. When a wall is deleted, its settings have no edge, and the roof is flagged [ROOF-07].
+
+### 5.7 Site
+
+The site holds the north angle, latitude, optional lot outline, ground heights, paving (a strip with a width, or an outline, with a surface), beds, lawn, hedges, fences and plants [SITE-04 to SITE-06, SITE-08].
+
+---
+
+## 6. State, commands and undo
+
+### 6.1 Store
+
+Emmenwood Designer's store is copied: one immutable model, changed only by commands through Immer, with 200+ undo steps [NFR-03], drag previews that commit as one step, and patches sent to the worker and autosave [ARCH-05].
+
+### 6.2 Variants
+
+- The **active variant** is part of the window's session, not the model, so switching isn't an undo step.
+- Commands take the active variant's ID. The worker mirrors only that variant and is re-sent the model when it changes.
+- An undo entry records which variant it touched. Undoing it switches to that variant first (R-7).
+
+### 6.3 After every wall change
+
+Wall commands finish with the same three steps inside the same undo step:
+
+1. **Tidy the nodes**: merge nodes at the same point, attach ends that touch a wall, and drop zero-length walls.
+2. **Match up the rooms** (§7.2).
+3. **Match up the roof edges** and note any lost settings (§5.6).
+
+Each preview of a drag starts from the model as it was when the drag began. Rooms that briefly merge halfway through a drag therefore don't lose their names.
+
+### 6.4 Copy, mirror and paste
+
+Copying collects the chosen items and what they depend on, and gives them new IDs. A room brings its walls, openings, cabinets and finishes. Mirroring reflects coordinates and swaps left with right: hinges, stair turns, run directions, and which face a wall's node line follows. Results are never linked [FILE-10]. The clipboard holds `{"mnhd-clipboard": 1, …}` JSON, so the same path works between variants and between windows [FILE-05].
+
+---
+
+## 7. Walls and rooms
+
+### 7.1 From walls to rooms
+
+`derive/wallGraph.ts` runs per level and is remembered by reference, so only a changed level is worked out again:
+
+1. **Split** each wall run at its tees and crossings into **segments**.
+2. **Order** the segments around each node by angle.
+3. **Trace the faces** by always taking the next segment clockwise. Each closed face is a room, and the outer face gives the level's **outline**. A new upper level can copy that outline's walls [LEVEL-03]. Dividers take part here but have no thickness.
+4. **Offset**: the inside edge of a room is the intersection of its walls' inner faces. That polygon gives the clear sizes and the floor area [WALL-05, WALL-11].
+
+Each segment has exactly one room (or the outdoors) on each side. This settles which paint, trim and siding belong where [COLOR-05].
+
+**Wall outlines in plan** [WALL-02, WALL-09]: at each node, the left face of one segment is intersected with the right face of the next. The segments then meet in miters at any angle, with no overlap. Very sharp corners (under about 20°) are cut square, as a carpenter would.
+
+### 7.2 Keeping rooms' identities
+
+After a change, the new faces are compared with the old rooms by overlapping area [WALL-13]:
+
+- One room, one face: it keeps its record, and the seed moves to the new middle.
+- **Split**: the largest face keeps the record. The others get new records with new names and the same finishes.
+- **Merged**: the room with the largest area wins.
+- A room whose walls no longer close is dropped with its settings. Undo brings it back.
+
+### 7.3 Moving walls
+
+Dragging a wall by a distance *d* [WALL-04]:
+
+- Its line shifts by *d*. Each end node slides along the **neighboring wall's direction**, so the neighbors keep their angles and only change length.
+- A neighbor in the same straight line moves along. With **Ctrl**, it stays, and a short connecting wall fills the jog (R-2).
+- Tees on the moving wall slide along their own walls. Openings keep their distance from the nearer end, and are flagged if the wall becomes too short for them.
+- **Other levels** [LEVEL-09]: outer walls whose outside faces lie on the same line and overlap in length move together, unless Ctrl is held.
+- The drag stops before a neighbor would reach zero length.
+
+**Typed room sizes** move the right or back wall by the difference (R-1). For rooms that aren't rectangular, each wall's own length is typed instead.
+
+### 7.4 Wall solids
+
+Each segment becomes one solid: its plan outline extruded, minus its openings, trimmed under the roof (§8.4). An exterior segment runs from its floor to the next floor, so siding is continuous past the floor edge. Interior segments stop at the ceiling structure. A glazed wall becomes posts, rails and panes instead [WALL-12].
+
+**All walls go through the kernel**, even plain ones. ARCH-04 left this open. Emmenwood Designer's measurements settle it: 500 boards with 288 joints took about 0.4 s in total, and one edited part well under 1 ms (its ADR 0001). A second, faster path for plain walls would add code and save nothing noticeable.
+
+---
+
+## 8. Roofs
+
+This is the riskiest part of the project. The method below is sound on paper, but **it hasn't been tried yet**. Phase 0 exists largely to prove it.
+
+### 8.1 The idea
+
+A roof edge isn't really a "gable" or a "hip". It's a line that **moves inward as you go up**, at some speed:
+
+| Edge | Inward speed as height *z* rises |
+|---|---|
+| Sloping (hip or eave) with pitch *p* : 12 | 12 / *p* |
+| Gable, or meeting a wall | 0 (it goes straight up) |
+| Higher eave | 0 until its eave height, then 12 / *p* |
+| Gambrel or mansard | 12 / *p₁* up to the break height, then 12 / *p₂* |
+| Shed roof | One sloping edge, and the other three at 0 |
+
+Every roof type in the requirements is the same calculation with different speeds [ROOF-01, ROOF-02, ROOF-05]. The paths traced by the corners are the hips, valleys and ridges.
+
+### 8.2 The solver
+
+This is a weighted straight skeleton, built by sweeping upward:
+
+1. Start with the overhang outline at the lowest eave.
+2. Find the next height at which something happens: an edge shrinks to nothing, an inside corner runs into an opposite edge and **splits** the outline, or a speed changes (an eave starts, a pitch breaks).
+3. Move all corners up to that height, record the roof faces swept out, repair the outline, and repeat until nothing is left.
+
+A house has tens of edges, not thousands. Simple methods that compare every pair are fast enough, and clear code matters more.
+
+**Known hard cases**, each with a fixed rule and a test:
+
+- Neighboring edges in a straight line with different speeds: a small vertical step appears between them.
+- Several events at the same height, as in every symmetrical house: they're handled as one group, in a fixed order.
+- Two parallel edges meeting: this makes a level ridge.
+- Nearly simultaneous events: heights within the tolerance are merged.
+- Nothing left that slopes: if only straight-up edges remain around an area, it can never close. The editor flags the roof and says which edge needs a slope.
+
+**Checks after every solve**: seen from above, the faces cover the outline exactly once (their areas add up), every corner lies on its faces' planes, and no face points down. If a check fails, the roof is drawn as a flat lid at the eave and flagged [NFR-06].
+
+### 8.3 Overhangs and level eaves
+
+The outline is moved out by each edge's overhang, and the slope is carried down past the wall. With one overhang and two pitches, the eaves would end at different heights, which looks wrong. So by default the overhang of the steeper edge is reduced until the eaves are level (R-5). The bearing point, where the slope crosses the wall's outside face, stays at the wall's height.
+
+### 8.4 Several roofs, dormers and walls
+
+Each roof gives two solids:
+
+- **Layer**: the roof itself, the solver's surface with its thickness, including overhangs.
+- **Room under it**: the space below the layer, inside the walls, down to the top of the level it rests on.
+
+The building's roofs are then **all layers joined, minus all the rooms under them, minus the rooms of the levels above**.
+
+- Two crossing roofs form **valleys** with nothing left poking through inside [ROOF-03].
+- A **dormer** is a small roof with three small walls. The subtraction opens the main roof behind it, and cuts the dormer's roof off where it enters the main one [ROOF-04]. No special case is needed.
+- A porch or wing roof stops at the wall of the taller part [ROOF-05].
+- **Walls** under a roof are drawn tall, then cut by the underside, so gable walls rise to meet it.
+- **Chimneys** are subtracted from the layers they pass through.
+
+### 8.5 Automatic roofs
+
+**Add roof** looks at what part of each level has no level above it. Each such area gets a roof with the default pitch and overhang. Edges against a taller wall are set to "none", and the other edges to the chosen kind: gable (on the short ends), hip, shed or flat. A flat roof is a shed roof pitched 1/4 : 12.
+
+---
+
+## 9. Other geometry
+
+Every piece is evaluated in the worker and cached by a **key** made from its inputs, as in Emmenwood Designer. Identical windows share one mesh.
+
+### 9.1 Openings
+
+Each opening gives the wall a **cutter** (rectangular or arched) and a **unit**: frame, sash or panels, grilles, glass and casing. Units are generated from style data (`data/doors.json`, `data/windows.json`) such as "2 columns × 3 rows of raised panels" or "6 over 6" [OPEN-01 to OPEN-06]. A **bay** cuts a wide opening and adds angled wall pieces, windows and a small roof from the same roof solver [OPEN-08].
+
+### 9.2 Floors, ceilings and open spaces
+
+- **Floors**: the level's outline, minus stairwells, minus rooms open to below. A room with a floor offset gets its own slab [LEVEL-10].
+- **Ceilings** [LEVEL-07]: *flat* is a surface at the room's ceiling height. *Vaulted* is the underside of the roof, cut to the room's outline so it can be painted by room. *Arched* is a barrel vault along the room's longer direction.
+- **Open to below** [LEVEL-06]: no floor here and no ceiling in the room below. Edges next to a floor get a railing unless a wall is there.
+- **Attics** [LEVEL-08]: the roof trims the walls, and knee walls are ordinary half walls.
+
+### 9.3 Stairs
+
+Steps = floor-to-floor height ÷ 7 3/4″, rounded up, which gives the exact step height [STAIR-01]. The opening above is the part of the stair with less than 6′ 8″ of headroom, extended to the full width [STAIR-02]. A basement stair takes its position from the one above unless it's moved [STAIR-06]. Railings, newels and balusters come from the style data and are shared with lofts, porches and decks [STAIR-03, STAIR-05].
+
+### 9.4 Trim
+
+- A **profile** is a small 2-D outline in `data/profiles.json`. Trim is that outline swept along a path, mitered at corners. It needs no solid cutting [TRIM-01].
+- `derive/trimPaths.ts` walks around each room's inside edge and breaks the path at doors, cabinets, stairs and fireplaces [TRIM-02].
+- **Wall treatments** (chair rail, wainscoting, board and batten, beadboard, picture rail) are sweeps plus panels laid out evenly between breaks [TRIM-04]. **Ceilings** (coffers, trays, beams) are laid out on a grid centered in the room [TRIM-05].
+- **Exterior trim** (corner boards, frieze, eave moldings, shutters, columns, entry surround) follows the outline, the eaves and the openings [TRIM-06].
+- A **style preset** is one data entry naming profiles, sizes, door and window styles and colors by role [TRIM-03].
+
+### 9.5 Cabinets
+
+- **Filling a run** [FIX-12]: fixed units (appliances, sinks, anything you've sized) keep their width. The rest is filled with standard widths from 9″ to 36″ in 3″ steps, preferring few, equal units. A filler strip takes what's left. Dropping in a range removes the unpinned units it covers and refills on both sides.
+- **Corners**: where two runs meet, the second starts after a corner unit.
+- **Fronts** are built from the `FrontNode` tree, the door style, and inset or overlay gaps [FIX-02, FIX-13]. A sloped or angled custom cabinet is an ordinary one cut by planes.
+- **Countertops** join along connected runs and around corners. Sinks and ranges cut them [FIX-01].
+
+### 9.6 Fixtures, equipment and size rectangles
+
+Each type has a data entry (default size, clearances, plan symbol) and a small generator that makes a recognizable shape [FIX-03 to FIX-06, FIX-09]. Size rectangles exist only in the plan and the walk grid [FIX-07].
+
+### 9.7 Ground
+
+- Each side of a building's bounding rectangle is *level at a height* or *sloping* (R-6) [SITE-08]. A walk-out basement is: back level at −8′, both sides sloping, front level at 0.
+- Points along those sides, plus the lot's edge at the base height, are joined into one surface with `delaunator`. Paving, beds and lawn are laid on it.
+- Foundation walls appear by themselves: the lowest level's walls continue down to the ground.
+
+### 9.8 Buildings, decks and porches
+
+- Every building goes through the same evaluation, so an outbuilding can do whatever the house can [SITE-01, SITE-02].
+- A **platform** (deck, porch or balcony) is an outline at a height, attached to a level. It gets a surface, a rim, posts down to the ground, and railings on edges that aren't against a wall or steps. A roofed porch adds an ordinary `Roof` that follows the platform's outline, with columns in place of posts [SITE-07].
+
+---
+
+## 10. Views
+
+### 10.1 Viewports
+
+The viewport system is Emmenwood Designer's: one canvas divided into viewports, navigation, view cube, layouts and animated view changes. A viewport now shows one of three kinds:
+
+| Kind | Drawn by | Editing [VIEW-11] |
+|---|---|---|
+| **Plan** (a level, or the site) | SVG drawing | Everything |
+| **Elevation** (exterior side, or interior wall) | 3-D renderer, orthographic | Move and resize openings and cabinets |
+| **3-D** (orbit, dollhouse, walk) | 3-D renderer | Select, paint, properties |
+
+A new window shows one large plan [UI-08]. An **interior elevation** [VIEW-03] stands the camera in the room facing a wall and clips everything behind the viewer. A **section plane** and saved views are copied and adapted [VIEW-09].
+
+- **Exterior elevations** face one building's sides squarely, whatever its angle on the site, or show the whole site from the front, back, left or right [VIEW-02].
+- **Orbit** works as in Emmenwood Designer [VIEW-04]. **Outside pictures** are two ready-made cameras, eye level from the street and bird's eye, exported as PNG [VIEW-07].
+- A **human figure** can be placed in elevations and 3-D. It's part of the view, not the design [FIX-08].
+- **Two variants side by side** [FILE-11] are two plan viewports with linked pan and zoom. The second is read-only and is derived on the main thread, so the worker still holds one variant.
+
+### 10.2 The plan drawing
+
+A plan isn't a view from above. Doors have swing arcs, walls are cut and filled, and stairs have arrows. So `plan/` builds it as a drawing (R-9) [VIEW-01]:
+
+```ts
+type Prim = { id: EntityRef; layer: PlanLayer; style: StyleClass } &
+  ({ kind: 'path'; d: PathOp[] } | { kind: 'text'; at: Vec2; text: string; size: number; rotate?: number });
+function planPrimitives(level: DerivedLevel, options: PlanOptions): Prim[];
+```
+
+- Each item's primitives are **remembered separately**. Moving one wall redraws that wall, its neighbors and two rooms, not the house.
+- Pan and zoom change **one transform** on the SVG group and rebuild nothing. Line widths and text sizes stay constant on screen.
+- **Picking** is worked out from the model, not from SVG elements. Pen hover tolerance is then under our control, and overlapping items can be cycled.
+- Screen and paper use the same primitives with different style sheets: blueprint, dark on white, and print [UI-09].
+- Layers: tracing image, level below (faint), floors and tints, items, walls, openings, stairs, dimensions, names, flow, hints [LEVEL-02].
+
+### 10.3 The 3-D scene
+
+- One mesh and one set of edge lines per piece (wall segment, window, cabinet run…), with geometry shared by key. Hiding a level, lifting the roof or hiding the walls that face you only toggles pieces [LEVEL-04, VIEW-05].
+- **Surfaces, not materials.** Every vertex carries the number of a **surface slot**, such as "north wall, kitchen side". A small table in a texture gives each slot its color and pattern. Painting a wall changes one table entry, and switching a color scheme rewrites the table [COLOR-08, COLOR-09]. No geometry is rebuilt, so both are immediate.
+- Glass is drawn in a second, transparent pass.
+
+### 10.4 Three looks
+
+All three draw the same geometry with different shaders [VIEW-08]:
+
+- **Clean**: flat colors, light shading by direction, visible edges.
+- **Shaded**: sun, sky light and shadows, with computed patterns for clapboard, shingles, brick, stone, tile and wood (R-11) [ROOF-06, COLOR-06]. The sun's position comes from the date, time, latitude and north arrow [VIEW-10].
+- **Sketch**: paper background, light washes, and edges drawn twice with a slight wobble that stays fixed to the house, so it doesn't shimmer as you move.
+
+### 10.5 Walking
+
+- Eye height is 5′ 6″. **Click a spot** on the floor to glide there by the walk grid's shortest route (§11), so you go through the doorway rather than the wall. **W A S D or arrows** walk directly. Dragging looks around [VIEW-06].
+- Walls, cabinets and fixtures stop you, using the same grid. Doors within 4′ swing open. Stairs and level changes come from the grid's height [VIEW-12].
+- A small plan in the corner shows your position and direction. Clicking it jumps there.
+
+### 10.6 Picking and painting
+
+Picking uses Emmenwood Designer's method (three-mesh-bvh, with a tag per triangle). The tag gives the surface slot, so the **Paint tool** knows it has hit the kitchen side of the north wall. A click paints the room's walls. **Ctrl+click** paints only that surface [COLOR-03, COLOR-08].
+
+### 10.7 Elevations as drawings
+
+On screen, elevations are ordinary 3-D views. For paper, the existing hidden-line code turns them into clean lines [OUT-01]. A house has far more edges than a table, so each elevation is first cut down to the pieces that can be seen from that side. How fast this runs on a large colonial is unknown, and it's measured in Phase 2.
+
+---
+
+## 11. Flow
+
+One structure serves routes, walking, tight spots and the traffic map: a **walk grid** per level with 3″ cells [FLOW-01]. A 60′ × 40′ level is about 38,000 cells, which is small.
+
+- A cell is open if it's on a floor and not in a wall, cabinet, fixture or size rectangle. Doors are open. Each cell also stores its distance to the nearest obstacle, which is the **clearance**.
+- Levels are linked at stairs. Outside doors link to the site, so routes can include the workshop.
+- **Routes** [FLOW-02] use A\* for a body 20″ wide, preferring some clearance, followed by pulling the path straight. The result has its length, the doors and rooms passed, and the points narrower than 3′.
+- **Routines** [FLOW-03] chain routes through named stops. A stop is a room, a door or an item (`refrigerator`), so it survives redesign. Lengths are shown for each variant.
+- **Traffic map** [FLOW-04]: each routine adds its weight to the cells near its path. The plan shows the total as a tint, with wider bands for busier paths.
+- **Room graph** [FLOW-05]: rooms joined by openings and dividers, from §7.1. It also answers the **suite** and **public/private** questions [SUITE-04, FLOW-06], such as "can the in-law suite reach the laundry without crossing the main bedrooms?" Nothing in the model limits a building to one kitchen, entrance or laundry [SUITE-01], and areas are totaled by suite and shared space [SUITE-03].
+- **Sightlines** [FLOW-07]: the area visible from a point, through doors and cased openings.
+- **Kitchen triangle** [FLOW-08]: straight distances between sink, range and refrigerator, shown when a kitchen is selected.
+
+The grid is rebuilt in the worker after a pause in editing, and only for changed levels.
+
+---
+
+## 12. Colors and schemes
+
+A surface's finish is found in this order [COLOR-09, COLOR-10]:
+
+1. the surface's own override
+2. its room's setting for that role
+3. the active scheme's color for that role
+4. the built-in default.
+
+- **Interior roles**: main wall, accent, ceiling, trim, doors, floor, cabinets, island, counter. A room can override any of them, trim included [COLOR-04, COLOR-07].
+- **Exterior roles**: siding, second siding, trim, shutters, front door, garage door, roof, foundation, deck.
+- A `FinishRef` is a paint color, a wood species, or a named pattern with colors. Sherwin-Williams stays a separate file, loaded when first needed [COLOR-01].
+- Switching schemes is a command, so it can be undone. Hovering over a scheme's name previews it.
+
+---
+
+## 13. Hints, dimensions and output
+
+### 13.1 Hints
+
+Each hint is a small pure function over the model, the derived data and the flow results: `(ctx) => Hint[]`. A hint has a kind, the items it concerns and a message [HINT-01]. They run in the worker after a pause, and results go to the problems drawer. Dismissals are stored by kind and item IDs, and settings switch off whole kinds [HINT-02]. The "McMansion" set is separate and off by default [HINT-03].
+
+Things that are actually **broken** (an opening off the end of its wall, a roof that couldn't be solved, lost roof settings) use the same drawer with a warning mark, and can't be switched off.
+
+### 13.2 Dimensions and areas
+
+- **Room labels**: name, clear size and area. A room that isn't rectangular shows its largest width × depth, marked "max" [DIM-01, DIM-05]. Labels that don't fit shrink, then drop the size, then move outside with a leader.
+- **Overall** dimensions run outside the house. The optional full strings run in three rows, as on a builder's plan: openings, wall positions, overall [DIM-06].
+- Dimensions are generated, and only changes to them are stored (moved, deleted), using stable keys as in Emmenwood Designer [DIM-02]. Double-clicking one types a new value, which runs the wall-move command [DIM-03]. Manual dimensions, notes and the measuring tool are adapted [DIM-04].
+- **Attic area** counts only where the headroom is at least 5′ (R-8).
+
+### 13.3 Printing and export
+
+- **Pages** are SVG in paper inches, built from the plan primitives and the elevation lines, with a small title line, scale bar and north arrow [OUT-01, OUT-05]. Scales: 1/8″, 3/16″, 1/4″, 3/8″, 1/2″ and 1″ = 1′, or fitted.
+- A print window sets the paper with CSS `@page`, and the system's dialog does the rest [OUT-06]. Chrome's own **Save as PDF** should follow the page's size, whereas the Windows PDF printer may offer only its own list of papers. This needs checking with 24″ × 36″ on your machine in Phase 0, because the answer decides which one Help recommends.
+- **PNG of a drawing**: the page SVG drawn onto a canvas at 150 or 300 dpi. **PNG of a view**: an off-screen render at a chosen size [OUT-02].
+- **Room list** [OUT-03]: rooms, areas, suites and paint colors, to print or save as CSV.
+
+---
+
+## 14. Files, windows and deployment
+
+### 14.1 Files
+
+Opening, saving, atomic writes, changed-on-disk checks, recent files, windows, autosave and recovery are copied [FILE-01 to FILE-04, NFR-03]. New files start blank or from a starter house, which is an ordinary bundled `.mnhd` file [FILE-06]. Files are plain JSON, with optional gzip. A design with large tracing images is saved compressed by default.
+
+The format is validated by Valibot and migrated step by step [FILE-02]. The promise that **old files keep opening** starts at the `phase-1` tag, which is when you might first draw something worth keeping (R-12). A sample file is frozen at each format version from then on.
+
+### 14.2 Deployment
+
+An assets-only Worker at `home-designer.emmenwood.com`, with the same security headers and update prompt [ARCH-01, ARCH-06, NFR-04]. CI and tagged deployment are copied too [DEV-04], and architecture decisions are recorded in `docs/adr/` [DEV-03]. Browser storage is separate from Emmenwood Designer's, so palettes move between the two by export and import.
+
+---
+
+## 15. User interface
+
+- **Themes** [UI-02]: Emmenwood Designer's styles refer to colors by name, such as `--c-navy-900`, about 230 times, and it has some 66 fixed color values in its code. Copied UI is converted to names by **purpose** (`--surface`, `--text`, `--border`, `--accent`), with one set of values per theme. This is done **as the code is copied**, since adding it later would touch every file again.
+- **Selector** [UI-04]: three drop-downs at the top of the drawing area: variant, building, level.
+- **Tools and keys** [UI-05, INPUT-04]: view keys as in the requirements, plus:
+
+| Key | Tool | Key | Tool |
+|---|---|---|---|
+| V | Select | W | Wall |
+| O | Room | D | Door |
+| N | Window | A | Stairs |
+| C | Cabinet run | K | Paint |
+| M | Measure | S / Shift+S | Section |
+| Page Up / Page Down | Level up / down | G | Walk |
+
+  In walk mode, W A S D walk instead. Esc leaves it.
+- **Wall and room tools** [WALL-01]: click for each corner or drag one wall, and Enter or a click on the first corner finishes. The room tool drags a rectangle and reuses walls it lands on.
+- **Tools** use the copied tool interface: small state machines with a prompt, hover, drag, keys and typed entry. While drawing walls, digits set the length, **Tab** switches between length and angle, **X** switches between face and center [WALL-14], and Shift turns snapping off [WALL-06].
+- **Snapping order**: node > wall end > on a wall > lined up with another wall > 90° and 45° > grid.
+- The tree, properties pane, menus, pie menus and reference card follow Emmenwood Designer with new contents [UI-01, UI-03, UI-06, UI-07, INPUT-01 to INPUT-03].
+
+---
+
+## 16. Performance
+
+| Budget | Target | How it's met |
+|---|---|---|
+| Pan and zoom the plan | 60 fps | One transform; nothing rebuilt |
+| Drag a wall in plan | 60 fps preview | Only affected primitives are rebuilt; the 3-D view may lag by a few frames |
+| Orbit and walk, clean look | 60 fps | About 2,000 pieces at full size; geometry shared by key |
+| One edit, plan and 3-D | < 100 ms | Worker evaluation cached by key |
+| Paint a surface or switch schemes | < 50 ms | Table entries only |
+| Solve a building's roofs | < 50 ms | Few edges, few solid operations |
+| Open the largest design | < 2 s | Active variant only |
+
+Emmenwood Designer **missed its 100 ms edit target** (110–160 ms), and the time went on the interface catching up, not on geometry. Most of it was dimensions, the tree and properties all updating at once. Here, from the start, dimensions belong to the per-item plan primitives, and the tree and the views you aren't working in update a frame later.
+
+A generated benchmark at the size of NFR-02 is checked in each phase [NFR-01, NFR-02].
+
+---
+
+## 17. Testing
+
+| Level | What it covers |
+|---|---|
+| Unit | Parsing, commands, undo, room matching, moving walls, run filling, scheme lookup |
+| Property tests | Random wall layouts: rooms plus walls fill the outline exactly. Random roof outlines and pitches: the checks in §8.2 |
+| Geometry | Every generator gives closed, valid solids of the expected size |
+| Drawings | Plan and elevation SVG snapshots of the reference homes |
+| Files | One frozen sample per format version |
+| End to end | Playwright with real pointer and pen events, as in Emmenwood Designer |
+| By hand | Pen feel, printing, and whether a house **looks right**, which only you can judge |
+
+[NFR-05]
