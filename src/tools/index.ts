@@ -1,6 +1,7 @@
 /** The tools that exist so far. Others show disabled. */
 
 import type { ToolId } from "../app/ui.ts";
+import { dimensionTool, measureTool, noteTool } from "./measure.ts";
 import { casedTool, doorTool, windowTool } from "./opening.ts";
 import { roomTool } from "./room.ts";
 import { selectTool } from "./select.ts";
@@ -14,4 +15,7 @@ export const TOOLS: Partial<Record<ToolId, ToolFactory>> = {
   door: doorTool,
   window: windowTool,
   opening: casedTool,
+  dimension: dimensionTool,
+  note: noteTool,
+  measure: measureTool,
 };

@@ -72,6 +72,7 @@ const GROUPS: [string, [string, string][]][] = [
     "Dimension and measure",
     [
       ["tool.dimension", "dimension"],
+      ["tool.note", "note"],
       ["tool.measure", "measure"],
     ],
   ],

@@ -82,7 +82,8 @@ const TOOLS: [ToolId, string, string?][] = [
   ["cabinet", "Cabinet run", "C"],
   ["roof", "Roof"],
   ["paint", "Paint", "K"],
-  ["dimension", "Dimension"],
+  ["dimension", "Dimension", "E"],
+  ["note", "Note", "J"],
   ["measure", "Measure", "M"],
   ["section", "Section", "S"],
   ["walk", "Walk", "G"],
@@ -268,7 +269,7 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   };
   const nameable = () => {
     const s = selection.one();
-    return s?.kind === "room" ? s : structural();
+    return s?.kind === "room" || s?.kind === "note" ? s : structural();
   };
   bind("edit.rename", {
     run: () => {
@@ -292,13 +293,24 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       }
       const standing = selection
         .items()
-        .flatMap((s) => (s.kind === "wall" || s.kind === "opening" ? [s] : []));
+        .flatMap((s) =>
+          s.kind === "wall" || s.kind === "opening" || s.kind === "manual" || s.kind === "note"
+            ? [s]
+            : [],
+        );
       const [first] = standing;
       if (first) {
         const { building, level } = first;
-        const ids = (kind: "wall" | "opening") =>
+        const ids = (kind: (typeof first)["kind"]) =>
           standing.flatMap((s) => (s.kind === kind && s.level === level ? [s.id] : []));
-        const args = { building, level, walls: ids("wall"), openings: ids("opening") };
+        const args = {
+          building,
+          level,
+          walls: ids("wall"),
+          openings: ids("opening"),
+          dims: ids("manual"),
+          notes: ids("note"),
+        };
         return report(store.dispatch(deleteItems, args));
       }
       const s = structural();
@@ -307,7 +319,8 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
         report(store.dispatch(deleteLevel, { building: s.building, id: s.level }));
     },
     enabled: () =>
-      !!structural() || selection.items().some((s) => ["wall", "opening", "dim"].includes(s.kind)),
+      !!structural() ||
+      selection.items().some((s) => ["wall", "opening", "dim", "manual", "note"].includes(s.kind)),
   });
   bind("edit.preferences", {
     // Loaded on demand: the form is UI, and this module also runs in unit tests.

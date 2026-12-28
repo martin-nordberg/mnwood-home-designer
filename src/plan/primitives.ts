@@ -12,7 +12,8 @@ import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import type { P2, Segment } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
 import type { Level, WallKind } from "../model/types.ts";
-import { dimLines, dimMiddle, roomLabel } from "./labels.ts";
+import { readableAngle } from "../render/projection.ts";
+import { dimLines, dimMiddle, manualLine, roomLabel } from "./labels.ts";
 import { openingShapes } from "./openingShapes.ts";
 
 export type PathOp =
@@ -39,7 +40,8 @@ export type PlanStyle =
   | "name"
   | "size"
   | "area"
-  | "dim";
+  | "dim"
+  | "note";
 
 export type Prim = {
   /** Unique in the drawing: the item's own ID, and a part name if it has several. */
@@ -195,12 +197,35 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
         kind: "path",
         d: pathData(ops),
       });
-  if (dims)
-    for (const d of levelDims(level, full)) out.push(...dimPrimitives(d, text / 13, prefix));
+  if (dims) {
+    for (const d of levelDims(level, full)) out.push(...dimPrimitives(d, d.key, text / 13, prefix));
+    for (const [id, d] of Object.entries(level.dims.manual))
+      out.push(...dimPrimitives(manualLine(d), `manual:${id}`, text / 13, prefix));
+  }
+  for (const [id, n] of Object.entries(level.notes)) {
+    const lines = n.text.split("\n");
+    lines.forEach((words, i) => {
+      out.push({
+        id: `${prefix}note:${id}:${i}`,
+        layer: "names",
+        style: "note",
+        kind: "text",
+        x: n.x,
+        y: n.y,
+        text: words,
+        line: (i - (lines.length - 1) / 2) * 1.25,
+      });
+    });
+  }
   return out;
 }
 
-function dimPrimitives(d: Dim, unit: number, prefix: string): Prim[] {
+function dimPrimitives(
+  d: Pick<Dim, "a" | "b" | "from" | "value">,
+  key: string,
+  unit: number,
+  prefix: string,
+): Prim[] {
   const { line, ext } = dimLines(d, unit);
   const path = (list: [P2, P2][]) =>
     pathData(
@@ -209,9 +234,9 @@ function dimPrimitives(d: Dim, unit: number, prefix: string): Prim[] {
         ["L", ...b],
       ]),
     );
-  const id = `${prefix}dim:${d.key}`;
+  const id = `${prefix}dim:${key}`;
   const [x, y] = dimMiddle(d);
-  const upright = d.side === "left" || d.side === "right";
+  const angle = -readableAngle((-Math.atan2(d.b[1] - d.a[1], d.b[0] - d.a[0]) * 180) / Math.PI);
   return [
     { id: `${id}:ext`, layer: "dims", style: "thin", kind: "path", d: path(ext) },
     { id, layer: "dims", style: "line", kind: "path", d: path(line) },
@@ -224,7 +249,7 @@ function dimPrimitives(d: Dim, unit: number, prefix: string): Prim[] {
       y,
       text: formatAbout(d.value),
       line: -0.75,
-      ...(upright ? { angle: 90 } : {}),
+      ...(angle ? { angle } : {}),
     },
   ];
 }

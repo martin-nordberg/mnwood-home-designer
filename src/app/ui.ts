@@ -20,6 +20,7 @@ export type ToolId =
   | "roof"
   | "paint"
   | "dimension"
+  | "note"
   | "measure"
   | "section"
   | "walk";

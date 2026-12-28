@@ -18,7 +18,8 @@ export function newLevel(name: string, options: Partial<Level> = {}): Level {
     walls: {},
     rooms: {},
     openings: {},
-    dims: { changes: {} },
+    dims: { changes: {}, manual: {} },
+    notes: {},
     ...options,
   };
 }

@@ -21,6 +21,8 @@ import { Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.
 import { BUILDING_NAMES } from "./labels.ts";
 import {
   DimProperties,
+  ManualDimProperties,
+  NoteProperties,
   OpeningProperties,
   RoomProperties,
   WallProperties,
@@ -60,6 +62,12 @@ export function PropertiesPane() {
         </Match>
         <Match when={one("opening")}>
           {(s) => <OpeningProperties item={s() as Extract<SelItem, { kind: "opening" }>} />}
+        </Match>
+        <Match when={one("note")}>
+          {(s) => <NoteProperties item={s() as Extract<SelItem, { kind: "note" }>} />}
+        </Match>
+        <Match when={one("manual")}>
+          {(s) => <ManualDimProperties item={s() as Extract<SelItem, { kind: "manual" }>} />}
         </Match>
         <Match when={one("dim")}>
           {(s) => <DimProperties item={s() as Extract<SelItem, { kind: "dim" }>} />}

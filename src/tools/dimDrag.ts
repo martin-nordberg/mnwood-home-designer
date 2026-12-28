@@ -1,11 +1,12 @@
 /** Moving dimensions and room labels with the select tool [DIM-02]. */
 
 import type { Session } from "../app/session.ts";
+import { moveManualDim, updateNote } from "../commands/annotate.ts";
 import { changeDim } from "../commands/dims.ts";
 import type { At } from "../commands/walls.ts";
 import { rowOf } from "../derive/dimensions.ts";
 import type { P2 } from "../derive/wallGraph.ts";
-import type { Level, RoomId } from "../model/types.ts";
+import type { DimId, Level, NoteId, RoomId } from "../model/types.ts";
 import { labelKey } from "../plan/labels.ts";
 import type { Moving } from "./openingDrag.ts";
 import { visibleDims } from "./shared.ts";
@@ -44,6 +45,46 @@ export function moveLabel(session: Session, at: At, base: Level, room: RoomId, f
         dx: (was?.dx ?? 0) + Math.round(p.p[0] - from[0]),
         dy: (was?.dy ?? 0) + Math.round(p.p[1] - from[1]),
       });
+    },
+  };
+}
+
+/** One of the user's own dimensions, nearer to its points or farther. */
+export function moveManual(
+  session: Session,
+  at: At,
+  base: Level,
+  id: DimId,
+  from: P2,
+): Moving | undefined {
+  const d = base.dims.manual[id];
+  if (!d) return undefined;
+  const l = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) || 1;
+  const n: P2 = [-(d.b.y - d.a.y) / l, (d.b.x - d.a.x) / l];
+  return {
+    move(p) {
+      const by = (p.p[0] - from[0]) * n[0] + (p.p[1] - from[1]) * n[1];
+      session.store.preview(moveManualDim, { ...at, id, off: Math.round(d.off + by) });
+    },
+  };
+}
+
+export function moveNote(
+  session: Session,
+  at: At,
+  base: Level,
+  id: NoteId,
+  from: P2,
+): Moving | undefined {
+  const n = base.notes[id];
+  if (!n) return undefined;
+  return {
+    move(p) {
+      const change = {
+        x: Math.round(n.x + p.p[0] - from[0]),
+        y: Math.round(n.y + p.p[1] - from[1]),
+      };
+      session.store.preview(updateNote, { ...at, id, change });
     },
   };
 }

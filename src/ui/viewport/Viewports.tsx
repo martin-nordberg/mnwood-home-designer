@@ -21,7 +21,7 @@ import { Massing } from "../../render/massing.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
-import { visibleDims } from "../../tools/shared.ts";
+import { pickOptions } from "../../tools/shared.ts";
 import type { ToolPointer } from "../../tools/tool.ts";
 import { PlanView } from "./PlanView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
@@ -106,8 +106,13 @@ export function Viewports() {
         const { level, levelId, buildingId } = place();
         if (!level || !levelId || !buildingId) return undefined;
         const p = r.worldAt(vp, x, y);
-        const reach = PICK_PX * r.frameOf(vp).unitsPerPx;
-        const item = pickPlan(level, [p.x, p.y], reach, { dims: visibleDims(session, level) });
+        const { unitsPerPx } = r.frameOf(vp);
+        const item = pickPlan(
+          level,
+          [p.x, p.y],
+          PICK_PX * unitsPerPx,
+          pickOptions(session, level, unitsPerPx),
+        );
         return item && { ...item, building: buildingId, level: levelId };
       }
       const meshes: Mesh[] = [];

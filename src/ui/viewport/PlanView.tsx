@@ -39,7 +39,12 @@ export function PlanView(props: { proj: Projection }) {
   const outline = (s: SelItem | undefined) => {
     const { level, levelId, buildingId } = place();
     if (!level || !s || !("id" in s) || s.level !== levelId || s.building !== buildingId) return "";
-    return itemPath(level, s as PlanItem, s.kind === "dim" ? visibleDims(session, level) : []);
+    return itemPath(
+      level,
+      s as PlanItem,
+      s.kind === "dim" ? visibleDims(session, level) : [],
+      textSize() / at().scale,
+    );
   };
   const grid = () => {
     const { x, y, scale } = at();

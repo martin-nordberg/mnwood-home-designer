@@ -84,8 +84,15 @@ export function lengthLabel(
 /** Counter-clockwise from the right, 0 to 360. */
 export const angleOf = (a: P2, b: P2) => {
   const d = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-  return (Math.round(d * 10) / 10 + 360) % 360;
+  return (Math.round((d + 360) * 10) % 3600) / 10;
 };
+
+/** What picking needs to know about the texts on screen. */
+export const pickOptions = (session: Session, level: Level, perPx: number) => ({
+  dims: visibleDims(session, level),
+  text: session.store.current().settings.dimTextSize * perPx,
+  manual: session.ui.dimensionsVisible(),
+});
 
 /** The dimensions on screen. */
 export const visibleDims = (session: Session, level: Level): readonly Dim[] =>

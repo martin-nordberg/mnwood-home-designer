@@ -112,3 +112,22 @@ test("dimensions show, move, hide and come back [DIM-01, DIM-02]", async ({ page
   await page.getByRole("menuitemcheckbox", { name: "Full dimension strings" }).click();
   await expect(page.locator(".plan-dim")).not.toHaveCount(2);
 });
+
+test("measuring, dimensions of your own, and notes [DIM-04]", async ({ page }) => {
+  const plan = await openPlan(page, "&demo=house");
+  await page.keyboard.press("m");
+  await plan.click(0.4, 10);
+  await plan.move(15.8, 10);
+  await expect(page.locator(".tool-label")).toHaveText("15' 6 1/4\"");
+  await page.keyboard.press("e");
+  await plan.click(0.4, 10);
+  await plan.click(15.8, 10);
+  await plan.click(8, 12);
+  await expect(page.locator(".plan-dim")).toHaveCount(3);
+  await page.keyboard.press("j");
+  await plan.click(32, 25);
+  await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
+  await page.keyboard.type("Big stove");
+  await page.locator(".tree-head").click();
+  await expect(page.locator(".plan-note")).toHaveText("Big stove");
+});

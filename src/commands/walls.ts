@@ -2,13 +2,16 @@
 
 import { current, type Draft, isDraft, original } from "immer";
 import { levelGraph } from "../derive/levelGraph.ts";
+import { onWall, toWall, wallAxes } from "../derive/openings.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type {
   BuildingId,
   Design,
+  DimId,
   Level,
   LevelId,
   NodeId,
+  NoteId,
   Opening,
   OpeningId,
   Wall,
@@ -175,6 +178,27 @@ function keepPlaces(level: Level, before: Level): void {
   }
 }
 
+/** Dimensions the user placed on a wall go along with it. */
+function followWalls(level: Level, before: Level): void {
+  for (const d of Object.values(level.dims.manual))
+    for (const p of [d.a, d.b]) {
+      if (p.wall === undefined) continue;
+      const [old, now] = [before.walls[p.wall], level.walls[p.wall]];
+      const [from, to] = [old && wallAxes(before, old), now && wallAxes(level, now)];
+      if (!from || !to) {
+        delete p.wall;
+        continue;
+      }
+      const [along, left] = toWall(from, [p.x, p.y]);
+      const at = along > from.length / 2 ? along + to.length - from.length : along;
+      // A thicker wall's faces move too.
+      const side =
+        left > (from.left + from.right) / 2 ? to.left - from.left : to.right - from.right;
+      const [x, y] = onWall(to, at, left + side);
+      if (Math.hypot(x - p.x, y - p.y) > 1e-9) Object.assign(p, { x, y });
+    }
+}
+
 /** Gives openings whose wall became part of others a place in those. */
 function rehost(level: Level, lost: [Opening, P2][]): void {
   const walls = Object.entries(level.walls);
@@ -215,6 +239,7 @@ export function settle(level: Level, before: Level, ctx: CommandCtx): void {
   tidyNodes(level);
   if (joinOverlaps(level, ctx)) tidyNodes(level);
   faceOutside(level);
+  followWalls(level, before);
   const rooms = matchRooms(before, plain(level), ctx);
   // Only what changed is written, so that undo stays small.
   for (const id of Object.keys(level.rooms)) {
@@ -271,9 +296,18 @@ export const updateWall = defineCommand<
   },
 });
 
-export const deleteItems = defineCommand<At & { walls?: WallId[]; openings?: OpeningId[] }>({
+export const deleteItems = defineCommand<
+  At & { walls?: WallId[]; openings?: OpeningId[]; dims?: DimId[]; notes?: NoteId[] }
+>({
   id: "plan.delete",
   label: (a) => {
+    const drawn = (a.dims?.length ?? 0) + (a.notes?.length ?? 0);
+    if (drawn)
+      return a.walls?.length || a.openings?.length || drawn > 1
+        ? "Delete items"
+        : a.notes?.length
+          ? "Delete note"
+          : "Delete dimension";
     const [w, o] = [a.walls?.length ?? 0, a.openings?.length ?? 0];
     if (w && o) return "Delete items";
     return w
@@ -289,6 +323,8 @@ export const deleteItems = defineCommand<At & { walls?: WallId[]; openings?: Ope
     if (!level) return NO_LEVEL;
     const was = original(level) as Level;
     for (const id of a.openings ?? []) delete level.openings[id];
+    for (const id of a.dims ?? []) delete level.dims.manual[id];
+    for (const id of a.notes ?? []) delete level.notes[id];
     if (!a.walls?.length) return;
     for (const id of a.walls) delete level.walls[id];
     settle(level, was, ctx);

@@ -14,6 +14,8 @@ export type NodeId = Id;
 export type WallId = Id;
 export type RoomId = Id;
 export type OpeningId = Id;
+export type DimId = Id;
+export type NoteId = Id;
 
 export interface MnhdFile {
   format: "mnhd";
@@ -81,11 +83,35 @@ export interface Level {
   rooms: Record<RoomId, Room>;
   openings: Record<OpeningId, Opening>;
   dims: DimStore;
+  notes: Record<NoteId, Note>;
 }
 
 /** What the user changed about dimensions. The rest is worked out again each time [DIM-02]. */
 export interface DimStore {
   changes: Record<string, DimChange>;
+  /** The user's own [DIM-04]. */
+  manual: Record<DimId, ManualDim>;
+}
+
+/** An end of a dimension. It follows the wall it was placed on. */
+export interface DimPoint {
+  x: number;
+  y: number;
+  wall?: WallId;
+}
+
+export interface ManualDim {
+  a: DimPoint;
+  b: DimPoint;
+  /** From the points to its line, to the left looking from a to b. */
+  off: number;
+}
+
+export interface Note {
+  x: number;
+  y: number;
+  /** Can have several lines. */
+  text: string;
 }
 
 /** Moved from its usual place, or hidden. Room labels are stored the same way. */

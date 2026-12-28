@@ -5,7 +5,7 @@
  */
 
 import { createSignal } from "solid-js";
-import type { SelItem } from "../app/selection.ts";
+import { type SelItem, selKey } from "../app/selection.ts";
 import type { Session } from "../app/session.ts";
 import { moveWall } from "../commands/moveWall.ts";
 import { setDim } from "../commands/setDim.ts";
@@ -16,7 +16,7 @@ import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, Wall, WallId } from "../model/types.ts";
 import { labelAt, type PlanItem } from "../plan/pick.ts";
 import { roundTo, stepFor } from "../plan/snap.ts";
-import { moveDim, moveLabel } from "./dimDrag.ts";
+import { moveDim, moveLabel, moveManual, moveNote } from "./dimDrag.ts";
 import { gapShapes } from "./opening.ts";
 import {
   FLIPS,
@@ -148,6 +148,10 @@ export function selectTool(session: Session): Tool {
         } else if (item?.kind === "dim") {
           sliding = moveDim(session, h.at, h.level, item.id, pressed.p);
           selection.set([{ kind: "dim", ...h.at, id: item.id }]);
+        } else if (item?.kind === "manual" || item?.kind === "note") {
+          const move = item.kind === "note" ? moveNote : moveManual;
+          sliding = move(session, h.at, h.level, item.id, pressed.p);
+          selection.set([{ kind: item.kind, ...h.at, id: item.id }]);
         } else if (item?.kind === "room") {
           const text = store.current().settings.dimTextSize * p.perPx;
           const room = labelAt(h.level, pressed.p, text, session.ui.dimensionsVisible());
@@ -190,6 +194,9 @@ export function selectTool(session: Session): Tool {
       else if (click) {
         const [h, hit] = [here(session), p.hit()];
         const item = h && hit ? ({ ...hit, ...h.at } as SelItem) : undefined;
+        const one = selection.one();
+        if (item?.kind === "note" && one?.kind === "note" && one.id === item.id)
+          session.ui.setRenaming(selKey(item)); // a second click writes in it
         const again = chosenDim();
         if (again && item?.kind === "dim" && item.id === again.dim.key && !p.shift && !p.ctrl) {
           finish();

@@ -1,22 +1,23 @@
 /** Properties of what stands in the plan: rooms and walls [UI-06, WALL-11]. */
 
-import { createSignal, For, Show, useContext } from "solid-js";
+import { createEffect, createSignal, For, Show, useContext } from "solid-js";
 import { renameItem } from "../../app/actions.ts";
-import type { SelItem } from "../../app/selection.ts";
+import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
+import { updateNote } from "../../commands/annotate.ts";
 import { changeDim } from "../../commands/dims.ts";
 import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWall.ts";
 import { flipOpening, type OpeningChange, updateOpening } from "../../commands/openings.ts";
 import { updateRoom } from "../../commands/roomEdits.ts";
 import { setDim } from "../../commands/setDim.ts";
-import { updateWall, wallEnds } from "../../commands/walls.ts";
+import { deleteItems, updateWall, wallEnds } from "../../commands/walls.ts";
 import { WALL_DEFAULTS } from "../../data/defaults.ts";
 import { HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
 import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
 import { levelDims } from "../../derive/dimensions.ts";
 import { levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
-import { formatArea } from "../../model/format.ts";
+import { formatAbout, formatArea } from "../../model/format.ts";
 import {
   DOOR_TYPES,
   type Opening,
@@ -25,7 +26,7 @@ import {
   WALL_KINDS,
   WINDOW_TYPES,
 } from "../../model/types.ts";
-import { labelKey } from "../../plan/labels.ts";
+import { labelKey, manualLine } from "../../plan/labels.ts";
 import { FLIPS } from "../../tools/openingDrag.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Check, Choice, Row, Section, TextField, useEdit } from "./fields.tsx";
@@ -353,6 +354,64 @@ export function DimProperties(props: { item: Of<"dim"> }) {
               moves={`what's at its ${flat() ? (end() === "b" ? "right" : "left") : end() === "b" ? "back" : "front"} end`}
               onClick={() => setEnd(end() === "b" ? "a" : "b")}
             />
+          </Row>
+        </Section>
+      )}
+    </Show>
+  );
+}
+
+export function NoteProperties(props: { item: Of<"note"> }) {
+  const { ui } = useContext(SessionContext);
+  const edit = useEdit();
+  const { at, level } = useLevel(() => props.item);
+  const note = () => level()?.notes[props.item.id];
+  let box: HTMLTextAreaElement | undefined;
+  // A new note, or F2: straight to its text.
+  createEffect(
+    () => ui.renaming() === selKey(props.item),
+    (now) => {
+      if (!now) return;
+      ui.setRenaming(undefined);
+      box?.focus();
+      box?.select();
+    },
+  );
+  return (
+    <Show when={note()}>
+      {(n) => (
+        <Section title="Note">
+          <textarea
+            class="prop-text"
+            rows="4"
+            aria-label="Text"
+            ref={(el) => (box = el)}
+            value={n().text}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") e.currentTarget.blur();
+            }}
+            onBlur={(e) => {
+              const text = e.currentTarget.value.trimEnd();
+              if (text === n().text) return;
+              if (text) edit.run(updateNote, { ...at(), id: props.item.id, change: { text } });
+              else edit.run(deleteItems, { ...at(), notes: [props.item.id] });
+            }}
+          />
+        </Section>
+      )}
+    </Show>
+  );
+}
+
+export function ManualDimProperties(props: { item: Of<"manual"> }) {
+  const { level } = useLevel(() => props.item);
+  const dim = () => level()?.dims.manual[props.item.id];
+  return (
+    <Show when={dim()}>
+      {(d) => (
+        <Section title="Dimension">
+          <Row label="Size" hint="A dimension of your own shows a size, and doesn't change it">
+            <span class="prop-readonly">{formatAbout(manualLine(d()).value)}</span>
           </Row>
         </Section>
       )}

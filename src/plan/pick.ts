@@ -7,15 +7,17 @@ import type { Dim } from "../derive/dimensions.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openingOutline } from "../derive/openings.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
-import type { Level, OpeningId, RoomId, WallId } from "../model/types.ts";
-import { dimMiddle, labelBox, labelKey, roomLabel } from "./labels.ts";
+import type { DimId, Level, NoteId, OpeningId, RoomId, WallId } from "../model/types.ts";
+import { dimMiddle, labelBox, labelKey, manualLine, noteBox, roomLabel } from "./labels.ts";
 import { pathData, polygonOps } from "./primitives.ts";
 
 export type PlanItem =
   | { kind: "opening"; id: OpeningId }
   | { kind: "wall"; id: WallId }
   | { kind: "room"; id: RoomId }
-  | { kind: "dim"; id: string };
+  | { kind: "dim"; id: string }
+  | { kind: "manual"; id: DimId }
+  | { kind: "note"; id: NoteId };
 
 /** From a point to a line between two others. */
 export function distanceTo(p: P2, a: P2, b: P2): number {
@@ -73,14 +75,28 @@ export function roomAt(level: Level, p: P2): RoomId | undefined {
 export interface PickOptions {
   /** The dimensions that show. */
   dims?: readonly Dim[];
+  /** The text size in inches. */
+  text?: number;
+  /** The user's own dimensions show too. */
+  manual?: boolean;
 }
 
 export function pickPlan(
   level: Level,
   p: P2,
   tolerance: number,
-  { dims = [] }: PickOptions = {},
+  { dims = [], text = 0, manual = false }: PickOptions = {},
 ): PlanItem | undefined {
+  for (const [id, n] of Object.entries(level.notes)) {
+    const { width, height } = noteBox(n, text);
+    if (Math.abs(p[0] - n.x) < width / 2 + 1 && Math.abs(p[1] - n.y) < height / 2 + 1)
+      return { kind: "note", id };
+  }
+  if (manual)
+    for (const [id, d] of Object.entries(level.dims.manual)) {
+      const l = manualLine(d);
+      if (distanceTo(p, l.a, l.b) < tolerance) return { kind: "manual", id };
+    }
   const dim = dims.find((d) => {
     // The text stands above the line, or left of an upright one.
     const [x, y] = dimMiddle(d);
@@ -102,7 +118,35 @@ export function pickPlan(
 }
 
 /** An item's outline, to highlight it. */
-export function itemPath(level: Level, item: PlanItem, dims: readonly Dim[] = []): string {
+export function itemPath(
+  level: Level,
+  item: PlanItem,
+  dims: readonly Dim[] = [],
+  text = 0,
+): string {
+  if (item.kind === "note") {
+    const n = level.notes[item.id];
+    if (!n) return "";
+    const { width, height } = noteBox(n, text);
+    const [w, h] = [width / 2 + text * 0.3, height / 2 + text * 0.15];
+    return pathData(
+      polygonOps([
+        [n.x - w, n.y - h],
+        [n.x + w, n.y - h],
+        [n.x + w, n.y + h],
+        [n.x - w, n.y + h],
+      ]),
+    );
+  }
+  if (item.kind === "manual") {
+    const d = level.dims.manual[item.id];
+    if (!d) return "";
+    const { a, b } = manualLine(d);
+    return pathData([
+      ["M", ...a],
+      ["L", ...b],
+    ]);
+  }
   if (item.kind === "dim") {
     const d = dims.find((x) => x.key === item.id);
     return d

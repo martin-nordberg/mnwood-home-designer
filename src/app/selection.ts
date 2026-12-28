@@ -5,7 +5,16 @@
  */
 
 import { type Accessor, createMemo, createSignal } from "solid-js";
-import type { BuildingId, LevelId, OpeningId, RoomId, Variant, WallId } from "../model/types.ts";
+import type {
+  BuildingId,
+  DimId,
+  LevelId,
+  NoteId,
+  OpeningId,
+  RoomId,
+  Variant,
+  WallId,
+} from "../model/types.ts";
 
 export type SelItem =
   | { kind: "site" }
@@ -15,7 +24,10 @@ export type SelItem =
   | { kind: "wall"; building: BuildingId; level: LevelId; id: WallId }
   | { kind: "opening"; building: BuildingId; level: LevelId; id: OpeningId }
   /** A dimension the program made, by its key. */
-  | { kind: "dim"; building: BuildingId; level: LevelId; id: string };
+  | { kind: "dim"; building: BuildingId; level: LevelId; id: string }
+  /** One of the user's own. */
+  | { kind: "manual"; building: BuildingId; level: LevelId; id: DimId }
+  | { kind: "note"; building: BuildingId; level: LevelId; id: NoteId };
 
 export const selKey = (s: SelItem): string =>
   [s.kind, "building" in s && s.building, "level" in s && s.level, "id" in s && s.id]
@@ -29,7 +41,13 @@ function exists(v: Variant, s: SelItem): boolean {
   const level = building?.levels[s.level];
   if (s.kind === "level") return !!level;
   if (s.kind === "dim") return !!level && !level.dims.changes[s.id]?.hidden;
-  const group = { room: level?.rooms, wall: level?.walls, opening: level?.openings }[s.kind];
+  const group = {
+    room: level?.rooms,
+    wall: level?.walls,
+    opening: level?.openings,
+    manual: level?.dims.manual,
+    note: level?.notes,
+  }[s.kind];
   return !!group?.[s.id];
 }
 

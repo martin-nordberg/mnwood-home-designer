@@ -44,7 +44,11 @@ const opening = v.object({
   swing: v.picklist(["left", "right"]),
 });
 
+const dimPoint = v.object({ x: num, y: num, wall: v.optional(id) });
+const note = v.object({ x: num, y: num, text: v.string() });
+
 const dims = v.object({
+  manual: v.optional(v.record(id, v.object({ a: dimPoint, b: dimPoint, off: num })), {}),
   changes: v.record(
     v.pipe(v.string(), v.maxLength(200)),
     v.object({ dx: v.optional(num), dy: v.optional(num), hidden: v.optional(v.boolean()) }),
@@ -60,7 +64,8 @@ const level = v.pipe(
     walls: v.record(id, wall),
     rooms: v.record(id, room),
     openings: v.optional(v.record(id, opening), {}),
-    dims: v.optional(dims, { changes: {} }),
+    dims: v.optional(dims, { changes: {}, manual: {} }),
+    notes: v.optional(v.record(id, note), {}),
   }),
   v.check(
     (l) => Object.values(l.walls).every((w) => l.nodes[w.a] && l.nodes[w.b]),

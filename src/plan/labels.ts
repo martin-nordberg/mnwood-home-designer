@@ -6,7 +6,7 @@ import { inArea } from "../derive/levelGraph.ts";
 import { acrossRoom } from "../derive/roomSides.ts";
 import type { P2, RoomArea, WallGraph } from "../derive/wallGraph.ts";
 import { formatAbout, formatArea } from "../model/format.ts";
-import type { DimChange, Room } from "../model/types.ts";
+import type { DimChange, ManualDim, Note, Room } from "../model/types.ts";
 
 export type LabelPart = "name" | "size" | "area";
 
@@ -89,7 +89,10 @@ export function labelBox(l: RoomLabel, text: number): { width: number; height: n
 }
 
 /** A dimension's lines: the line itself with its slashes, and up to it from the house. */
-export function dimLines(d: Dim, unit: number): { line: [P2, P2][]; ext: [P2, P2][] } {
+export function dimLines(
+  d: Pick<Dim, "a" | "b" | "from">,
+  unit: number,
+): { line: [P2, P2][]; ext: [P2, P2][] } {
   const l = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
   const u: P2 = [(d.b[0] - d.a[0]) / l, (d.b[1] - d.a[1]) / l];
   const t = 4 * unit;
@@ -110,5 +113,35 @@ export function dimLines(d: Dim, unit: number): { line: [P2, P2][]; ext: [P2, P2
   return { line: [[d.a, d.b], slash(d.a), slash(d.b)], ext };
 }
 
+/** One of the user's own, with its line where it was put. */
+export function manualLine(d: ManualDim): Pick<Dim, "a" | "b" | "from" | "value"> {
+  const [p, q]: [P2, P2] = [
+    [d.a.x, d.a.y],
+    [d.b.x, d.b.y],
+  ];
+  const value = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const n: P2 = value
+    ? [(-(q[1] - p[1]) / value) * d.off, ((q[0] - p[0]) / value) * d.off]
+    : [0, 0];
+  return {
+    a: [p[0] + n[0], p[1] + n[1]],
+    b: [q[0] + n[0], q[1] + n[1]],
+    from: [p, q],
+    value,
+  };
+}
+
 /** Where its text goes: above the line, or left of an upright one. */
-export const dimMiddle = (d: Dim): P2 => [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2];
+export const dimMiddle = (d: Pick<Dim, "a" | "b">): P2 => [
+  (d.a[0] + d.b[0]) / 2,
+  (d.a[1] + d.b[1]) / 2,
+];
+
+/** How much room a note takes. */
+export function noteBox(n: Note, text: number): { width: number; height: number } {
+  const lines = n.text.split("\n");
+  return {
+    width: Math.max(2, ...lines.map((l) => l.length)) * LETTER * text,
+    height: lines.length * LINE * text,
+  };
+}
