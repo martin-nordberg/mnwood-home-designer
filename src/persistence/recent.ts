@@ -34,7 +34,20 @@ export async function listRecent(): Promise<RecentFile[]> {
   }
 }
 
-export async function addRecent(handle: FileSystemFileHandle, title?: string): Promise<void> {
+let adding: Promise<void> = Promise.resolve();
+
+/** One at a time, in the order they were asked for, so that two quick saves can't mix. */
+export function addRecent(handle: FileSystemFileHandle, title?: string): Promise<void> {
+  const at = Date.now();
+  adding = adding.catch(() => undefined).then(() => add(handle, title, at));
+  return adding;
+}
+
+async function add(
+  handle: FileSystemFileHandle,
+  title: string | undefined,
+  openedAt: number,
+): Promise<void> {
   const list = await listRecent();
   let id: string = crypto.randomUUID();
   for (const r of list)
@@ -46,7 +59,7 @@ export async function addRecent(handle: FileSystemFileHandle, title?: string): P
     id,
     name: handle.name,
     handle,
-    openedAt: Date.now(),
+    openedAt,
     ...(title ? { title } : {}),
   } satisfies RecentFile);
   const after = await listRecent();

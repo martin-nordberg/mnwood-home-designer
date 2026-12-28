@@ -10,7 +10,17 @@ export interface MenuDef {
 export const MENUS: MenuDef[] = [
   {
     label: "File",
-    items: ["file.new", "file.open", "@recent", "-", "file.save", "file.saveAs", "-", "file.print"],
+    items: [
+      "file.new",
+      "file.open",
+      "@recent",
+      "-",
+      "file.save",
+      "file.saveAs",
+      "-",
+      "file.print",
+      "file.picture",
+    ],
   },
   {
     label: "Edit",

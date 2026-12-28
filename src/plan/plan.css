@@ -255,3 +255,25 @@
 .plan .plan-item-gray {
   --item: #8c98a8;
 }
+
+/* The strip at the bottom of a page. */
+.plan .page-line {
+  stroke: #22324a;
+  stroke-width: 1px;
+}
+
+.plan .page-bar {
+  fill: #ffffff;
+  stroke: #22324a;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan .page-bar.full {
+  fill: #22324a;
+}
+
+.plan .page-warning {
+  fill: #b3261e;
+  font-weight: 600;
+}

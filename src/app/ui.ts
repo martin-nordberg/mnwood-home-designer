@@ -55,6 +55,8 @@ export type ViewRequest =
   | { kind: "view"; view: ViewName }
   | { kind: "fit" }
   | { kind: "fitSelection" }
+  /** Save the active view as a picture [OUT-02]. */
+  | { kind: "picture" }
   | { kind: "perspective"; on: boolean }
   /** The active perspective view's distance, a step closer or farther. */
   | { kind: "distance"; step: -1 | 1 };

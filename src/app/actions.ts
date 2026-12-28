@@ -107,7 +107,8 @@ const DEFS: Def[] = [
   { id: "file.open", label: "Open…", shortcut: "Ctrl+O" },
   { id: "file.save", label: "Save", shortcut: "Ctrl+S" },
   { id: "file.saveAs", label: "Save As…", shortcut: "Ctrl+Shift+S" },
-  { id: "file.print", label: "Print…", shortcut: "Ctrl+P" },
+  { id: "file.print", label: "Print or save plans…", shortcut: "Ctrl+P" },
+  { id: "file.picture", label: "Save view as PNG…" },
   { id: "edit.undo", label: "Undo", shortcut: "Ctrl+Z" },
   { id: "edit.redo", label: "Redo", shortcut: "Ctrl+Y" },
   { id: "edit.redo2", label: "Redo", shortcut: "Ctrl+Shift+Z" },
@@ -279,6 +280,12 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   bind("file.new", { run: () => session.files.newWindow() });
   bind("file.open", { run: () => void session.files.open() });
   bind("file.save", { run: () => void session.files.save() });
+  bind("file.print", {
+    // Loaded on demand: it's UI, and this module also runs in unit tests.
+    run: () => void import("../ui/dialogs/print.tsx").then((m) => m.openPrint(session)),
+    enabled: () => !!place().level,
+  });
+  bind("file.picture", { run: () => ui.viewRequests.emit({ kind: "picture" }) });
   bind("file.saveAs", { run: () => void session.files.saveAs() });
 
   bind("edit.undo", { run: () => store.undo(), enabled: store.canUndo });

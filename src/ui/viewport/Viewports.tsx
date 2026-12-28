@@ -16,7 +16,11 @@ import { levelGraph } from "../../derive/levelGraph.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
+import { savePictures } from "../../persistence/savePicture.ts";
+import { PlanShapes } from "../../plan/PlanDrawing.tsx";
 import { itemPoints, type PlanItem, pickPlan } from "../../plan/pick.ts";
+import { canvasPicture, svgPicture } from "../../plan/picture.tsx";
+import { levelPrimitives } from "../../plan/primitives.ts";
 import { tracingCorners } from "../../plan/tracing.ts";
 import { House, type HouseItem } from "../../render/house.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
@@ -303,10 +307,64 @@ export function Viewports() {
             : 1,
       },
     );
+    /** At twice its size on screen, or larger if it's small. */
+    const savePicture = async (vp: Viewport) => {
+      const { width, height } = vp.rect;
+      const pixels = Math.max(2 * width, 2400);
+      const { title } = session.store.current().meta;
+      const make = async () => {
+        const { level } = place();
+        if (vp.kind !== "plan" || !level) {
+          // Without the highlights.
+          house.highlight({ selected: () => false, hovered: () => false }, "#000000");
+          const canvas = r.picture(vp, pixels);
+          repaint();
+          return canvasPicture(canvas);
+        }
+        const { center, unitsPerPx } = r.frameOf(vp);
+        const { fullDims: full, dimTextSize } = session.store.current().settings;
+        const prims = levelPrimitives(level, {
+          text: dimTextSize * unitsPerPx,
+          dims: ui.dimensionsVisible(),
+          full,
+        });
+        const at = {
+          x: width / 2 - center.x / unitsPerPx,
+          y: height / 2 + center.y / unitsPerPx,
+          scale: 1 / unitsPerPx,
+        };
+        return svgPicture(
+          () => (
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              role="img"
+              aria-label="Floor plan"
+              class="plan paper"
+              viewBox={`0 0 ${width} ${height}`}
+            >
+              <g
+                transform={`translate(${at.x} ${at.y}) scale(${at.scale})`}
+                font-size={String(dimTextSize * unitsPerPx)}
+              >
+                <PlanShapes prims={prims} />
+              </g>
+            </svg>
+          ),
+          [width, height],
+          pixels,
+        );
+      };
+      try {
+        await savePictures([{ name: `${title} - ${label(vp.kind)}`, make }]);
+      } catch (e) {
+        ui.notify(`The picture couldn't be saved: ${(e as Error).message}`, "error");
+      }
+    };
     const offRequests = ui.viewRequests.on((req) => {
       const vp = r.getViewports()[active()] ?? r.getViewports()[0];
       if (!vp) return;
-      if (req.kind === "view") r.setView(vp, req.view);
+      if (req.kind === "picture") void savePicture(vp);
+      else if (req.kind === "view") r.setView(vp, req.view);
       else if (req.kind === "fit") r.zoomToFit();
       else if (req.kind === "fitSelection") r.fitBox(selectionBox(), planSelection());
       else if (req.kind === "perspective") r.setPerspective(vp, req.on);
@@ -363,29 +421,38 @@ export function Viewports() {
       fitted = id;
     },
   );
+  const marks = () => {
+    const hover = ui.hover();
+    return {
+      selected: new Set(selection.items().map(selKey)),
+      hovered: hover && selKey(hover),
+      light: ui.lightTheme(),
+    };
+  };
+  const paint = (
+    l: { r: Renderer; house: House },
+    { selected, hovered }: ReturnType<typeof marks>,
+  ) => {
+    const css = getComputedStyle(document.documentElement);
+    const color = (name: string) => css.getPropertyValue(name).trim();
+    l.r.setColors({
+      background: color("--background"),
+      gap: color("--border"),
+      grid: color("--border-soft"),
+    });
+    l.house.highlight(
+      { selected: (i) => selected.has(selKey(i)), hovered: (i) => hovered === selKey(i) },
+      color("--accent"),
+    );
+  };
+  const repaint = () => {
+    const l = live();
+    if (l) paint(l, marks());
+  };
   createEffect(
-    () => {
-      const hover = ui.hover();
-      return {
-        live: live(),
-        selected: new Set(selection.items().map(selKey)),
-        hovered: hover && selKey(hover),
-        light: ui.lightTheme(),
-      };
-    },
-    ({ live: l, selected, hovered }) => {
-      if (!l) return;
-      const css = getComputedStyle(document.documentElement);
-      const color = (name: string) => css.getPropertyValue(name).trim();
-      l.r.setColors({
-        background: color("--background"),
-        gap: color("--border"),
-        grid: color("--border-soft"),
-      });
-      l.house.highlight(
-        { selected: (i) => selected.has(selKey(i)), hovered: (i) => hovered === selKey(i) },
-        color("--accent"),
-      );
+    () => ({ live: live(), marks: marks() }),
+    ({ live: l, marks: m }) => {
+      if (l) paint(l, m);
     },
   );
   createEffect(

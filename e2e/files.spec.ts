@@ -159,10 +159,13 @@ test("a file opened from the computer loads into its own window [FILE-04]", asyn
 test("recent files: newest first, without repeats [FILE-03]", async ({ page }) => {
   await sample(page);
   for (const name of ["a.mnhd", "b.mnhd", "a.mnhd"]) await saveAs(page, name);
-  await page.goto("/?e2e");
   const open = () => page.getByRole("menuitem", { name: "File", exact: true }).click();
-  await open();
   const items = page.locator(".recent-item .menu-label");
+  // The list is written after the save itself: leave the page only once it's there.
+  await open();
+  await expect(items).toHaveText(["a.mnhd", "b.mnhd"]);
+  await page.goto("/?e2e");
+  await open();
   await expect(items).toHaveText(["a.mnhd", "b.mnhd"]);
   await page.locator(".recent-item", { hasText: "b.mnhd" }).click();
   await expect(page).toHaveTitle("b — Emmenwood Home Designer");

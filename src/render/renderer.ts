@@ -454,6 +454,34 @@ export class Renderer {
     };
   }
 
+  /** One view as a picture on white, without the grid, `width` pixels wide [OUT-02]. */
+  picture(vp: Viewport, width: number): HTMLCanvasElement {
+    const out = document.createElement("canvas");
+    out.width = Math.round(width);
+    out.height = Math.round((width * vp.rect.height) / vp.rect.width);
+    const { renderer, grid, overlay } = this;
+    const ratio = renderer.getPixelRatio();
+    try {
+      renderer.setPixelRatio(1);
+      renderer.setSize(out.width, out.height, false);
+      renderer.setViewport(0, 0, out.width, out.height);
+      renderer.setScissor(0, 0, out.width, out.height);
+      grid.visible = overlay.visible = false;
+      this.updateCamera(vp);
+      renderer.setClearColor(0xffffff);
+      renderer.clear();
+      this.enterViewport(vp);
+      renderer.render(this.scene, vp.camera);
+      out.getContext("2d")?.drawImage(renderer.domElement, 0, 0);
+    } finally {
+      grid.visible = overlay.visible = true;
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(this.width, this.height, false);
+      this.requestRender();
+    }
+    return out;
+  }
+
   /** The height the grid lies at. */
   setGround(z: number): void {
     this.grid.position.z = z;

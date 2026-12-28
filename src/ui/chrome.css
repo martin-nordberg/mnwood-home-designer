@@ -221,7 +221,8 @@
   min-width: 22rem;
 }
 
-.prefs-form h3 {
+.prefs-form h3,
+.print-form h3 {
   margin: 0.9rem 0 0.4rem;
   font-size: 0.8rem;
   font-weight: 600;
@@ -230,7 +231,8 @@
   color: var(--text-muted);
 }
 
-.prefs-form h3:first-child {
+.prefs-form h3:first-child,
+.print-form h3:first-child {
   margin-top: 0;
 }
 
@@ -340,4 +342,42 @@
   margin: 0.5rem 0 0;
   padding-left: 1.2rem;
   font-size: 0.9rem;
+}
+
+/* Printing: the choices beside a preview. */
+.print-form {
+  display: grid;
+  grid-template-columns: 17rem minmax(20rem, 34rem);
+  gap: 1.25rem;
+}
+
+.print-choices {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.print-choices .prop-check {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+}
+
+.print-page {
+  background: #fff;
+  border: 1px solid var(--border);
+}
+
+.print-page.upright {
+  width: 60%;
+  margin: 0 auto;
+}
+
+.print-note {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.print-note strong {
+  color: var(--danger);
 }
