@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.3: all answers folded in; no open questions remain |
+| **Status** | Draft v0.4: priorities revised; no open questions remain |
 | **Source** | `docs/concept.md`, answers to the v0.1 and v0.2 questions, the requirements of Emmenwood Designer (`mnwood-designer/docs/requirements.md`), plus common practice in home-design software |
 | **Last updated** | 2026-12-28 |
 
@@ -13,6 +13,12 @@
   - Source: **[C]** = stated in the concept doc, **[A]** = decided in your answers, **[E]** = carried over from Emmenwood Designer, **[D]** = suggested here. Strike or re-prioritize [D] items as you like.
 - Most sections end with a **Decisions** table recording the questions asked and your answers.
 - `docs/concept.md` stays unchanged as the original record. Where the two differ, **this document governs** and says "supersedes concept".
+
+### Changes from v0.3
+
+- **Raised to Must**: copy and paste between designs, image tracing, pie menus and pen pressure, north arrow, bay windows, chimneys with gambrel, mansard and glass roofs, saved views and section plane, sunlight, public and private rooms, kitchen triangle, manual dimensions and notes, the room and color list, and the design documents.
+- **Raised to Should**: room graph, sightlines and "McMansion" hints.
+- To match: roof edges can have two pitches, sunlight has a latitude setting, there's a hint for guests crossing a private room, and the phases in §23 name the raised items.
 
 ### Changes from v0.2
 
@@ -154,9 +160,9 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **FILE-02** [M][E] Versioned JSON, optionally gzipped. Older files are migrated on open, and newer ones are refused with a clear message.
 - **FILE-03** [M][E] New / Open / Save / Save As / Close, recent files, an unsaved-changes indicator, and autosave with crash recovery.
 - **FILE-04** [M][E] One design per app window, with several windows allowed. Double-clicking a `.mnhd` file opens the installed app.
-- **FILE-05** [S][E] Copy and paste between designs.
+- **FILE-05** [M][E][A] Copy and paste between designs.
 - **FILE-06** [S][D] New from template: blank, or a simple starter house.
-- **FILE-07** [S][A] **Trace over an image**: a picture placed beneath the plan, dimmed and scaled by marking one known distance. It's stored in the file.
+- **FILE-07** [M][A] **Trace over an image**: a picture placed beneath the plan, dimmed and scaled by marking one known distance. It's stored in the file.
 - **FILE-08** [M][A] One file holds several **variants**, each a **complete, independent copy** of the design. Create, name, switch, duplicate and delete them, and copy and paste between them.
 - **FILE-09** [C][A] Place an Emmenwood Designer piece (`.mnwd`) as a built-in, after v1.
 - **FILE-10** [M][A] **Copy, mirror and duplicate** make new, independent items. This works for single items, for whole rooms with their contents, and for whole levels.
@@ -221,7 +227,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 
 - **INPUT-01** [M][C][E] The same bindings: left to select and draw, middle-drag to pan, Ctrl+middle to zoom, Alt+middle to orbit, wheel to zoom, right click for a context menu.
 - **INPUT-02** [M][E] Everything works with the pen alone: hover highlighting, jitter tolerance, press-and-hold for the menu, and large targets.
-- **INPUT-03** [S][E] Pie menus, pressure for fine control, and an ExpressKey map.
+- **INPUT-03** [M][E][A] Pie menus, pressure for fine control, and an ExpressKey map.
 - **INPUT-04** [M][E] Single-key view shortcuts, with the same letters where the views correspond: T plan, F front, B back, L left, R right, I iso, Z zoom to fit. **Page Up / Page Down** change level [D].
 
 ---
@@ -257,7 +263,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **SITE-03** [M][D] A **site plan** shows all buildings from above, where they can be moved and rotated as a whole. Editing inside a rotated building turns the plan so that its walls are square to the screen.
 - **SITE-04** [M][A] **Driveways, sidewalks, patios** and paths, drawn as strips or outlines with a surface: asphalt, concrete, gravel, brick, stone.
 - **SITE-05** [M][A] **Rough landscaping**: trees and shrubs as simple shapes with a size, planting beds, lawn, hedges and fences.
-- **SITE-06** [S][D] A **north arrow**, and an optional lot outline.
+- **SITE-06** [M][A] A **north arrow**, and an optional lot outline.
 - **SITE-07** [M][A] **Decks, porches and balconies**, with posts, railings and steps, belong to a building and are drawn with it.
 - **SITE-08** [M][A] The ground has a **height at each side of a building**, with straight slopes between, so that a walk-out basement is possible. It's flat to start with, with a setting for how far the first floor sits above it. Freely shaped terrain is out.
 
@@ -313,7 +319,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
   - **Garage doors**: paneled, carriage-house.
   - **Window grilles**: none, two-over-two, six-over-six, nine-over-nine, diamond, prairie.
 - **OPEN-06** [M][D] **Arched tops** for doors, windows and cased openings, which the French country style depends on.
-- **OPEN-08** [S][D] Bay windows. (Raised from C for traditional houses.)
+- **OPEN-08** [M][A] Bay windows.
 - **OPEN-07** [C][D] Skylights. Dormer windows are ordinary windows in a dormer's wall (ROOF-04).
 
 ### Decisions: openings
@@ -346,10 +352,10 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 ## 13. Roofs and exterior (ROOF)
 
 - **ROOF-01** [M][A] An **automatic starting roof** over the outer walls: gable, hip, shed or flat, with pitch and overhang settings.
-- **ROOF-02** [M][A] **Full control** afterwards, **by the roof's edges**. Click an edge in plan to set its type (gable, hip, none), pitch, overhang and eave height, including irregular hip roofs over outlines that aren't rectangular. Ridges, hips and valleys are always worked out, so a roof can't have holes. Walls below a gable extend up to meet it.
+- **ROOF-02** [M][A] **Full control** afterwards, **by the roof's edges**. Click an edge in plan to set its type (gable, hip, none), pitch (or two pitches, for gambrel and mansard roofs), overhang and eave height, including irregular hip roofs over outlines that aren't rectangular. Ridges, hips and valleys are always worked out, so a roof can't have holes. Walls below a gable extend up to meet it.
 - **ROOF-03** [M][D] **Several roofs per building**, for wings, porches, garages and additions. Where they meet, they trim each other into valleys.
 - **ROOF-04** [M][A] **Dormers**: gable, shed and hip, placed on a roof slope and slid along it.
-- **ROOF-05** [S][D] Chimneys, gambrel and mansard roofs, and glass roofs for a conservatory.
+- **ROOF-05** [M][A] Chimneys, gambrel and mansard roofs, and glass roofs for a conservatory.
 - **ROOF-06** [M][D] Exterior finishes: clapboard, shingle, board and batten, brick, stone and stucco for walls; asphalt, slate, wood and metal for roofs. (Raised from S, because outside pictures are your second favorite view.)
 - **ROOF-07** [M][A] When the walls below change, a customized roof **adapts**, keeps its edge settings where it can, and flags any edge whose settings were lost.
 - **ROOF-08** [W][D] Drawing and tilting single roof planes by hand, unless editing by edges proves too limiting.
@@ -447,8 +453,8 @@ This comes from your answer on trim, your choice of detailed interiors, and your
 - **VIEW-06** [M][A] **Walk-through** at eye level, your favorite view. **Click a spot** on the floor to glide there, or walk with the **keyboard** (W A S D or arrows), dragging the pen to look around. A small plan in the corner shows where you are.
 - **VIEW-07** [M][A] **Outside pictures**: eye-level and bird's-eye views of the house on its site, second in your ranking.
 - **VIEW-08** [M][A] Three **3-D looks** to choose from: **clean** (flat colors with visible edges), **shaded** (soft light, shadows and textures) and **sketch** (hand-drawn lines).
-- **VIEW-09** [S][E] Saved views and a section plane.
-- **VIEW-10** [S][D] Sunlight by time of day and season, using the north arrow. (Raised from C, because the shaded look makes it cheap.)
+- **VIEW-09** [M][E][A] Saved views and a section plane.
+- **VIEW-10** [M][A] Sunlight by time of day and season in the shaded look, using the north arrow and a latitude setting [D].
 - **VIEW-11** [M][A] **Editing by view**: draw only in plan. In elevations, move and resize doors, windows and cabinets. In 3-D, select, paint and change properties.
 - **VIEW-12** [M][A] While walking, **walls stop you**, doors open as you approach, and stairs carry you between levels.
 - **VIEW-13** [C][D] A guided tour along a route from §18.
@@ -473,10 +479,10 @@ You asked whether there are ways to model "flow". There are several, and you fou
 - **FLOW-02** [M][A] **Routes**: pick a start and an end, and the plan shows the shortest walking path, its length, the doors passed and the tight spots.
 - **FLOW-03** [M][A] **Daily routines**: named lists of stops, such as "groceries: garage → pantry → kitchen", "laundry: bedrooms → laundry → closets", or "guest: front door → living room → powder room". They update as the plan changes, so variants can be compared by total distance.
 - **FLOW-04** [M][A] **Traffic map**: all routines overlaid on the plan. Busy paths show thicker, which reveals a route that cuts through a work area or a private room.
-- **FLOW-05** [C][A] **Room graph**: a bubble diagram of rooms joined by their doors, showing how deep each room lies from the entrance.
-- **FLOW-06** [S][A] **Public and private**: rooms marked public, private or service, tinted in plan, with a hint where guests must cross a private room.
-- **FLOW-07** [C][A] **Sightlines**: what can be seen from a chosen spot, such as the front door.
-- **FLOW-08** [S][A] **Kitchen triangle**: distances between sink, range and refrigerator.
+- **FLOW-05** [S][A] **Room graph**: a bubble diagram of rooms joined by their doors, showing how deep each room lies from the entrance.
+- **FLOW-06** [M][A] **Public and private**: rooms marked public, private or service, tinted in plan, with a hint where guests must cross a private room.
+- **FLOW-07** [S][A] **Sightlines**: what can be seen from a chosen spot, such as the front door.
+- **FLOW-08** [M][A] **Kitchen triangle**: distances between sink, range and refrigerator.
 - **FLOW-09** [W][A] Starting a design from a bubble diagram.
 
 ### Decisions: flow
@@ -511,7 +517,7 @@ This comes from your closing notes in round 1.
 
 - **HINT-01** [M][A] Hints appear in the **problems drawer**, never block anything, and select the item when clicked. Their aim is to **avoid blunders**. Budgets, lot sizes and target areas are left to you.
 - **HINT-02** [M][D] Each kind of hint can be turned off, as can all of them. A single hint can be dismissed for good.
-- **HINT-03** [C][A] Tongue-in-cheek **"McMansion" hints**, off by default: too many roof peaks on the front, windows in mismatched styles, shutters too narrow to cover their window, columns too thin for their height.
+- **HINT-03** [S][A] Tongue-in-cheek **"McMansion" hints**, off by default: too many roof peaks on the front, windows in mismatched styles, shutters too narrow to cover their window, columns too thin for their height.
 
 The limits below are rules of thumb for believable houses, not building code.
 
@@ -527,6 +533,7 @@ The limits below are rules of thumb for believable houses, not building code.
 | Long span | A room wider than 20′ with no wall or beam below the floor above |
 | Unsupported upper wall | An outer wall upstairs with nothing beneath it |
 | No bathroom on a bedroom level | Bedrooms, but no toilet |
+| Guests cross a private room | The only way to a public room passes through a private one (FLOW-06) |
 
 ### Decisions: hints
 
@@ -543,12 +550,12 @@ The limits below are rules of thumb for believable houses, not building code.
 - **DIM-01** [M][A] Automatic dimensions in plan: overall size, and room sizes inside each room (`12' 0" × 14' 6"`).
 - **DIM-02** [M][E] Show or hide all dimensions at once. Dimensions can be moved, deleted and restored, with one global text size.
 - **DIM-03** [M][E] Type a new value into a dimension to change the design.
-- **DIM-04** [S][D] Manual dimensions, text notes and a measuring tool.
+- **DIM-04** [M][A] Manual dimensions, text notes and a measuring tool.
 - **DIM-05** [M][D] Floor area per room, level and building.
 - **DIM-06** [S][A] Optional **full dimension strings** along the outer walls, locating openings and partitions.
 - **OUT-01** [M][A] **Print or export to PNG** a set of floor plans **with elevations**, one drawing per page, at a standard scale (e.g. 1/4″ = 1′) or fitted to the page. You tick the drawings to include and pick the paper size.
 - **OUT-02** [M][A] PNG image of any on-screen view.
-- **OUT-03** [S][D] A simple list of rooms, areas and paint colors.
+- **OUT-03** [M][A] A simple list of rooms, areas and paint colors.
 - **OUT-04** [W][A] Persistent drawing sheets, SVG and DXF export.
 - **OUT-05** [S][A] A **presentation page** that composes plans and elevations on one large sheet, like an old house-plan catalog.
 - **OUT-06** [M][A] Paper from **Letter and Tabloid** up to **18″ × 24″ and 24″ × 36″** for a copy center. PDFs come from the system's own print-to-PDF, so the app needs no PDF writer. Which print-to-PDF choices accept the large sizes needs checking early [D].
@@ -590,7 +597,7 @@ Typical US values, used until you change them. You made no corrections in round 
 - **NFR-06** [M][D] A roof or wall join that can't be worked out is flagged and drawn simply. It never breaks the rest of the design.
 - **DEV-01** [M][C][E] Biome, Wrangler, the same Mise tasks, and time-stamped release numbers.
 - **DEV-02** [M][D] Apache-2.0 license, with compatible dependencies only.
-- **DEV-03** [S][E] Design document, implementation plan and architecture decision records in `docs/`.
+- **DEV-03** [M][E][A] Design document, implementation plan and architecture decision records in `docs/`.
 - **DEV-04** [S][E] GitHub Actions for checks, and deployment on a version tag.
 - **DEV-05** [M][A] Solo development, directly on `main`.
 
@@ -602,13 +609,13 @@ Typical US values, used until you change them. You made no corrections in round 
 
 | Phase | Theme | Contents |
 |---|---|---|
-| **0: Foundation** | A familiar shell | App shell, files, undo, viewports and pen input copied from Emmenwood Designer. A document model with site, buildings, levels and variants. Prove the riskiest geometry: **irregular hip roofs**, roofs meeting roofs, and wall joins at odd angles |
-| **1: Floor plan** | Draw a one-story home | Walls, rooms, dividers, doors, windows, room sizes and areas, size rectangles, copy and mirror, printing. A basic 3-D view in the clean look |
-| **2: Whole house** | Make it a house | Levels, stairs, ceiling shapes, open to below, full roofs with dormers, exterior elevations, dollhouse view, **basic walk-through** |
-| **3: Interiors** | Make it yours | Paint, color schemes, floor finishes, trim profiles, wall and ceiling treatments, standard and custom cabinets, fixtures and equipment, interior elevations, suites, first reality hints |
-| **4: Site and finish** | Make it a place | Outbuildings, ground heights, driveways, landscaping, porches and decks, exterior finishes and trim, style presets, shaded and sketch looks, flow, variants, image tracing, remaining hints |
+| **0: Foundation** | A familiar shell | App shell, files, undo, viewports and pen input (with pie menus and pressure) copied from Emmenwood Designer. A document model with site, buildings, levels and variants. Prove the riskiest geometry: **irregular hip roofs**, roofs meeting roofs, and wall joins at odd angles. Design documents and decision records |
+| **1: Floor plan** | Draw a one-story home | Walls, rooms, dividers, doors, windows, room sizes and areas, size rectangles, manual dimensions and notes, copy and mirror, copy and paste between designs, printing. A basic 3-D view in the clean look |
+| **2: Whole house** | Make it a house | Levels, stairs, ceiling shapes, open to below, full roofs with dormers, chimneys, gambrel, mansard and glass roofs, bay windows, exterior elevations, dollhouse view, saved views and section plane, **basic walk-through** |
+| **3: Interiors** | Make it yours | Paint, color schemes, floor finishes, trim profiles, wall and ceiling treatments, standard and custom cabinets, fixtures and equipment, interior elevations, kitchen triangle, room and color list, suites, first reality hints |
+| **4: Site and finish** | Make it a place | Outbuildings, ground heights, north arrow, driveways, landscaping, porches and decks, exterior finishes and trim, style presets, shaded look with sunlight, sketch look, flow with public and private rooms, variants, image tracing, remaining hints |
 
-Dormers and a basic walk-through are in Phase 2 because dormers belong with the roof work and walk-through is your favorite view. If Phase 4 has to slip, the sketch look and image tracing go first [A].
+Dormers and a basic walk-through are in Phase 2 because dormers belong with the roof work and walk-through is your favorite view. If Phase 4 has to slip, the sketch look goes first [A]. Image tracing was in that group until it became a Must.
 
 ### Decisions: phasing
 
