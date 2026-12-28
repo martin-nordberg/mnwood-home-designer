@@ -1,0 +1,79 @@
+/* The plan drawing [VIEW-01, UI-09]: blueprint on the dark theme, dark lines on the light one. */
+
+:root {
+  --plan-paper: #14294a;
+  --plan-floor: #1a3258;
+  --plan-wall: #e8f0fb;
+  --plan-interior: #c3d4ea;
+  --plan-line: #9fb8d8;
+  --plan-text: #e8f0fb;
+}
+
+:root[data-theme="light"],
+.plan.paper {
+  --plan-paper: #ffffff;
+  --plan-floor: #f6f4ee;
+  --plan-wall: #22324a;
+  --plan-interior: #4b5c74;
+  --plan-line: #5d6e86;
+  --plan-text: #22324a;
+}
+
+.plan {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--plan-paper);
+  contain: strict;
+}
+
+/* On paper: always dark on white, at its own size [UI-09]. */
+.plan.paper {
+  --plan-floor: #ffffff;
+  width: auto;
+  height: auto;
+  contain: none;
+}
+
+.plan path {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+
+.plan .plan-floor {
+  fill: var(--plan-floor);
+  fill-rule: evenodd;
+}
+
+.plan .plan-wall {
+  fill: var(--plan-wall);
+}
+
+.plan .plan-interior {
+  fill: var(--plan-interior);
+}
+
+.plan .plan-clear {
+  fill: var(--plan-floor);
+}
+
+.plan .plan-line {
+  stroke: var(--plan-line);
+  stroke-width: 1.5px;
+}
+
+.plan .plan-thin {
+  stroke: var(--plan-line);
+  stroke-width: 1px;
+}
+
+.plan text {
+  fill: var(--plan-text);
+  text-anchor: middle;
+  pointer-events: none;
+  user-select: none;
+}
+
+.plan .plan-area {
+  opacity: 0.75;
+}

@@ -23,3 +23,14 @@ test("the house trial joins its roofs and cuts away", async ({ page }) => {
   await expect(message).toContainText("Joined in");
   await expect(message).not.toHaveClass(/bad/);
 });
+
+test("the plan trial edits a full-size site within a frame [NFR-01, NFR-02]", async ({ page }) => {
+  await page.goto("/?trial=plan&ms=600");
+  await expect(page.locator(".plan path.plan-wall, .plan path.plan-interior")).not.toHaveCount(0);
+  await page.getByRole("button", { name: /^Measure/ }).click();
+  await expect(page.locator("#report")).not.toBeEmpty();
+  const report = JSON.parse((await page.locator("#report").textContent()) ?? "");
+  expect(report.drag.redrawn).toBeLessThan(40);
+  // 60 frames a second leave 16 ms. Shared test machines get more.
+  expect(report.drag.work).toBeLessThan(process.env.CI ? 50 : 16);
+});
