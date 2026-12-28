@@ -19,3 +19,27 @@ test("the manifest opens .mnhd files [FILE-04]", async ({ request }) => {
   expect(JSON.stringify(manifest.file_handlers)).toContain(".mnhd");
   expect(manifest.launch_handler.client_mode).toBe("navigate-new");
 });
+
+test("every icon is there, at its stated size, so the app can be installed [ARCH-06]", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const icons = await page.evaluate(async () => {
+    const manifest = await (await fetch("/manifest.webmanifest")).json();
+    const touch = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.href;
+    const list: { src: string; sizes: string }[] = [
+      ...manifest.icons,
+      { src: touch, sizes: "180x180" },
+    ];
+    return Promise.all(
+      list.map(async ({ src, sizes }) => {
+        const image = new Image();
+        image.src = new URL(src, location.origin).href;
+        await image.decode().catch(() => {});
+        return { src, sizes, actual: `${image.naturalWidth}x${image.naturalHeight}` };
+      }),
+    );
+  });
+  expect(icons).toHaveLength(4);
+  for (const i of icons) expect(i.actual, i.src).toBe(i.sizes);
+});
