@@ -4,6 +4,7 @@
 import { For } from "solid-js";
 import { shortcutList } from "../../app/actions.ts";
 import { APP_NAME, APP_VERSION } from "../../app/version.ts";
+import { TOOLS } from "../../tools/index.ts";
 
 /** Menus as the reference names them. */
 const GROUP_TITLES: Record<string, string> = {
@@ -18,11 +19,53 @@ const GROUP_TITLES: Record<string, string> = {
 const EXTRA_ROWS: Record<string, [string, string][]> = {
   edit: [
     ["Esc", "Leave the tool, or clear the selection"],
-    ["Digits while dragging", "Type an exact value"],
     ["Enter / Esc in a field", "Commit / cancel the value"],
     ["Up / Down in a field", "One step; Shift for ten"],
   ],
 };
+
+/** What the plan's tools do with a key or a second click. */
+const DRAWING: { title: string; rows: [string, string][] }[] = [
+  {
+    title: "Drawing walls and rooms",
+    rows: [
+      ["Type a number", "The length, in feet: 12, 12 6 or 12'6\""],
+      ["Tab", "Next box: the angle, or the room's depth"],
+      ["Enter, or click the first corner", "Finish the walls"],
+      ["X", "Draw by the face or the center; turn a regular shape"],
+      ["Shift", "No snapping"],
+    ],
+  },
+  {
+    title: "Changing the plan",
+    rows: [
+      ["Drag a wall", "Its neighbors follow; with Ctrl only that wall moves"],
+      ["Type while dragging", "Exactly how far, in inches"],
+      ["X on a door or window", "Hinge side; Shift+X the way it swings"],
+      ["R on a size rectangle", "A quarter turn; Shift+R the other way"],
+      ["Shift+click", "Add to the selection"],
+    ],
+  },
+  {
+    title: "Dimensions and notes",
+    rows: [
+      ["Click a dimension twice, or type", "A new size: the wall moves"],
+      ["Drag a dimension or a room's label", "Put it somewhere else"],
+      ["Delete on a dimension", "Hide it; the View menu brings all back"],
+      ["Click a note twice, or F2", "Change its text"],
+      ["Enter while measuring", "Keep it as a dimension"],
+    ],
+  },
+  {
+    title: "Placing a copy",
+    rows: [
+      ["Click", "Put it there; it lines up with what's near"],
+      ["Enter", "Exactly where the original was, such as on another level"],
+      ["X", "Mirror"],
+      ["R", "A quarter turn"],
+    ],
+  },
+];
 
 const PEN_ROWS: [string, string][] = [
   ["Tip or left button", "Select, draw, drag"],
@@ -35,10 +78,14 @@ const PEN_ROWS: [string, string][] = [
   ["Lower switch: drag, flick toward a tool, release", "Pie menu of tools"],
   ["Shift while dragging", "No snapping"],
   [
-    "Light pen pressure while dragging a handle, zooming or changing distance",
+    "Light pen pressure while dragging, zooming or changing distance",
     "Fine steps (turn on in Preferences)",
   ],
 ];
+
+/** A tool that isn't in this version has no key to learn yet. */
+const isReady = (keys: { group: string; id: string }) =>
+  keys.group !== "tool" || keys.id.slice(5) in TOOLS;
 
 /** The shortcut and pen reference: the keys from the commands, then the pen. */
 export function referenceSections(): {
@@ -48,7 +95,7 @@ export function referenceSections(): {
   wide?: boolean;
 }[] {
   const keyed = new Map<string, [string, string][]>();
-  for (const r of shortcutList()) {
+  for (const r of shortcutList().filter(isReady)) {
     const rows = keyed.get(r.group) ?? [];
     rows.push([r.keys, r.label]);
     keyed.set(r.group, rows);
@@ -62,6 +109,7 @@ export function referenceSections(): {
     if (!(group in GROUP_TITLES)) sections.push({ title: group, rows });
   return [
     ...sections.filter((s) => s.rows.length),
+    ...DRAWING,
     { title: "Pen and mouse", rows: PEN_ROWS, wide: true },
   ];
 }

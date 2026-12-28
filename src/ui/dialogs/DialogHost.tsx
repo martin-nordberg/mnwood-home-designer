@@ -1,4 +1,4 @@
-// Copied from Emmenwood Designer, src/ui/dialogs/DialogHost.tsx at 9e81b76.
+// Copied from Emmenwood Designer, src/ui/dialogs/DialogHost.tsx at 9e81b76, and changed.
 /** Shows dialog requests as modal <dialog>s, and notices as toasts. */
 
 import { For, onSettled, Show, useContext } from "solid-js";
@@ -13,6 +13,8 @@ export function DialogHost() {
         onSettled(() => {
           el?.showModal();
           el?.querySelector<HTMLButtonElement>("button.primary")?.focus();
+          // Focusing the button scrolls a long dialog to its end. It's read from the top.
+          if (el) el.scrollTop = 0;
         });
         return (
           <dialog

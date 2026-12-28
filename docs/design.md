@@ -186,7 +186,9 @@ interface Level {
   rooms: Record<RoomId, Room>;
   items: Record<ItemId, Item>;           // fixtures, appliances, equipment, size rectangles
   runs: Record<RunId, CabinetRun>;
-  notes: Record<NoteId, Note>; dims: DimStore; tracing?: TracingImage;
+  notes: Record<NoteId, Note>;
+  dims: DimStore;                        // changes to generated ones by key, and the user's own
+  tracing?: TracingImage;                // its picture is in the design's `assets`
 }
 ```
 
@@ -232,7 +234,9 @@ interface Opening {
   at: number;                            // distance along the wall to the opening's center
   width: number; height: number; sill: number; head: 'flat' | 'arched' | 'segmental'; // [OPEN-06]
   type: DoorType | WindowType | 'cased' | 'bay';
-  style: string; hinge?: 'left' | 'right'; swing?: 'in' | 'out';
+  style: string;
+  hinge: 'start' | 'end';                // the end of the wall that the hinges or pocket are nearer to
+  swing: 'left' | 'right';               // the side it opens toward, looking along the wall
   sidelights?: 'none' | 'left' | 'right' | 'both'; transom?: boolean; bay?: { depth: number; angle: number };
 }
 
@@ -582,16 +586,16 @@ Things that are actually **broken** (an opening off the end of its wall, a roof 
 
 ### 13.2 Dimensions and areas
 
-- **Room labels**: name, clear size and area. A room that isn't rectangular shows its largest width × depth, marked "max" [DIM-01, DIM-05]. Labels that don't fit shrink, then drop the size, then move outside with a leader.
+- **Room labels**: name, clear size and area. A room that isn't rectangular shows its largest width × depth, marked "max" [DIM-01, DIM-05]. Labels that don't fit shrink, and then drop the size. A label dragged out of its room gets a leader. Labels don't move outside by themselves: they'd land on other rooms and dimensions.
 - **Overall** dimensions run outside the house. The optional full strings run in three rows, as on a builder's plan: openings, wall positions, overall [DIM-06].
 - Dimensions are generated, and only changes to them are stored (moved, deleted), using stable keys as in Emmenwood Designer [DIM-02]. Double-clicking one types a new value, which runs the wall-move command [DIM-03]. Manual dimensions, notes and the measuring tool are adapted [DIM-04].
 - **Attic area** counts only where the headroom is at least 5′ (R-8).
 
 ### 13.3 Printing and export
 
-- **Pages** are SVG in paper inches, built from the plan primitives and the elevation lines, with a small title line, scale bar and north arrow [OUT-01, OUT-05]. Scales: 1/8″, 3/16″, 1/4″, 3/8″, 1/2″ and 1″ = 1′, or fitted.
+- **Pages** are SVG in paper inches, built from the plan primitives, with a small title line, scale bar and north arrow [OUT-01]. Elevation lines join them in the print sets of OUT-05. Scales: 1/8″, 3/16″, 1/4″, 3/8″, 1/2″ and 1″ = 1′, the largest of these that fits (the usual choice), or filling the page. The paper turns by itself if the drawing fits better that way. The tracing image isn't printed.
 - A print window sets the paper with CSS `@page`, and the system's dialog does the rest [OUT-06]. Chrome's own **Save as PDF** should follow the page's size, whereas the Windows PDF printer may offer only its own list of papers. This needs checking with 24″ × 36″ on your machine in Phase 0, because the answer decides which one Help recommends.
-- **PNG of a drawing**: the page SVG drawn onto a canvas at 150 or 300 dpi. **PNG of a view**: an off-screen render at a chosen size [OUT-02].
+- **PNG of a drawing**: the page SVG drawn onto a canvas at 150 or 300 dpi. Line widths are scaled with it, because the drawing's lines don't grow with their SVG. **PNG of a view**: drawn at about twice its size on screen, on white, without the grid and highlights [OUT-02].
 - **Room list** [OUT-03]: rooms, areas, suites and paint colors, to print or save as CSV.
 
 ---
@@ -618,12 +622,14 @@ An assets-only Worker at `home-designer.emmenwood.com`, with the same security h
 
 | Key | Tool | Key | Tool |
 |---|---|---|---|
-| V | Select | W | Wall |
+| Esc | Select | W | Wall |
 | O | Room | D | Door |
 | N | Window | A | Stairs |
 | C | Cabinet run | K | Paint |
-| M | Measure | S / Shift+S | Section |
-| Page Up / Page Down | Level up / down | G | Walk |
+| M | Measure | E | Dimension |
+| J | Note | U | Size rectangle |
+| S / Shift+S | Section | G | Walk |
+| Page Up / Page Down | Level up / down | Ctrl+D / Ctrl+Shift+D | Duplicate / mirrored copy |
 
   In walk mode, W A S D walk instead. Esc leaves it.
 - **Wall and room tools** [WALL-01]: click for each corner or drag one wall, and Enter or a click on the first corner finishes. The room tool drags a rectangle and reuses walls it lands on. The toolbar sets what it draws: exterior walls, interior walls or **dividers** (R-4). A divider rectangle in the middle of an upstairs room, marked open to below, makes a gallery.

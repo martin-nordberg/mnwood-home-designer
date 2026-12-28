@@ -4,12 +4,17 @@
 import type { JSX } from "@solidjs/web";
 import { For, useContext } from "solid-js";
 import { ActionsContext } from "../../app/context.ts";
+import { SessionContext } from "../../app/session.ts";
+import type { ToolId } from "../../app/ui.ts";
 import { Icon } from "../icons.tsx";
 
 function ToolButton(props: { action: string; icon: string }) {
   const actions = useContext(ActionsContext);
+  const { tools } = useContext(SessionContext);
   const a = () => actions.get(props.action);
   const tip = () => {
+    if (props.action.startsWith("tool.") && !tools.has(props.action.slice(5) as ToolId))
+      return `${a().label}: not in this version yet`;
     const text = a().hint ?? a().label;
     return a().shortcut ? `${text} (${a().shortcut})` : text;
   };

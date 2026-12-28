@@ -118,8 +118,33 @@ test("menus and help work from the keyboard [UI-07]", async ({ page }) => {
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("PageUp");
+  await expect(dialog).toContainText("Size rectangle");
+  await expect(dialog).toContainText("Hinge side");
+  // It's longer than the window, and opens at its start.
+  expect(await dialog.evaluate((d) => [d.scrollTop, d.scrollHeight > d.clientHeight])).toEqual([
+    0,
+    true,
+  ]);
+  // Tools of later phases have no keys yet, and their buttons say so.
+  await expect(dialog).not.toContainText("Stairs");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stairs" })).toHaveAttribute(
+    "title",
+    /not in this version/,
+  );
+  await expect(page.getByRole("button", { name: "Wall", exact: true })).toHaveAttribute(
+    "title",
+    /click each corner.*\(W\)/,
+  );
+  // Every button on the page says what it does.
+  const silent = await page.evaluate(() =>
+    [...document.querySelectorAll("button")]
+      .filter((b) => !(b.textContent?.trim().length ?? 0) || b.textContent?.trim().length === 1)
+      .filter((b) => !b.title && !b.getAttribute("aria-label"))
+      .map((b) => b.outerHTML),
+  );
+  expect(silent).toEqual([]);
 });
 
 test("the tree shows walls with their openings, and what's chosen in the plan [UI-03, UI-06]", async ({

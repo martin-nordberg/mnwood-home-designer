@@ -5,12 +5,13 @@ import { SessionContext } from "../../app/session.ts";
 
 function Pick(props: {
   label: string;
+  hint: string;
   value: string | undefined;
   options: { id: string; name: string }[];
   onPick: (id: string) => void;
 }) {
   return (
-    <label class="place-pick">
+    <label class="place-pick" title={props.hint}>
       <span>{props.label}</span>
       <select
         aria-label={props.label}
@@ -42,18 +43,21 @@ export function PlaceBar() {
     <div class="place-bar" role="group" aria-label="Editing">
       <Pick
         label="Variant"
+        hint="Another version of the whole design. The Edit menu makes and removes them"
         value={place().variantId}
         options={named(store.model().variantOrder, store.model().variants)}
         onPick={(id) => store.switchVariant(id)}
       />
       <Pick
         label="Building"
+        hint="The building you're drawing"
         value={place().buildingId}
         options={named(place().variant.buildingOrder, place().variant.buildings)}
         onPick={(id) => ui.choose(id)}
       />
       <Pick
         label="Level"
+        hint="The level the plan shows (Page Up, Page Down)"
         value={place().levelId}
         options={levels()}
         onPick={(id) => {

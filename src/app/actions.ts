@@ -76,21 +76,22 @@ export const VIEWS: [Exclude<ViewName, "top" | "bottom">, string, string?][] = [
   ["iso", "Iso", "I"],
 ];
 
-const TOOLS: [ToolId, string, string?][] = [
-  ["select", "Select", "Escape"],
-  ["wall", "Wall", "W"],
-  ["room", "Room", "O"],
-  ["door", "Door", "D"],
-  ["window", "Window", "N"],
-  ["opening", "Opening"],
+/** Label, key, and what its tooltip says. */
+const TOOLS: [ToolId, string, string?, string?][] = [
+  ["select", "Select", "Escape", "Select and move things. Drag a wall, a door or a label"],
+  ["wall", "Wall", "W", "Wall: click each corner, or drag. Type a length for the next one"],
+  ["room", "Room", "O", "Room: drag from corner to corner, or type its width and depth"],
+  ["door", "Door", "D", "Door: point at a wall and click. X changes the hinge side"],
+  ["window", "Window", "N", "Window: point at a wall and click"],
+  ["opening", "Opening", undefined, "Opening without a door: point at a wall and click"],
   ["stairs", "Stairs", "A"],
   ["cabinet", "Cabinet run", "C"],
-  ["furniture", "Size rectangle", "U"],
+  ["furniture", "Size rectangle", "U", "Size rectangle: shows if a bed, sofa or car fits"],
   ["roof", "Roof"],
   ["paint", "Paint", "K"],
-  ["dimension", "Dimension", "E"],
-  ["note", "Note", "J"],
-  ["measure", "Measure", "M"],
+  ["dimension", "Dimension", "E", "Dimension of your own: click two points, then where it goes"],
+  ["note", "Note", "J", "Note: click where it goes, then type"],
+  ["measure", "Measure", "M", "Measure between two points. Enter keeps it as a dimension"],
   ["section", "Section", "S"],
   ["walk", "Walk", "G"],
 ];
@@ -171,7 +172,7 @@ const DEFS: Def[] = [
   { id: "variant.duplicate", label: "Duplicate variant", hint: "Try a change on a full copy" },
   { id: "variant.rename", label: "Rename variant…" },
   { id: "variant.delete", label: "Delete variant" },
-  ...TOOLS.map(([tool, label, shortcut]) => ({ id: `tool.${tool}`, label, shortcut })),
+  ...TOOLS.map(([tool, label, shortcut, hint]) => ({ id: `tool.${tool}`, label, shortcut, hint })),
   { id: "help.shortcuts", label: "Shortcuts and pen reference" },
   { id: "help.expressKeys", label: "ExpressKey card" },
   { id: "help.about", label: "About Emmenwood Home Designer" },
@@ -181,14 +182,14 @@ const DEFS: Def[] = [
  * Every shortcut, for the reference under Help: by group (the start of the ID), one row
  * per command. It's made from the commands themselves, so it can't drift from what the keys do.
  */
-export function shortcutList(): { group: string; keys: string; label: string }[] {
-  const rows: { group: string; keys: string; label: string }[] = [];
+export function shortcutList(): { group: string; id: string; keys: string; label: string }[] {
+  const rows: ReturnType<typeof shortcutList> = [];
   for (const d of DEFS) {
     if (!d.shortcut) continue;
     const group = d.id.split(".")[0] ?? "";
     const same = rows.find((r) => r.group === group && r.label === d.label);
     if (same) same.keys += ` or ${d.shortcut}`;
-    else rows.push({ group, keys: d.shortcut, label: d.label });
+    else rows.push({ group, id: d.id, keys: d.shortcut, label: d.label });
   }
   return rows;
 }
