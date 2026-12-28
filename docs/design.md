@@ -404,14 +404,14 @@ The outline is moved out by each edge's overhang, and the slope is carried down 
 Each roof gives two solids:
 
 - **Layer**: the roof itself, the solver's surface with its thickness, including overhangs.
-- **Room under it**: the space below the layer, inside the walls, down to the top of the level it rests on.
+- **Room under it**: the space below the layer, inside the walls, down to the foot of the walls it stands on. (Stopping at the attic floor would leave a crossing roof's overhang hanging in the rooms below.)
 
 The building's roofs are then **all layers joined, minus all the rooms under them, minus the rooms of the levels above**.
 
 - Two crossing roofs form **valleys** with nothing left poking through inside [ROOF-03].
 - A **dormer** is a small roof with three small walls. The subtraction opens the main roof behind it, and cuts the dormer's roof off where it enters the main one [ROOF-04]. No special case is needed.
 - A porch or wing roof stops at the wall of the taller part [ROOF-05].
-- **Walls** under a roof are drawn tall, then cut by the underside, so gable walls rise to meet it.
+- **Walls** under a roof are drawn tall, then cut by the underside, so gable walls rise to meet it. They reach into the roof by 1/4″, so that no light shows between them. A wall rises only to roofs whose walls it's part of, not to a neighbor's overhang. A dormer's walls start at the underside of the roof they stand on.
 - **Chimneys** are subtracted from the layers they pass through.
 
 ### 8.5 Automatic roofs

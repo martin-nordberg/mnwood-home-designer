@@ -46,3 +46,8 @@
 .trial .message.bad {
   color: #b3261e;
 }
+.trial .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

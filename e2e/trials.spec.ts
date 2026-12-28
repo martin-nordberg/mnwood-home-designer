@@ -13,3 +13,13 @@ test("the roof trial solves, restyles and flags an impossible roof", async ({ pa
   await page.locator("#edge select").selectOption("gable");
   await expect(message).toContainText("needs a slope");
 });
+
+test("the house trial joins its roofs and cuts away", async ({ page }) => {
+  await page.goto("/?trial=house");
+  const message = page.locator("#message");
+  await expect(message).toContainText("Joined in");
+  await page.locator("#mainStyle").selectOption("hip");
+  await page.locator("#cut").fill("50");
+  await expect(message).toContainText("Joined in");
+  await expect(message).not.toHaveClass(/bad/);
+});

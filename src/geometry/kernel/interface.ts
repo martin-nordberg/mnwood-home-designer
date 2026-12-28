@@ -69,6 +69,9 @@ export interface Kernel {
    */
   triangulate(polygons: readonly Polygon2D[]): Uint32Array;
 
+  /** The separate pieces of a solid. */
+  decompose(s: Solid): Solid[];
+
   volume(s: Solid): number;
   bounds(s: Solid): Bounds;
   /** True when the solid is a valid, closed manifold. */

@@ -137,6 +137,10 @@ class ManifoldKernel implements Kernel {
     return new Uint32Array(tris.flat());
   }
 
+  decompose(s: Solid): Solid[] {
+    return asManifold(s).decompose().map(asSolid);
+  }
+
   volume(s: Solid): number {
     return asManifold(s).volume();
   }
