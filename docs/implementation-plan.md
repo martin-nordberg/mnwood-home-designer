@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.1, for review |
-| **Implements** | `docs/requirements.md` v0.4, following `docs/design.md` |
+| **Status** | Draft v0.2: design decisions agreed; ready to start |
+| **Implements** | `docs/requirements.md` v0.5, following `docs/design.md` |
 | **Last updated** | 2026-12-28 |
 
 ## 1. Approach
@@ -48,7 +48,7 @@ Small commits straight to `main` [DEV-05]. Tags `phase-0` to `phase-4`, then `v1
 | 0.2 | **Deploy** a placeholder PWA to `home-designer.emmenwood.com`, with headers, offline start and update prompt. ✋ *Needs your Cloudflare login* | ARCH-01, ARCH-06, NFR-04 | S |
 | 0.3 | **Roof solver**: the sweep of design §8.2, with its hard cases, checks and property tests. A test page shows roofs over L, T, U and irregular outlines, with sliders for pitch and edge type | ROOF-01, ROOF-02, ROOF-05, NFR-06 | L |
 | 0.4 | **Roofs together**: layers and rooms under them; a wing, a dormer and a porch against a taller wall; walls trimmed to the underside | ROOF-03, ROOF-04, ARCH-04 | M |
-| 0.5 | **Wall graph**: segments, rooms, mitered outlines at any angle; property tests on random layouts | WALL-02, WALL-05, WALL-09 | M |
+| 0.5 | **Wall graph**: segments, rooms, mitered outlines at any angle, rooms within rooms; property tests on random layouts | WALL-02, WALL-05, WALL-09 | M |
 | 0.6 | **Model**: types, schema, IDs, empty design with site, building, levels and variants; store copied and made variant-aware | ARCH-05, FILE-02, FILE-08, SITE-01, LEVEL-01, UNIT-04, NFR-03 | M |
 | 0.7 | **Units**: feet and inches display and entry, default unit per field kind; measurement control copied | UNIT-01, UNIT-02, UNIT-03, UNIT-06 | M |
 | 0.8 | **Shell**: menus, toolbar, tree, properties, drawer and status bar copied, with colors renamed by purpose and **both themes** | ARCH-07, UI-01, UI-02, UI-06 | L |
@@ -81,7 +81,7 @@ Small commits straight to `main` [DEV-05]. Tags `phase-0` to `phase-4`, then `v1
 | 1B.2 | Room tool: rectangle to four walls, reusing existing ones | WALL-01, DP-02 | M |
 | 1B.3 | Tidy nodes and match rooms after each change; split and merge | WALL-13, DP-03 | M |
 | 1B.4 | Move walls with neighbors, tees and openings; typed room sizes; Ctrl for one wall | WALL-04, WALL-11 | L |
-| 1B.5 | Dividers, half walls and railings; glazed walls | WALL-07, WALL-08, WALL-12 | M |
+| 1B.5 | Dividers, also as a room tool option; half walls and railings; glazed walls | WALL-07, WALL-08, WALL-12 | M |
 | 1C.1 | Doors, windows and cased openings: place, slide, flip, resize; plan symbols | OPEN-01, OPEN-02, OPEN-03, OPEN-04 | L |
 | 1C.2 | Common sizes and default values (requirements §22) as data; room names and uses | DP-05, DP-06, DP-07 | S |
 | 1D.1 | Room labels, overall dimensions, areas; move, delete, restore, show or hide | DIM-01, DIM-02, DIM-05 | M |
@@ -111,7 +111,7 @@ Small commits straight to `main` [DEV-05]. Tags `phase-0` to `phase-4`, then `v1
 |---|---|---|---|
 | 2A.1 | Levels: add, copy, reorder, underlay, show and hide; new level from the walls below | LEVEL-01, LEVEL-02, LEVEL-03, LEVEL-04 | M |
 | 2A.2 | Matching outer walls move together across levels | LEVEL-09 | M |
-| 2A.3 | Ceiling height and shape per room; floor offset; open to below with railings | LEVEL-05, LEVEL-06, LEVEL-07, LEVEL-10 | L |
+| 2A.3 | Ceiling height and shape per room; floor offset; open to below with railings, tested on a loft and on a gallery in the middle of a room | LEVEL-05, LEVEL-06, LEVEL-07, LEVEL-10 | L |
 | 2B.1 | Stairs: three shapes, stairwells, plan symbols, stacked basement stairs | STAIR-01, STAIR-02, STAIR-06 | L |
 | 2B.2 | Railings, newels, balusters; exterior steps | STAIR-03, STAIR-05 | M |
 | 2C.1 | Roof tool: automatic roof, plan display, choosing edges, properties | ROOF-01, ROOF-02 | L |
@@ -242,5 +242,8 @@ flowchart LR
 
 ## 10. Next steps
 
-1. ✋ Review the twelve decisions in design §0. R-1 to R-8 change what you'd see and do.
-2. Start with **0.1**, then **0.3**, the roof solver, before copying the shell. If roofs need a different approach, it's best to know first.
+The twelve decisions in design §0 are agreed, so nothing blocks the start.
+
+1. **0.1**, the scaffold.
+2. **0.3**, the roof solver, before copying the shell. If roofs need a different approach, it's best to know first.
+3. ✋ **0.2** needs your Cloudflare login, and can happen any time after 0.1.

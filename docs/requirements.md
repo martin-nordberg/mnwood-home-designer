@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.4: priorities revised; no open questions remain |
+| **Status** | Draft v0.5: design decisions reflected; no open questions remain |
 | **Source** | `docs/concept.md`, answers to the v0.1 and v0.2 questions, the requirements of Emmenwood Designer (`mnwood-designer/docs/requirements.md`), plus common practice in home-design software |
 | **Last updated** | 2026-12-28 |
 
@@ -13,6 +13,10 @@
   - Source: **[C]** = stated in the concept doc, **[A]** = decided in your answers, **[E]** = carried over from Emmenwood Designer, **[D]** = suggested here. Strike or re-prioritize [D] items as you like.
 - Most sections end with a **Decisions** table recording the questions asked and your answers.
 - `docs/concept.md` stays unchanged as the original record. Where the two differ, **this document governs** and says "supersedes concept".
+
+### Changes from v0.4
+
+- The room tool can draw with dividers as well as walls (WALL-01), and open to below is set on a room (LEVEL-06). Both come from decision R-4 in the design document.
 
 ### Changes from v0.3
 
@@ -239,7 +243,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **LEVEL-03** [M][D] Add, duplicate, rename, reorder and delete levels. A new upper level can start from the outer walls of the one below.
 - **LEVEL-04** [M][D] Show or hide levels in 3-D, so you can lift off the upper floors and look in.
 - **LEVEL-05** [M][A] One floor height per level, but **ceiling height per room**.
-- **LEVEL-06** [M][A] An **open to below** setting for a room or area, for two-story spaces, lofts and balconies. Open edges get a railing.
+- **LEVEL-06** [M][A] An **open to below** setting for a room, for two-story spaces, lofts and balconies. Part of a room is opened by dividing it off first (WALL-08). Open edges get a railing.
 - **LEVEL-07** [M][A] **Ceiling shapes** per room: flat, vaulted (following the roof) and arched. Tray and coffered ceilings are in TRIM.
 - **LEVEL-08** [M][D] Attic rooms have sloped ceilings where the roof cuts in, and optional short knee walls.
 - **LEVEL-09** [M][A] Moving an outer wall also moves the **matching outer walls on other levels** that line up with it. A modifier key moves only the one. Interior walls always move alone.
@@ -279,7 +283,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 
 ## 10. Walls and rooms (WALL)
 
-- **WALL-01** [M][A] A **wall tool** draws walls in plan by click-drag or successive clicks, with live lengths and typed values. A **room tool** drags out a rectangle and creates four ordinary walls, reusing any that already exist.
+- **WALL-01** [M][A] A **wall tool** draws walls in plan by click-drag or successive clicks, with live lengths and typed values. A **room tool** drags out a rectangle and creates four ordinary walls, reusing any that already exist. It can draw with room dividers instead.
 - **WALL-02** [M][A] Walls **join automatically** at corners, tees and crossings.
 - **WALL-03** [M][D] Exterior and interior wall types with default thicknesses. Each wall can override its thickness and height.
 - **WALL-04** [M][A] Dragging a wall sideways stretches the walls attached to it, and its doors and windows go along. A room on the other side **gives up or gains the space**.

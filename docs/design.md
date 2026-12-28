@@ -2,29 +2,29 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.1, for review |
-| **Implements** | `docs/requirements.md` v0.4 (requirement IDs are cited in brackets, e.g. [WALL-04]) |
+| **Status** | Draft v0.2: all review decisions (R-1 to R-12) recorded |
+| **Implements** | `docs/requirements.md` v0.5 (requirement IDs are cited in brackets, e.g. [WALL-04]) |
 | **Plan** | `docs/implementation-plan.md` |
 | **Last updated** | 2026-12-28 |
 
-## 0. Decisions for your review
+## 0. Design decisions
 
-The requirements didn't settle these. Each is my recommendation, and the design assumes it. Write "OK" or a change in the last column. The first eight change what you see and do. The rest are technical.
+The requirements didn't settle these directly. Each is explained in the section it links to, and other sections refer to it by ID.
 
 | ID | Decision | Section | Answer |
 |---|---|---|---|
-| R-1 | Typing a room's width or depth moves its **right or back wall**. An arrow beside the field picks the opposite wall instead | §7.3 | OK|
-| R-2 | **Ctrl** while dragging an outer wall moves only that wall, leaving other levels alone | §7.3 | OK|
-| R-3 | A wall made thicker grows **inward** if it's exterior and evenly both ways if it's interior, so the house's overall size doesn't change | §5.3 | OK|
-| R-4 | **Open to below** is a property of a room. To open only part of a room, draw a divider and mark the new room | §5.4 | OK, with dividers in the room tool|
-| R-5 | When roof pitches differ, **eaves stay level** and the overhang varies to suit. A roof can turn this off | §8.3 | OK|
-| R-6 | Each side of a building's ground is either **level at a height** or **sloping** between its neighbors. Two level sides of different height meet in a retaining step | §9.7 | OK|
-| R-7 | One undo history covers all variants. Undoing a change in another variant **switches to it**, so nothing changes out of sight | §6.2 | OK|
-| R-8 | Attic floor area counts only where there's at least **5′ of headroom** | §13.2 | OK|
-| R-9 | The plan is a **purpose-made drawing** (SVG), not a top view of the 3-D model. The same drawing is used on screen and on paper | §10.2 | OK|
-| R-10 | The **roof solver is our own code**. The well-known library for this geometry (CGAL) has a GPL license for it, which doesn't fit Apache-2.0 | §8.2 | OK|
-| R-11 | Textures such as clapboard and brick are **computed patterns**, not image files | §10.4 | OK|
-| R-12 | Files are guaranteed to keep opening from the **end of Phase 1** on. Before that, the format may change freely | §14.1 | OK|
+| R-1 | Typing a room's width or depth moves its **right or back wall**. An arrow beside the field picks the opposite wall instead | §7.3 | Agreed |
+| R-2 | **Ctrl** while dragging an outer wall moves only that wall, leaving other levels alone | §7.3 | Agreed |
+| R-3 | A wall made thicker grows **inward** if it's exterior and evenly both ways if it's interior, so the house's overall size doesn't change | §5.3 | Agreed |
+| R-4 | **Open to below** is a property of a room. To open only part of a room, draw a divider and mark the new room. The **room tool can also draw with dividers**, for an opening in the middle of a room | §5.4, §9.2, §15 | Agreed, with dividers in the room tool |
+| R-5 | When roof pitches differ, **eaves stay level** and the overhang varies to suit. A roof can turn this off | §8.3 | Agreed |
+| R-6 | Each side of a building's ground is either **level at a height** or **sloping** between its neighbors. Two level sides of different height meet in a retaining step | §9.7 | Agreed |
+| R-7 | One undo history covers all variants. Undoing a change in another variant **switches to it**, so nothing changes out of sight | §6.2 | Agreed |
+| R-8 | Attic floor area counts only where there's at least **5′ of headroom** | §13.2 | Agreed |
+| R-9 | The plan is a **purpose-made drawing** (SVG), not a top view of the 3-D model. The same drawing is used on screen and on paper | §10.2 | Agreed |
+| R-10 | The **roof solver is our own code**. The well-known library for this geometry (CGAL) has a GPL license for it, which doesn't fit Apache-2.0 | §8.2 | Agreed |
+| R-11 | Textures such as clapboard and brick are **computed patterns**, not image files | §10.4 | Agreed |
+| R-12 | Files are guaranteed to keep opening from the **end of Phase 1** on. Before that, the format may change freely | §14.1 | Agreed |
 
 ---
 
@@ -321,7 +321,7 @@ Copying collects the chosen items and what they depend on, and gives them new ID
 
 1. **Split** each wall run at its tees and crossings into **segments**.
 2. **Order** the segments around each node by angle.
-3. **Trace the faces** by always taking the next segment clockwise. Each closed face is a room, and the outer face gives the level's **outline**. A new upper level can copy that outline's walls [LEVEL-03]. Dividers take part here but have no thickness.
+3. **Trace the faces** by always taking the next segment clockwise. Each closed face is a room, and the outer face gives the level's **outline**. A new upper level can copy that outline's walls [LEVEL-03]. Dividers take part here but have no thickness. A closed loop that touches nothing else, such as a gallery opening or a closet in the middle of a floor, is a **room within a room**: the outer room gets a hole, which its area, floor, finishes and seed point all respect.
 4. **Offset**: the inside edge of a room is the intersection of its walls' inner faces. That polygon gives the clear sizes and the floor area [WALL-05, WALL-11].
 
 Each segment has exactly one room (or the outdoors) on each side. This settles which paint, trim and siding belong where [COLOR-05].
@@ -432,7 +432,10 @@ Each opening gives the wall a **cutter** (rectangular or arched) and a **unit**:
 
 - **Floors**: the level's outline, minus stairwells, minus rooms open to below. A room with a floor offset gets its own slab [LEVEL-10].
 - **Ceilings** [LEVEL-07]: *flat* is a surface at the room's ceiling height. *Vaulted* is the underside of the roof, cut to the room's outline so it can be painted by room. *Arched* is a barrel vault along the room's longer direction.
-- **Open to below** [LEVEL-06]: no floor here and no ceiling in the room below. Edges next to a floor get a railing unless a wall is there.
+- **Open to below** [LEVEL-06] (R-4): a room marked this way has no floor, and there's no ceiling beneath it.
+  - Its edges get a railing where they're dividers next to a floor. Edges with a wall don't.
+  - It's left out of the level's floor area, and the walk grid treats it as closed.
+  - It isn't tied to the room below. If a change leaves it over more than one room, a hint says so.
 - **Attics** [LEVEL-08]: the roof trims the walls, and knee walls are ordinary half walls.
 
 ### 9.3 Stairs
@@ -623,7 +626,7 @@ An assets-only Worker at `home-designer.emmenwood.com`, with the same security h
 | Page Up / Page Down | Level up / down | G | Walk |
 
   In walk mode, W A S D walk instead. Esc leaves it.
-- **Wall and room tools** [WALL-01]: click for each corner or drag one wall, and Enter or a click on the first corner finishes. The room tool drags a rectangle and reuses walls it lands on.
+- **Wall and room tools** [WALL-01]: click for each corner or drag one wall, and Enter or a click on the first corner finishes. The room tool drags a rectangle and reuses walls it lands on. The toolbar sets what it draws: exterior walls, interior walls or **dividers** (R-4). A divider rectangle in the middle of an upstairs room, marked open to below, makes a gallery.
 - **Tools** use the copied tool interface: small state machines with a prompt, hover, drag, keys and typed entry. While drawing walls, digits set the length, **Tab** switches between length and angle, **X** switches between face and center [WALL-14], and Shift turns snapping off [WALL-06].
 - **Snapping order**: node > wall end > on a wall > lined up with another wall > 90° and 45° > grid.
 - The tree, properties pane, menus, pie menus and reference card follow Emmenwood Designer with new contents [UI-01, UI-03, UI-06, UI-07, INPUT-01 to INPUT-03].
