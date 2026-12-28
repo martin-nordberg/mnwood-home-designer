@@ -2,12 +2,13 @@
 /** The main window: the shell filled with the menu bar, toolbar, panes and drawing area. */
 
 import type { JSX } from "@solidjs/web";
-import { createEffect, onSettled, useContext } from "solid-js";
+import { createEffect, onSettled, Show, useContext } from "solid-js";
 import { type ActionRegistry, createActions } from "../app/actions.ts";
+import { type Autosaver, offerRecovery, startAutosave } from "../app/autosave.tsx";
 import { ActionsContext } from "../app/context.ts";
+import { windowTitle } from "../app/files.ts";
 import { type Session, SessionContext } from "../app/session.ts";
 import { onSystemTheme, showTheme } from "../app/theme.ts";
-import { APP_NAME } from "../app/version.ts";
 import { DialogHost, Toasts } from "./dialogs/DialogHost.tsx";
 import { About, ExpressKeyCard, printExpressKeyCard, ShortcutReference } from "./dialogs/help.tsx";
 import { MenuBar } from "./menubar/MenuBar.tsx";
@@ -23,15 +24,15 @@ import { ContextMenu } from "./viewport/ContextMenu.tsx";
 import { PieMenu } from "./viewport/PieMenu.tsx";
 import { Viewports } from "./viewport/Viewports.tsx";
 
-/** The window title: a dot while there are unsaved changes. */
-export const windowTitle = (title: string, dirty: boolean) =>
-  `${dirty ? "• " : ""}${title} — ${APP_NAME}`;
-
 export function Workbench() {
   const session = useContext(SessionContext);
   const actions = createActions(session);
   createEffect(
-    () => windowTitle(session.store.model().meta.title, session.store.dirty()),
+    () =>
+      windowTitle(
+        session.files.fileName() ?? session.store.model().meta.title,
+        session.store.dirty(),
+      ),
     (title) => {
       document.title = title;
     },
@@ -44,6 +45,21 @@ export function Workbench() {
     ),
   );
   bindHelp(session, actions);
+  onSettled(() => {
+    const saver = startAutosave(session);
+    if (!saver) return;
+    if (new URLSearchParams(location.search).has("e2e"))
+      (window as unknown as { __autosave: Autosaver }).__autosave = saver;
+    void offerRecovery(session, saver);
+    return () => saver.stop();
+  });
+  onSettled(() => {
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      if (session.store.dirty()) e.preventDefault(); // the browser asks first
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  });
 
   onSettled(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -79,6 +95,9 @@ export function Workbench() {
             <span class="doc-title" data-dirty={session.store.dirty() ? "true" : "false"}>
               {session.store.dirty() ? "• " : ""}
               {session.store.model().meta.title}
+              <Show when={session.files.fileName()}>
+                {(name) => <span class="doc-file"> — {name()}.mnhd</span>}
+              </Show>
             </span>
           </div>
         }

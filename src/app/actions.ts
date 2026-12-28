@@ -57,7 +57,7 @@ export interface ActionRegistry {
   handleKey(e: KeyboardEvent): boolean;
 }
 
-/** The same letters as Emmenwood Designer where the views correspond [INPUT-04]. */
+/** The same letters as Emmenwood Designer where the views correspond. */
 export const VIEWS: [Exclude<ViewName, "top" | "bottom">, string, string?][] = [
   ["plan", "Plan", "T"],
   ["front", "Front", "F"],
@@ -138,7 +138,7 @@ const DEFS: Def[] = [
 ];
 
 /**
- * Every shortcut, for the reference under Help [UI-07]: by group (the start of the ID), one row
+ * Every shortcut, for the reference under Help: by group (the start of the ID), one row
  * per command. It's made from the commands themselves, so it can't drift from what the keys do.
  */
 export function shortcutList(): { group: string; keys: string; label: string }[] {
@@ -237,6 +237,11 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
     return r.ok;
   };
 
+  bind("file.new", { run: () => session.files.newWindow() });
+  bind("file.open", { run: () => void session.files.open() });
+  bind("file.save", { run: () => void session.files.save() });
+  bind("file.saveAs", { run: () => void session.files.saveAs() });
+
   bind("edit.undo", { run: () => store.undo(), enabled: store.canUndo });
   for (const id of ["edit.redo", "edit.redo2"])
     bind(id, { run: () => store.redo(), enabled: store.canRedo });
@@ -329,7 +334,7 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       checked: () => prefs.prefs().layout[key],
     });
 
-  // Levels [INPUT-04, LEVEL-01].
+  // Levels.
   const levelAt = (step: 1 | -1) => {
     const { building, levelId } = place();
     return building?.levelOrder[building.levelOrder.indexOf(levelId as string) + step];
@@ -376,7 +381,7 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       },
     });
 
-  // Variants [FILE-08].
+  // Variants.
   const variantNames = () => Object.values(store.current().variants).map((v) => v.name);
   bind("variant.add", {
     run: () => {

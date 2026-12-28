@@ -29,8 +29,7 @@ describe("actions", () => {
   test("every menu entry is an action, and no two actions share a key", () => {
     const { actions } = start();
     for (const m of MENUS)
-      for (const id of m.items)
-        if (id !== "-" && !id.startsWith("#")) expect(actions.get(id).label).toBeTruthy();
+      for (const id of m.items) if (!/^[-#@]/.test(id)) expect(actions.get(id).label).toBeTruthy();
     const keys = actions.all().flatMap((a) => (a.shortcut ? [a.shortcut] : []));
     expect(new Set(keys).size).toBe(keys.length);
   });

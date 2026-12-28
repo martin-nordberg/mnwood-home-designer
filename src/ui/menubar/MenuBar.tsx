@@ -6,6 +6,7 @@
 
 import { createSignal, For, flush, onSettled, Show, useContext } from "solid-js";
 import { ActionsContext } from "../../app/context.ts";
+import { SessionContext } from "../../app/session.ts";
 import { MENUS } from "./menus.ts";
 
 export function MenuBar() {
@@ -122,6 +123,8 @@ export function MenuBar() {
                   {(item) =>
                     item === "-" ? (
                       <hr class="menu-sep" />
+                    ) : item === "@recent" ? (
+                      <RecentFiles onDone={() => close()} />
                     ) : item.startsWith("#") ? (
                       <div class="menu-heading" role="presentation">
                         {item.slice(1)}
@@ -137,6 +140,61 @@ export function MenuBar() {
         )}
       </For>
     </div>
+  );
+}
+
+/** The recent files, newest first, with Clear at the end. */
+function RecentFiles(props: { onDone: () => void }) {
+  const { files } = useContext(SessionContext);
+  void files.refreshRecent();
+  const pick = (run: () => void) => {
+    props.onDone();
+    run();
+  };
+  return (
+    <Show when={files.recent().length}>
+      <hr class="menu-sep" />
+      <div class="menu-heading" role="presentation">
+        Recent files
+      </div>
+      <For each={files.recent().slice(0, 9)}>
+        {(r, i) => (
+          <div
+            class="menu-item recent-item"
+            role="menuitem"
+            tabindex="-1"
+            title={r.title ? `${r.title} (${r.name})` : r.name}
+            onClick={() => pick(() => void files.openRecent(r))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                pick(() => void files.openRecent(r));
+              }
+            }}
+          >
+            <span class="menu-check">{i() + 1}</span>
+            <span class="menu-label">{r.name}</span>
+            <span class="menu-shortcut" />
+          </div>
+        )}
+      </For>
+      <div
+        class="menu-item"
+        role="menuitem"
+        tabindex="-1"
+        onClick={() => pick(() => void files.clearRecent())}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            pick(() => void files.clearRecent());
+          }
+        }}
+      >
+        <span class="menu-check" />
+        <span class="menu-label">Clear recent files</span>
+        <span class="menu-shortcut" />
+      </div>
+    </Show>
   );
 }
 

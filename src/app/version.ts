@@ -1,2 +1,2 @@
+export { APP_VERSION } from "../model/version.ts";
 export const APP_NAME = "Emmenwood Home Designer";
-export const APP_VERSION = "0.0.0";

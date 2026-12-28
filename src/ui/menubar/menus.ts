@@ -1,5 +1,6 @@
 // Copied from Emmenwood Designer, src/ui/menubar/menus.ts at 9e81b76, and changed.
-/** Menu contents. Strings are action IDs; "-" is a separator and "#Title" a heading. */
+/** Menu contents. Strings are action IDs; "-" is a separator "#Title" a heading
+ * and "@recent" the recent files. */
 
 export interface MenuDef {
   label: string;
@@ -9,7 +10,7 @@ export interface MenuDef {
 export const MENUS: MenuDef[] = [
   {
     label: "File",
-    items: ["file.new", "file.open", "-", "file.save", "file.saveAs", "-", "file.print"],
+    items: ["file.new", "file.open", "@recent", "-", "file.save", "file.saveAs", "-", "file.print"],
   },
   {
     label: "Edit",

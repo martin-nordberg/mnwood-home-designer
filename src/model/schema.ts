@@ -1,4 +1,4 @@
-/** Valibot schema for the .mnhd format (design §5, §14.1) [FILE-02]. */
+/** Valibot schema for the .mnhd format. */
 
 import * as v from "valibot";
 import { BUILDING_KINDS, type MnhdFile, ROOM_USES, WALL_KINDS } from "./types.ts";
@@ -118,6 +118,28 @@ export const fileSchema = v.object({
   design,
   thumbnail: v.optional(v.string()),
 });
+
+/** Enough to tell whose file it is, before anything else is checked. */
+export const envelopeSchema = v.object({
+  format: v.literal("mnhd"),
+  formatVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
+  appVersion: v.string(),
+});
+
+/** Checks a whole file. Problems name the field they're in. */
+export function validateFile(
+  json: unknown,
+): { ok: true; file: MnhdFile } | { ok: false; issues: string[] } {
+  const r = v.safeParse(fileSchema, json);
+  if (r.success) return { ok: true, file: r.output };
+  return {
+    ok: false,
+    issues: r.issues.slice(0, 20).map((i) => {
+      const path = v.getDotPath(i);
+      return path ? `${path}: ${i.message}` : i.message;
+    }),
+  };
+}
 
 /** The schema and the types describe the same thing. */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

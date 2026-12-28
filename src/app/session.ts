@@ -17,12 +17,13 @@ import type {
   VariantId,
 } from "../model/types.ts";
 import { createDialogs, type Dialogs } from "./dialogs.ts";
+import { createFileOps, type FileOps } from "./files.ts";
 import type { PrefsStore } from "./prefs.ts";
 import { createProblems, type Problems } from "./problems.ts";
 import { createSelection, type Selection } from "./selection.ts";
 import { createUiState, type UiState } from "./ui.ts";
 
-/** What's being edited [UI-04]. A variant can be without buildings. */
+/** What's being edited. A variant can be without buildings. */
 export interface Place {
   variantId: VariantId;
   variant: Variant;
@@ -40,6 +41,7 @@ export interface Session {
   problems: Problems;
   dialogs: Dialogs;
   place: Accessor<Place>;
+  files: FileOps;
 }
 
 /** The chosen building and level, or the nearest thing that exists. */
@@ -64,7 +66,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   const store = createModelStore(design);
   const ui = createUiState();
   const place = createMemo(() => placeIn(store.model(), store.variant(), ui.chosen()));
-  return {
+  const session: Omit<Session, "files"> = {
     store,
     prefs,
     ui,
@@ -73,6 +75,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
     dialogs: createDialogs(),
     place,
   };
+  return { ...session, files: createFileOps(session) };
 }
 
 export const SessionContext = createContext<Session>();

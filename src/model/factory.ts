@@ -1,7 +1,17 @@
 /** New designs and their parts, with the usual sizes. */
 
 import { newId } from "./ids.ts";
-import type { Building, BuildingKind, Design, Level, Variant, WallKind } from "./types.ts";
+import { FORMAT_VERSION } from "./schema.ts";
+import type {
+  Building,
+  BuildingKind,
+  Design,
+  Level,
+  MnhdFile,
+  Variant,
+  WallKind,
+} from "./types.ts";
+import { APP_VERSION } from "./version.ts";
 
 type Ids = () => string;
 
@@ -52,5 +62,15 @@ export function newDesign(title = "Untitled", now = new Date(), ids: Ids = newId
     settings: { drawSnap: 6, adjustSnap: 1, dimTextSize: 13 },
     variants: { [variant]: newVariant("Variant 1", ids) },
     variantOrder: [variant],
+  };
+}
+
+/** The file that a design is saved as. */
+export function wrapFile(design: Design, now = new Date()): MnhdFile {
+  return {
+    format: "mnhd",
+    formatVersion: FORMAT_VERSION,
+    appVersion: APP_VERSION,
+    design: { ...design, meta: { ...design.meta, modified: now.toISOString() } },
   };
 }
