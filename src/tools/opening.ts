@@ -99,8 +99,14 @@ const openingTool =
       if (!w) return undefined;
       const t = type(session);
       const size = usualSize(t, (level.walls[wall] as Wall).kind);
-      const width = session.ui.drawing().width ?? size.width;
       const [along, left] = toWall(w, p.p);
+      const chosen = session.ui.drawing().width;
+      let width = chosen ?? size.width;
+      if (t === "cased" && chosen === undefined) {
+        // It has no door to fit, so it's as wide as a short wall allows, such as at a hall's end.
+        const { start, end } = clearSpan(level, wall, along);
+        if (end - start >= 24) width = Math.min(width, Math.floor(end - start));
+      }
       const at = placeAlong(session, level, wall, along, width, p);
       const span = clearSpan(level, wall, at);
       const nearStart = at - span.start < span.end - at;

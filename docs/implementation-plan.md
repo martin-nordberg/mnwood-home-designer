@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.3: regular shapes added to Phase 1 |
+| **Status** | Draft v0.4: Phase 1 is built, and its hands-on checks (✋) are open |
 | **Implements** | `docs/requirements.md` v0.6, following `docs/design.md` |
 | **Last updated** | 2026-12-28 |
 
@@ -98,7 +98,7 @@ Small commits straight to `main` [DEV-05]. Tags `phase-0` to `phase-4`, then `v1
 
 **Exit criteria**
 
-- The ranch's floor plan is drawn from start to finish with the pen, in both themes, and printed to scale. ✋
+- The ranch's floor plan is drawn from start to finish with the pen, in both themes, and printed to scale. ✋ *`tests/homes/ranch.test.ts` draws it with the same tools, without a pen or a printer.*
 - ✋ **You draw a plan of your own**, and we change what felt slow before going on. The wall and room tools are the heart of the program.
 - Tag `phase-1`. From here on, saved files keep opening (R-12).
 

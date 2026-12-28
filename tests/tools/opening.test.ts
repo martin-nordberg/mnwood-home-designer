@@ -198,3 +198,28 @@ test("every type has a symbol, and is saved", () => {
     );
   }
 });
+
+describe("beside a divider, and in a short wall", () => {
+  test("a cased opening spans a divider's end, and shrinks to fit between two walls", () => {
+    const d = drive();
+    d.use("room");
+    d.drag([0, 0], [30, 20]);
+    d.use("wall");
+    d.drag([15, 0], [15, 20]);
+    d.drag([15, 8], [30, 8]);
+    d.drag([15, 12], [30, 12]);
+    d.session.ui.setDrawing({ kind: "divider" });
+    d.drag([0, 10], [15, 10]);
+    d.use("opening");
+    d.click([15, 10]);
+    // 4 ft less half a partition on each side, in whole inches. Its usual width is 4 ft.
+    expect(only(d).width).toBe(43);
+    expect(only(d).at).toBeCloseTo(120, 6);
+    expect(openingFits(d.level(), only(d))).toBe(true);
+    // A real wall in the divider's place is in the way.
+    const solid = Object.entries(d.level().walls).find(([, w]) => w.kind === "divider")?.[0];
+    const level = structuredClone(d.level());
+    (level.walls[solid as string] as { kind: string }).kind = "interior";
+    expect(openingFits(level, only(d))).toBe(false);
+  });
+});

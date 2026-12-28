@@ -2,7 +2,7 @@
 
 import type { Level, Opening, OpeningId, Wall, WallId } from "../model/types.ts";
 import { levelGraph, wallFaces } from "./levelGraph.ts";
-import type { P2 } from "./wallGraph.ts";
+import type { P2, Segment } from "./wallGraph.ts";
 
 /** A wall's own axes: along it from its start, and to its left. */
 export interface WallAxes {
@@ -53,20 +53,36 @@ export function openingOutline(level: Level, o: Opening): P2[] {
   return [onWall(w, s, w.right), onWall(w, e, w.right), onWall(w, e, w.left), onWall(w, s, w.left)];
 }
 
-/** The stretch of wall between the walls that meet it, around a place along it. */
+/**
+ * The stretch of wall between the walls that meet it, around a place along it. Dividers aren't in
+ * the way: an opening can be wider than the part on one side of one.
+ */
 export function clearSpan(level: Level, id: WallId, at: number): { start: number; end: number } {
   const wall = level.walls[id] as Wall;
   const w = wallAxes(level, wall);
   if (!w) return { start: 0, end: 0 };
-  const mine = levelGraph(level).segments.filter((s) => s.wall === id);
-  const s =
-    mine.find((x) => at >= x.start && at <= x.end) ?? (at < 0 ? mine[0] : mine[mine.length - 1]);
-  if (!s) return { start: 0, end: w.length };
+  const { segments } = levelGraph(level);
+  const mine = segments.filter((s) => s.wall === id).sort((a, b) => a.start - b.start);
+  const found = mine.findIndex((x) => at >= x.start && at <= x.end);
+  let first = found >= 0 ? found : at < 0 ? 0 : mine.length - 1;
+  let last = first;
+  if (!mine[first]) return { start: 0, end: w.length };
+  /** Only dividers end here. */
+  const open = (p: P2) =>
+    !segments.some(
+      (s) =>
+        s.wall !== id &&
+        level.walls[s.wall]?.kind !== "divider" &&
+        [s.from, s.to].some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.01),
+    );
+  while (first > 0 && open((mine[first] as Segment).from)) first--;
+  while (last < mine.length - 1 && open((mine[last] as Segment).to)) last++;
+  const [a, b] = [mine[first] as Segment, mine[last] as Segment];
   // Whichever face is shorter: nothing of an opening may end up in the corner.
   const reach = (p: P2) => toWall(w, p)[0];
   return {
-    start: Math.max(reach(s.leftFace[0]), reach(s.rightFace[0])),
-    end: Math.min(reach(s.leftFace[1]), reach(s.rightFace[1])),
+    start: Math.max(reach(a.leftFace[0]), reach(a.rightFace[0])),
+    end: Math.min(reach(b.leftFace[1]), reach(b.rightFace[1])),
   };
 }
 
