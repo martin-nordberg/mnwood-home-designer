@@ -145,7 +145,7 @@ interface MnhdFile { format: 'mnhd'; formatVersion: number; appVersion: string; 
 interface Design {
   id: string;
   meta: { title: string; notes: string; created: string; modified: string };
-  settings: DesignSettings;              // snaps, dimension text size, hint switches, latitude
+  settings: DesignSettings;              // snaps, dimension text size, hint switches
   variants: Record<VariantId, Variant>;  // complete, independent copies [FILE-08]
   variantOrder: VariantId[];
   assets: Record<AssetId, Asset>;        // tracing images, shared by all variants [FILE-07]

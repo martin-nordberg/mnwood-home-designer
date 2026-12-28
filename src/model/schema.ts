@@ -1,0 +1,125 @@
+/** Valibot schema for the .mnhd format (design §5, §14.1) [FILE-02]. */
+
+import * as v from "valibot";
+import { BUILDING_KINDS, type MnhdFile, ROOM_USES, WALL_KINDS } from "./types.ts";
+
+export const MEDIA_TYPE = "application/vnd.emmenwood.mnhd+json";
+export const EXTENSION = ".mnhd";
+/** Goes up with every change that needs a migration. */
+export const FORMAT_VERSION = 1;
+
+const num = v.pipe(v.number(), v.finite());
+const nonNeg = v.pipe(num, v.minValue(0));
+const positive = v.pipe(num, v.gtValue(0));
+const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
+
+const wall = v.object({
+  a: id,
+  b: id,
+  kind: v.picklist(WALL_KINDS),
+  thickness: v.optional(nonNeg),
+  height: v.optional(positive),
+  line: v.picklist(["left", "center", "right"]),
+});
+
+const room = v.object({
+  seed: v.object({ x: num, y: num }),
+  name: v.string(),
+  use: v.picklist(ROOM_USES),
+  ceiling: v.optional(positive),
+  ceilingShape: v.picklist(["flat", "vaulted", "arched"]),
+  floorOffset: num,
+  openToBelow: v.boolean(),
+});
+
+const level = v.pipe(
+  v.object({
+    name: v.string(),
+    ceiling: positive,
+    floorThickness: nonNeg,
+    nodes: v.record(id, v.object({ x: num, y: num, on: v.optional(id) })),
+    walls: v.record(id, wall),
+    rooms: v.record(id, room),
+  }),
+  v.check(
+    (l) => Object.values(l.walls).every((w) => l.nodes[w.a] && l.nodes[w.b]),
+    "A wall refers to an end point that isn't there.",
+  ),
+  v.check(
+    (l) => Object.values(l.nodes).every((n) => n.on === undefined || l.walls[n.on]),
+    "A wall's end stands on a wall that isn't there.",
+  ),
+);
+
+/** The order lists every key once. */
+const inOrder = (record: object, order: readonly string[]) =>
+  order.length === Object.keys(record).length &&
+  new Set(order).size === order.length &&
+  order.every((k) => k in record);
+
+const building = v.pipe(
+  v.object({
+    name: v.string(),
+    kind: v.picklist(BUILDING_KINDS),
+    place: v.object({ x: num, y: num, angle: num, floorZ: num }),
+    levels: v.record(id, level),
+    levelOrder: v.array(id),
+    firstFloor: id,
+  }),
+  v.check(
+    (b) => inOrder(b.levels, b.levelOrder) && b.firstFloor in b.levels,
+    "A building's list of levels doesn't match its levels.",
+  ),
+);
+
+const variant = v.pipe(
+  v.object({
+    name: v.string(),
+    site: v.object({
+      north: num,
+      latitude: v.pipe(num, v.minValue(-90), v.maxValue(90)),
+    }),
+    buildings: v.record(id, building),
+    buildingOrder: v.array(id),
+  }),
+  v.check(
+    (x) => inOrder(x.buildings, x.buildingOrder),
+    "The list of buildings doesn't match the buildings.",
+  ),
+);
+
+const design = v.pipe(
+  v.object({
+    id,
+    meta: v.object({
+      title: v.string(),
+      notes: v.string(),
+      created: v.string(),
+      modified: v.string(),
+    }),
+    settings: v.object({
+      drawSnap: positive,
+      adjustSnap: positive,
+      dimTextSize: v.pipe(num, v.minValue(6), v.maxValue(48)),
+    }),
+    variants: v.record(id, variant),
+    variantOrder: v.pipe(v.array(id), v.minLength(1)),
+  }),
+  v.check(
+    (d) => inOrder(d.variants, d.variantOrder),
+    "The list of variants doesn't match the variants.",
+  ),
+);
+
+export const fileSchema = v.object({
+  format: v.literal("mnhd"),
+  formatVersion: v.literal(FORMAT_VERSION),
+  appVersion: v.string(),
+  design,
+  thumbnail: v.optional(v.string()),
+});
+
+/** The schema and the types describe the same thing. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Plain = v.InferOutput<typeof fileSchema>;
+export const schemaMatchesTypes: Same<Plain["design"], MnhdFile["design"]> = true;

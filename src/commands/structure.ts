@@ -1,0 +1,128 @@
+/** The design's own settings, its site, buildings and levels [SITE-01, LEVEL-01, LEVEL-03]. */
+
+import type { Draft } from "immer";
+import { newBuilding, newLevel } from "../model/factory.ts";
+import type {
+  Building,
+  BuildingId,
+  BuildingKind,
+  Design,
+  DesignSettings,
+  LevelId,
+  Site,
+} from "../model/types.ts";
+import { activeVariant, type CommandCtx, defineCommand } from "./command.ts";
+
+const GONE = { error: "That building or level isn't there anymore." };
+
+const building = (draft: Draft<Design>, id: BuildingId, ctx: CommandCtx) =>
+  activeVariant(draft, ctx).buildings[id] as Draft<Building> | undefined;
+
+export const setMeta = defineCommand<{ title?: string; notes?: string }>({
+  id: "design.meta",
+  label: (a) => (a.title === undefined ? "Edit notes" : "Rename design"),
+  apply(draft, a) {
+    Object.assign(draft.meta, a);
+  },
+});
+
+export const setSettings = defineCommand<Partial<DesignSettings>>({
+  id: "design.settings",
+  label: () => "Change settings",
+  apply(draft, a) {
+    Object.assign(draft.settings, a);
+  },
+});
+
+export const setSite = defineCommand<Partial<Site>>({
+  id: "site.set",
+  label: () => "Change site",
+  apply(draft, a, ctx) {
+    Object.assign(activeVariant(draft, ctx).site, a);
+  },
+});
+
+export const addBuilding = defineCommand<{ id: BuildingId; name: string; kind: BuildingKind }>({
+  id: "building.add",
+  label: (a) => `Add ${a.name}`,
+  apply(draft, { id, name, kind }, ctx) {
+    const v = activeVariant(draft, ctx);
+    v.buildings[id] = newBuilding(name, kind, ctx.newId);
+    v.buildingOrder.push(id);
+  },
+});
+
+export const updateBuilding = defineCommand<{
+  id: BuildingId;
+  name?: string;
+  kind?: BuildingKind;
+}>({
+  id: "building.update",
+  label: (a) => (a.name === undefined ? "Change building" : "Rename building"),
+  apply(draft, { id, ...rest }, ctx) {
+    const b = building(draft, id, ctx);
+    if (!b) return GONE;
+    Object.assign(b, rest);
+  },
+});
+
+export const deleteBuilding = defineCommand<{ id: BuildingId }>({
+  id: "building.delete",
+  label: () => "Delete building",
+  apply(draft, { id }, ctx) {
+    const v = activeVariant(draft, ctx);
+    if (!v.buildings[id]) return GONE;
+    delete v.buildings[id];
+    v.buildingOrder = v.buildingOrder.filter((x) => x !== id);
+  },
+});
+
+/** Add a level on top, or under all others. */
+export const addLevel = defineCommand<{
+  building: BuildingId;
+  id: LevelId;
+  name: string;
+  at: "top" | "bottom";
+}>({
+  id: "level.add",
+  label: (a) => `Add ${a.name}`,
+  apply(draft, a, ctx) {
+    const b = building(draft, a.building, ctx);
+    if (!b) return GONE;
+    b.levels[a.id] = newLevel(a.name);
+    if (a.at === "top") b.levelOrder.push(a.id);
+    else b.levelOrder.unshift(a.id);
+  },
+});
+
+export const updateLevel = defineCommand<{
+  building: BuildingId;
+  id: LevelId;
+  name?: string;
+  ceiling?: number;
+  floorThickness?: number;
+}>({
+  id: "level.update",
+  label: (a) => (a.name === undefined ? "Change level heights" : "Rename level"),
+  apply(draft, { building: b, id, ...rest }, ctx) {
+    const level = building(draft, b, ctx)?.levels[id];
+    if (!level) return GONE;
+    Object.assign(level, rest);
+  },
+});
+
+export const deleteLevel = defineCommand<{ building: BuildingId; id: LevelId }>({
+  id: "level.delete",
+  label: () => "Delete level",
+  apply(draft, a, ctx) {
+    const b = building(draft, a.building, ctx);
+    if (!b?.levels[a.id]) return GONE;
+    if (b.levelOrder.length === 1) return { error: "A building needs at least one level." };
+    const at = b.levelOrder.indexOf(a.id);
+    delete b.levels[a.id];
+    b.levelOrder = b.levelOrder.filter((x) => x !== a.id);
+    // The next level up becomes the first floor, or the one below if there is none.
+    if (b.firstFloor === a.id)
+      b.firstFloor = b.levelOrder[Math.min(at, b.levelOrder.length - 1)] as LevelId;
+  },
+});

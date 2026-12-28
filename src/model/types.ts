@@ -1,0 +1,138 @@
+/**
+ * The document model (design §5). Lengths are inches and angles are degrees [UNIT-01], in
+ * right-handed, Z-up coordinates with the house's first floor at Z = 0 [UNIT-04].
+ *
+ * It grows with each phase. Files are only promised to keep opening from the `phase-1` tag on
+ * (decision R-12).
+ */
+
+export type Id = string;
+export type VariantId = Id;
+export type BuildingId = Id;
+export type LevelId = Id;
+export type NodeId = Id;
+export type WallId = Id;
+export type RoomId = Id;
+
+export interface MnhdFile {
+  format: "mnhd";
+  formatVersion: number;
+  appVersion: string;
+  design: Design;
+  /** A small picture for the recent-files list, as a data URL. */
+  thumbnail?: string;
+}
+
+export interface Design {
+  id: Id;
+  meta: { title: string; notes: string; created: string; modified: string };
+  settings: DesignSettings;
+  /** Complete, independent copies [FILE-08]. IDs are unique only within one. */
+  variants: Record<VariantId, Variant>;
+  variantOrder: VariantId[];
+}
+
+export interface DesignSettings {
+  /** Snap while drawing walls, and while adjusting [UNIT-05]. */
+  drawSnap: number;
+  adjustSnap: number;
+  dimTextSize: number;
+}
+
+export interface Variant {
+  name: string;
+  site: Site;
+  buildings: Record<BuildingId, Building>;
+  buildingOrder: BuildingId[];
+}
+
+export interface Site {
+  /** The direction of north, counter-clockwise from +Y. */
+  north: number;
+  latitude: number;
+}
+
+export const BUILDING_KINDS = ["house", "garage", "workshop", "shed", "other"] as const;
+export type BuildingKind = (typeof BUILDING_KINDS)[number];
+
+export interface Building {
+  name: string;
+  kind: BuildingKind;
+  /** On the site [SITE-01]. Everything inside the building uses its own coordinates. */
+  place: { x: number; y: number; angle: number; floorZ: number };
+  levels: Record<LevelId, Level>;
+  /** From the bottom up. */
+  levelOrder: LevelId[];
+  /** The level whose floor is at the building's zero. */
+  firstFloor: LevelId;
+}
+
+export interface Level {
+  name: string;
+  /** Default ceiling height [LEVEL-01]. */
+  ceiling: number;
+  /** The structure under this level's floor. */
+  floorThickness: number;
+  nodes: Record<NodeId, WallNode>;
+  walls: Record<WallId, Wall>;
+  rooms: Record<RoomId, Room>;
+}
+
+export interface WallNode {
+  x: number;
+  y: number;
+  /** The wall this end stands on, for a tee. */
+  on?: WallId;
+}
+
+export const WALL_KINDS = ["exterior", "interior", "half", "railing", "divider", "glazed"] as const;
+export type WallKind = (typeof WALL_KINDS)[number];
+
+/** One straight run, as drawn. Tees and crossings don't split it (design §5.3). */
+export interface Wall {
+  a: NodeId;
+  b: NodeId;
+  kind: WallKind;
+  /** Override the kind's defaults. */
+  thickness?: number;
+  height?: number;
+  /** Which part of the wall the node line follows, looking from a to b. */
+  line: "left" | "center" | "right";
+}
+
+export const ROOM_USES = [
+  "living",
+  "dining",
+  "kitchen",
+  "pantry",
+  "bedroom",
+  "bath",
+  "closet",
+  "hall",
+  "entry",
+  "stairs",
+  "office",
+  "library",
+  "laundry",
+  "mudroom",
+  "utility",
+  "storage",
+  "garage",
+  "workshop",
+  "porch",
+  "conservatory",
+  "other",
+] as const;
+export type RoomUse = (typeof ROOM_USES)[number];
+
+/** What the user chose for a room. Its outline is derived from the walls (design §5.4). */
+export interface Room {
+  /** A point inside, used to find the room's outline. */
+  seed: { x: number; y: number };
+  name: string;
+  use: RoomUse;
+  ceiling?: number;
+  ceilingShape: "flat" | "vaulted" | "arched";
+  floorOffset: number;
+  openToBelow: boolean;
+}
