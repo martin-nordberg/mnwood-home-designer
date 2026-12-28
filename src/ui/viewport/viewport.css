@@ -83,3 +83,45 @@
   font-size: 0.8rem;
   color: var(--text-muted);
 }
+
+.viewports.drawing .viewport-canvas {
+  cursor: crosshair;
+}
+
+/* The boxes for an exact length and angle. */
+.inline-entry {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  max-width: 17rem;
+  padding: 0.4rem 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px var(--shadow);
+}
+
+.inline-entry label {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.inline-entry input {
+  width: 5rem;
+  padding: 0.2rem 0.35rem;
+  color: var(--text-strong);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.inline-entry-error {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  color: var(--danger);
+}

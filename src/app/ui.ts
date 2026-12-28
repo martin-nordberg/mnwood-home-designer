@@ -5,7 +5,7 @@
  */
 
 import { type Accessor, createSignal } from "solid-js";
-import type { BuildingId, LevelId } from "../model/types.ts";
+import type { BuildingId, LevelId, WallKind } from "../model/types.ts";
 import type { SelItem } from "./selection.ts";
 
 export type ToolId =
@@ -23,6 +23,16 @@ export type ToolId =
   | "measure"
   | "section"
   | "walk";
+
+/** "auto" draws exterior walls outdoors and interior ones inside a room [DP-02]. */
+export type DrawKind = "auto" | WallKind;
+
+/** What the wall and room tools draw. */
+export interface Drawing {
+  kind: DrawKind;
+  /** The part of the wall that's drawn: "auto" is the face of exterior walls [WALL-14]. */
+  line: "auto" | "face" | "center";
+}
 
 export type ViewName = "plan" | "front" | "back" | "left" | "right" | "iso" | "top" | "bottom";
 
@@ -93,6 +103,8 @@ export interface Notice {
 export interface UiState {
   tool: Accessor<ToolId>;
   setTool(tool: ToolId): void;
+  drawing: Accessor<Drawing>;
+  setDrawing(change: Partial<Drawing>): void;
   /** The building and level last chosen. `Session.place` settles on ones that exist [UI-04]. */
   chosen: Accessor<{ building?: BuildingId; level?: LevelId }>;
   choose(building: BuildingId, level?: LevelId): void;
@@ -128,6 +140,7 @@ export interface UiState {
 
 export function createUiState(): UiState {
   const [tool, setTool] = createSignal<ToolId>("select");
+  const [drawing, setDrawing] = createSignal<Drawing>({ kind: "auto", line: "auto" });
   const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);
   const [lightTheme, setLightTheme] = createSignal(false);
@@ -144,6 +157,8 @@ export function createUiState(): UiState {
   return {
     tool,
     setTool: (t) => setTool(t),
+    drawing,
+    setDrawing: (change) => setDrawing((d) => ({ ...d, ...change })),
     chosen,
     choose: (building, level) => setChosen(() => ({ building, level })),
     dimensionsVisible,

@@ -30,6 +30,10 @@ export function formatLength(value: number, unit: LengthUnit): string {
   return sign + parts.join(" ") + split(formatFraction(value, DENOMINATOR)).mark;
 }
 
+/** The nearest 1/16″ without a mark, for sizes that change as you look. */
+export const formatAbout = (value: number, unit: LengthUnit = "feet") =>
+  formatLength(Math.round(value * DENOMINATOR) / DENOMINATOR, unit);
+
 /** `120 sq ft` from square inches. */
 export function formatArea(value: number): string {
   return `${Math.round(value / 144).toLocaleString("en-US")} sq ft`;

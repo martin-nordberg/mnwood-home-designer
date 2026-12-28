@@ -1,0 +1,11 @@
+/** The tools that exist so far. Others show disabled. */
+
+import type { ToolId } from "../app/ui.ts";
+import { selectTool } from "./select.ts";
+import type { ToolFactory } from "./tool.ts";
+import { wallTool } from "./wall.ts";
+
+export const TOOLS: Partial<Record<ToolId, ToolFactory>> = {
+  select: selectTool,
+  wall: wallTool,
+};

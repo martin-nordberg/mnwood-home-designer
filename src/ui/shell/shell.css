@@ -152,3 +152,18 @@ body {
 .splitter-row {
   cursor: row-resize;
 }
+
+/* Over the drawing, so that it doesn't move when a tool starts. */
+.tool-options {
+  position: absolute;
+  top: 0.4rem;
+  left: 50%;
+  display: flex;
+  gap: 1rem;
+  padding: 0.3rem 0.6rem;
+  background: var(--pane);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px var(--shadow);
+  transform: translateX(-50%);
+}

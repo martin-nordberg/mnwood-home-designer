@@ -43,8 +43,8 @@ describe("actions", () => {
 
   test("tools without an implementation are disabled, and their keys do nothing", () => {
     const { actions, session } = start();
-    expect(actions.get("tool.wall").enabled()).toBe(false);
-    expect(actions.handleKey(press("w"))).toBe(false);
+    expect(actions.get("tool.stairs").enabled()).toBe(false);
+    expect(actions.handleKey(press("a"))).toBe(false);
     expect(session.ui.tool()).toBe("select");
   });
 });

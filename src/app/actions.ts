@@ -429,10 +429,17 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   });
 
   // Esc leaves the active tool, or clears the selection. The other tools come with their phases.
-  bind("tool.select", {
-    run: () => (ui.tool() === "select" ? selection.clear() : ui.setTool("select")),
-    checked: () => ui.tool() === "select",
-  });
+  for (const [tool] of TOOLS) {
+    if (!session.tools.has(tool)) continue;
+    bind(`tool.${tool}`, {
+      run: () => {
+        if (tool === "select" && ui.tool() === "select") selection.clear();
+        session.tools.set(tool);
+      },
+      checked: () => ui.tool() === tool,
+      enabled: () => tool === "select" || !!place().level,
+    });
+  }
 }
 
 /** Rename a building or level, from the tree or the properties. */

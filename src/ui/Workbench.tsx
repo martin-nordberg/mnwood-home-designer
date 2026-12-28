@@ -18,9 +18,11 @@ import { Shell } from "./shell/Shell.tsx";
 import { StatusBar } from "./status/StatusBar.tsx";
 import { PlaceBar } from "./toolbar/PlaceBar.tsx";
 import { Toolbar } from "./toolbar/Toolbar.tsx";
+import { ToolOptions } from "./toolbar/ToolOptions.tsx";
 import { DesignTree } from "./tree/DesignTree.tsx";
 import { isTyping } from "./typing.ts";
 import { ContextMenu } from "./viewport/ContextMenu.tsx";
+import { InlineEntry } from "./viewport/InlineEntry.tsx";
 import { PieMenu } from "./viewport/PieMenu.tsx";
 import { Viewports } from "./viewport/Viewports.tsx";
 
@@ -71,6 +73,8 @@ export function Workbench() {
         if (!(e.ctrlKey || e.metaKey) || /^[zyxcva]$/i.test(e.key)) return;
       }
       if (e.repeat && !/^Page/.test(e.key)) return;
+      // The active tool comes first, while it's in the middle of something.
+      if (!isTyping(e.target) && session.tools.key(e)) return e.preventDefault();
       if (actions.handleKey(e)) e.preventDefault();
     };
     // Outside text fields, a right click opens our own menus or nothing.
@@ -108,6 +112,7 @@ export function Workbench() {
             <PlaceBar />
             <div class="drawing-area">
               <Viewports />
+              <ToolOptions />
             </div>
           </div>
         }
@@ -118,6 +123,7 @@ export function Workbench() {
       />
       <ContextMenu />
       <PieMenu />
+      <InlineEntry />
       <DialogHost />
       <Toasts />
     </ActionsContext>

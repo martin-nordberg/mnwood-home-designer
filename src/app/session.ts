@@ -16,6 +16,7 @@ import type {
   Variant,
   VariantId,
 } from "../model/types.ts";
+import { createToolHost, type ToolHost } from "../tools/host.ts";
 import { createDialogs, type Dialogs } from "./dialogs.ts";
 import { createFileOps, type FileOps } from "./files.ts";
 import type { PrefsStore } from "./prefs.ts";
@@ -42,6 +43,7 @@ export interface Session {
   dialogs: Dialogs;
   place: Accessor<Place>;
   files: FileOps;
+  tools: ToolHost;
 }
 
 /** The chosen building and level, or the nearest thing that exists. */
@@ -66,7 +68,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   const store = createModelStore(design);
   const ui = createUiState();
   const place = createMemo(() => placeIn(store.model(), store.variant(), ui.chosen()));
-  const session: Omit<Session, "files"> = {
+  const base: Omit<Session, "files" | "tools"> = {
     store,
     prefs,
     ui,
@@ -75,7 +77,10 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
     dialogs: createDialogs(),
     place,
   };
-  return { ...session, files: createFileOps(session) };
+  // These two use the rest of the session, and the tools are part of it.
+  const session = { ...base, files: createFileOps(base) } as Session;
+  session.tools = createToolHost(session);
+  return session;
 }
 
 export const SessionContext = createContext<Session>();

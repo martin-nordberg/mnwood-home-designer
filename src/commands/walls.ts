@@ -1,0 +1,225 @@
+/** Drawing walls, and the tidying after every change to them (design §6.3) [WALL-01, WALL-02]. */
+
+import { current, type Draft, isDraft } from "immer";
+import { levelGraph, wallThickness } from "../derive/levelGraph.ts";
+import type { P2 } from "../derive/wallGraph.ts";
+import type {
+  BuildingId,
+  Design,
+  Level,
+  LevelId,
+  NodeId,
+  Wall,
+  WallId,
+  WallKind,
+} from "../model/types.ts";
+import { activeVariant, type CommandCtx, defineCommand } from "./command.ts";
+
+/** The level a command works on. */
+export interface At {
+  building: BuildingId;
+  level: LevelId;
+}
+
+export const NO_LEVEL = { error: "That level isn't there anymore." };
+
+export const levelIn = (draft: Draft<Design>, at: At, ctx: CommandCtx) =>
+  activeVariant(draft, ctx).buildings[at.building]?.levels[at.level] as Draft<Level> | undefined;
+
+/** The level without Immer's wrapping, for what's worked out from it. */
+export const plain = <T>(x: T): T => (isDraft(x) ? (current(x as object) as T) : x);
+
+/** Points closer than this are the same (inches). */
+const SAME = 0.01;
+
+const pos = (l: Level, id: NodeId): P2 => {
+  const n = l.nodes[id] as { x: number; y: number };
+  return [n.x, n.y];
+};
+export const wallEnds = (l: Level, w: Wall): [P2, P2] => [pos(l, w.a), pos(l, w.b)];
+
+/** Where a point is relative to a line: along it from `a`, and to its left. */
+export function against(p: P2, a: P2, b: P2) {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const u: P2 = length ? [(b[0] - a[0]) / length, (b[1] - a[1]) / length] : [1, 0];
+  const [dx, dy] = [p[0] - a[0], p[1] - a[1]];
+  return { along: dx * u[0] + dy * u[1], left: u[0] * dy - u[1] * dx, length, u };
+}
+
+export interface NewWall {
+  a: P2;
+  b: P2;
+  kind: WallKind;
+  line: Wall["line"];
+  thickness?: number;
+}
+
+/** Adds a wall where there isn't one yet: stretches that already have a wall keep it. */
+function addLine(level: Level, line: NewWall, ctx: CommandCtx): void {
+  const total = Math.hypot(line.b[0] - line.a[0], line.b[1] - line.a[1]);
+  if (total < SAME) return;
+  let open: [number, number][] = [[0, total]];
+  for (const [id, w] of Object.entries(level.walls)) {
+    const [p, q] = wallEnds(level, w).map((e) => against(e, line.a, line.b)) as [
+      ReturnType<typeof against>,
+      ReturnType<typeof against>,
+    ];
+    if (Math.abs(p.left) > SAME || Math.abs(q.left) > SAME) continue;
+    const [lo, hi] = [Math.min(p.along, q.along), Math.max(p.along, q.along)];
+    if (hi < SAME || lo > total - SAME) continue;
+    if (w.kind === "divider" && line.kind !== "divider") {
+      // A real wall replaces the divider under it.
+      if (lo > -SAME && hi < total + SAME) delete level.walls[id];
+      continue;
+    }
+    open = open.flatMap(([s, e]) =>
+      (
+        [
+          [s, Math.min(e, lo)],
+          [Math.max(s, hi), e],
+        ] as [number, number][]
+      ).filter(([x, y]) => y - x > SAME),
+    );
+  }
+  const { u } = against(line.b, line.a, line.b);
+  const at = (t: number): P2 =>
+    t === 0 ? line.a : t === total ? line.b : [line.a[0] + u[0] * t, line.a[1] + u[1] * t];
+  for (const [s, e] of open) {
+    const [a, b] = [nodeAt(level, at(s), ctx), nodeAt(level, at(e), ctx)];
+    if (a === b) continue;
+    level.walls[ctx.newId()] = {
+      a,
+      b,
+      kind: line.kind,
+      line: line.line,
+      ...(line.thickness === undefined ? {} : { thickness: line.thickness }),
+    };
+  }
+}
+
+function nodeAt(level: Level, p: P2, ctx: CommandCtx): NodeId {
+  for (const [id, n] of Object.entries(level.nodes))
+    if (Math.hypot(n.x - p[0], n.y - p[1]) < SAME) return id;
+  const id = ctx.newId();
+  level.nodes[id] = { x: p[0], y: p[1] };
+  return id;
+}
+
+/** Merges ends that meet, attaches ends that stand on a wall, and drops walls without length. */
+export function tidyNodes(level: Level): void {
+  const kept: [NodeId, P2][] = [];
+  const same = new Map<NodeId, NodeId>();
+  for (const id of Object.keys(level.nodes)) {
+    const p = pos(level, id);
+    const twin = kept.find(([, q]) => Math.hypot(p[0] - q[0], p[1] - q[1]) < SAME);
+    if (twin) same.set(id, twin[0]);
+    else kept.push([id, p]);
+  }
+  const used = new Set<NodeId>();
+  for (const [id, w] of Object.entries(level.walls)) {
+    if (same.has(w.a)) w.a = same.get(w.a) as NodeId;
+    if (same.has(w.b)) w.b = same.get(w.b) as NodeId;
+    if (w.a === w.b) delete level.walls[id];
+    else {
+      used.add(w.a);
+      used.add(w.b);
+    }
+  }
+  const walls = Object.entries(plain(level).walls);
+  for (const [id, n] of Object.entries(level.nodes)) {
+    if (!used.has(id)) {
+      delete level.nodes[id];
+      continue;
+    }
+    const stands = (w: Wall | undefined) => {
+      if (!w || w.a === id || w.b === id) return false;
+      const [a, b] = wallEnds(level, w);
+      const { along, left, length } = against([n.x, n.y], a, b);
+      return Math.abs(left) < SAME && along > SAME && along < length - SAME;
+    };
+    if (n.on !== undefined && stands(level.walls[n.on])) continue;
+    const host = walls.find(([, w]) => stands(w))?.[0];
+    if (host !== undefined) n.on = host;
+    else if (n.on !== undefined) delete n.on;
+  }
+}
+
+/** Turns exterior walls so that their body lies on the side of the room [WALL-14]. */
+function faceOutside(level: Level): void {
+  for (const s of levelGraph(plain(level)).segments) {
+    const w = level.walls[s.wall];
+    if (w?.kind !== "exterior" || w.line === "center") continue;
+    // The line follows one face, and the wall's body lies on the other side of it.
+    const [body, face] = w.line === "right" ? [s.leftRoom, s.rightRoom] : [s.rightRoom, s.leftRoom];
+    if (body < 0 && face >= 0) w.line = w.line === "right" ? "left" : "right";
+  }
+}
+
+/** Every wall command ends with this. */
+export function settle(level: Level): void {
+  tidyNodes(level);
+  faceOutside(level);
+}
+
+export const addWalls = defineCommand<At & { walls: NewWall[]; label?: string }>({
+  id: "wall.add",
+  label: (a) => a.label ?? "Add wall",
+  apply(draft, a, ctx) {
+    const level = levelIn(draft, a, ctx);
+    if (!level) return NO_LEVEL;
+    const before = Object.keys(level.walls).length;
+    for (const w of a.walls) addLine(level, w, ctx);
+    if (Object.keys(level.walls).length === before) return { error: "There's a wall already." };
+    settle(level);
+  },
+});
+
+export const updateWall = defineCommand<
+  At & { ids: WallId[]; kind?: WallKind; thickness?: number | null; height?: number | null }
+>({
+  id: "wall.update",
+  label: (a) =>
+    a.kind
+      ? "Change wall type"
+      : a.height === undefined
+        ? "Change thickness"
+        : "Change wall height",
+  apply(draft, a, ctx) {
+    const level = levelIn(draft, a, ctx);
+    if (!level) return NO_LEVEL;
+    for (const id of a.ids) {
+      const w = level.walls[id];
+      if (!w) continue;
+      if (a.kind && a.kind !== w.kind) {
+        w.kind = a.kind;
+        // Another kind has its own usual sizes.
+        delete w.thickness;
+        delete w.height;
+      }
+      if (a.thickness === null) delete w.thickness;
+      else if (a.thickness !== undefined) w.thickness = a.thickness;
+      if (a.height === null) delete w.height;
+      else if (a.height !== undefined) w.height = a.height;
+    }
+    settle(level);
+  },
+});
+
+export const deleteWalls = defineCommand<At & { ids: WallId[] }>({
+  id: "wall.delete",
+  label: (a) => (a.ids.length === 1 ? "Delete wall" : "Delete walls"),
+  apply(draft, a, ctx) {
+    const level = levelIn(draft, a, ctx);
+    if (!level) return NO_LEVEL;
+    for (const id of a.ids) delete level.walls[id];
+    settle(level);
+  },
+});
+
+/** Exterior outdoors, and interior inside a room: what "Automatic" draws [DP-02]. */
+export function usualKind(level: Level, a: P2, b: P2, inRoom: (p: P2) => boolean): WallKind {
+  if (!Object.keys(level.walls).length) return "exterior";
+  return inRoom([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) ? "interior" : "exterior";
+}
+
+export { wallThickness };

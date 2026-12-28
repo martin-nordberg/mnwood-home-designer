@@ -7,6 +7,7 @@ import { PlanDrawing, type PlanPlace } from "../../plan/PlanDrawing.tsx";
 import { itemPath, type PlanItem } from "../../plan/pick.ts";
 import { createKeeper, levelPrimitives } from "../../plan/primitives.ts";
 import { type Projection, project } from "../../render/projection.ts";
+import { ToolShapes } from "./ToolShapes.tsx";
 
 /** Where the building's zero is in the viewport. */
 export function planPlace(proj: Projection): PlanPlace {
@@ -14,7 +15,7 @@ export function planPlace(proj: Projection): PlanPlace {
 }
 
 export function PlanView(props: { proj: Projection }) {
-  const { place, selection, ui, prefs } = useContext(SessionContext);
+  const { place, selection, ui, prefs, tools } = useContext(SessionContext);
   const keep = createKeeper();
   const at = () => planPlace(props.proj);
   const prims = createMemo(() => {
@@ -48,6 +49,7 @@ export function PlanView(props: { proj: Projection }) {
       <PlanDrawing prims={prims()} place={at()}>
         <Show when={outline(ui.hover())}>{(d) => <path class="plan-hover" d={d()} />}</Show>
         <For each={selection.items()}>{(s) => <path class="plan-selected" d={outline(s)} />}</For>
+        <ToolShapes shapes={tools.tool().shapes?.() ?? []} scale={at().scale} />
       </PlanDrawing>
     </div>
   );

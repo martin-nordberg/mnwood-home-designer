@@ -16,11 +16,12 @@ import { levelGraph } from "../../derive/levelGraph.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
-import { pickPlan } from "../../plan/pick.ts";
+import { type PlanItem, pickPlan } from "../../plan/pick.ts";
 import { Massing } from "../../render/massing.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
+import type { ToolPointer } from "../../tools/tool.ts";
 import { PlanView } from "./PlanView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
 
@@ -35,12 +36,14 @@ interface ViewInfo {
 
 /** How near a click has to be to a wall, in CSS px [INPUT-02]. */
 const PICK_PX = 5;
+/** A pen pressed less than this moves in finer steps [INPUT-03]. */
+const LIGHT_PRESSURE = 0.35;
 /** Room round a plan for its dimensions, in CSS px. */
 const PLAN_MARGIN = 70;
 
 export function Viewports() {
   const session = useContext(SessionContext);
-  const { prefs, ui, selection, place } = session;
+  const { prefs, ui, selection, place, tools } = session;
   const actions = useContext(ActionsContext);
   const [views, setViews] = createSignal<ViewInfo[]>([]);
   const [active, setActive] = createSignal(0);
@@ -149,6 +152,32 @@ export function Viewports() {
     const choose = (item: SelItem | undefined) => {
       if (item && "level" in item) ui.choose(item.building, item.level);
     };
+    /** The pointer as the plan's tools see it; none over other views. */
+    const toolPointer = (x: number, y: number, e: PointerEvent, vp = r.viewportAt(x, y)) => {
+      if (vp?.kind !== "plan") return undefined;
+      const at = r.worldAt(vp, x, y);
+      const out: ToolPointer = {
+        p: [at.x, at.y],
+        perPx: r.frameOf(vp).unitsPerPx,
+        shift: e.shiftKey,
+        ctrl: e.ctrlKey || e.metaKey,
+        alt: e.altKey,
+        fine:
+          prefs.current().pressureFine &&
+          e.pointerType === "pen" &&
+          e.pressure > 0 &&
+          e.pressure < LIGHT_PRESSURE,
+        type: e.pointerType,
+        hit: () => {
+          const item = pick(x, y);
+          return item && "id" in item ? (item as PlanItem) : undefined;
+        },
+      };
+      return out;
+    };
+    const page = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
+    /** Where a tool's press began, and in which plan. */
+    let press: { x: number; y: number; vp: Viewport } | undefined;
     const detach = attachNavigation<SelItem>(
       {
         canvas: r.canvas,
@@ -167,14 +196,44 @@ export function Viewports() {
       {
         onActiveViewport: (vp) => setActive(vp.id),
         onPointer: (p) => ui.setCursor(cursorAt(r, p.x, p.y)),
-        onHover: (hit) => ui.setHover(hit),
-        onSelect: (hit, _x, _y, e) => {
-          if (ui.tool() !== "select") return;
+        onHover: (hit, x, y, e) => {
+          const vp = x === undefined ? undefined : r.viewportAt(x, y as number);
+          const plan = vp?.kind === "plan";
+          ui.setHover(plan && !tools.tool().highlights ? undefined : hit);
+          if (!e || x === undefined || y === undefined) return;
+          const p = toolPointer(x, y, e);
+          if (p) tools.hover(p, page(e));
+        },
+        onLeftDown: (x, y, e) => {
+          const p = toolPointer(x, y, e);
+          press = p && { x, y, vp: r.viewportAt(x, y) as Viewport };
+          if (p) tools.down(p);
+        },
+        onLeftDrag: (x, y, e) => {
+          const p = press && toolPointer(x, y, e, press.vp);
+          if (p) tools.drag(p, page(e));
+        },
+        onLeftUp: (x, y, e, click) => {
+          if (!press) return;
+          // A click counts where it was pressed: a trembling pen may lift beside a thin wall.
+          const at = click ? press : { x, y };
+          const p = toolPointer(at.x, at.y, e, press.vp);
+          press = undefined;
+          if (p) tools.up(p, click);
+        },
+        onLeftCancel: () => {
+          press = undefined;
+          tools.cancel();
+        },
+        onSelect: (hit, x, y, e) => {
+          if (r.viewportAt(x, y)?.kind === "plan") return; // the tools' business
           if (e.shiftKey || e.ctrlKey || e.metaKey) return hit && selection.toggle(hit);
           selection.set(hit ? [hit] : []);
           choose(hit);
         },
         onContextMenu: (hit, x, y) => {
+          press = undefined; // a pen held still: its release is nothing more
+          tools.release();
           if (hit && !selection.has(hit)) {
             selection.set([hit]);
             choose(hit);
@@ -258,9 +317,14 @@ export function Viewports() {
     },
   );
   // Another building has its own coordinates, so its plan starts in the middle.
+  let fitted: string | undefined;
   createEffect(
-    () => ({ l: live(), id: place().buildingId }),
-    ({ l }) => l?.r.fitPlans(),
+    () => ({ l: live(), id: `${place().variantId}/${place().buildingId}` }),
+    ({ l, id }) => {
+      if (!l || id === fitted) return;
+      if (fitted) l.r.fitPlans();
+      fitted = id;
+    },
   );
   createEffect(
     () => {
@@ -352,7 +416,10 @@ export function Viewports() {
           : (VIEWS.find(([v]) => v === kind)?.[1] ?? "Underside");
 
   return (
-    <div class="viewports" ref={(el) => (container = el)}>
+    <div
+      class={["viewports", { drawing: !tools.tool().highlights }]}
+      ref={(el) => (container = el)}
+    >
       <canvas ref={(el) => (canvas = el)} class="viewport-canvas" aria-label="Views" />
       <For each={views()} keyed={(v) => v.id}>
         {(v) => (

@@ -4,18 +4,17 @@
 import { Show, useContext } from "solid-js";
 import { ActionsContext } from "../../app/context.ts";
 import { SessionContext } from "../../app/session.ts";
-import { formatLength } from "../../model/format.ts";
+import { formatAbout } from "../../model/format.ts";
 
 export function StatusBar() {
-  const { store, ui, selection } = useContext(SessionContext);
+  const { store, ui, selection, tools } = useContext(SessionContext);
   const actions = useContext(ActionsContext);
-  const coords = () =>
-    (ui.cursor() ?? []).map((v, k) => `${"XY"[k]} ${formatLength(v, "feet")}`).join("  ");
+  const coords = () => (ui.cursor() ?? []).map((v, k) => `${"XY"[k]} ${formatAbout(v)}`).join("  ");
   return (
     <div class="status">
       <span class="status-tool">{actions.get(`tool.${ui.tool()}`).label}</span>
       <span class="status-prompt" aria-live="polite">
-        {ui.prompt()}
+        {tools.tool().prompt() || ui.prompt()}
       </span>
       <Show when={store.dirty()}>
         <span class="status-flag subtle" title="There are unsaved changes">
