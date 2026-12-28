@@ -1,3 +1,4 @@
+// Copied from Emmenwood Designer, src/model/factory.ts at 9e81b76, and changed.
 /** New designs and their parts, with the usual sizes. */
 
 import { newId } from "./ids.ts";

@@ -1,3 +1,4 @@
+// Copied from Emmenwood Designer, vite.config.ts at 9e81b76, and changed.
 import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";

@@ -1,3 +1,4 @@
+// Copied from Emmenwood Designer, src/app/UpdateToast.tsx at 9e81b76, and changed.
 import { Show } from "solid-js";
 import {
   applyUpdate,

@@ -1,3 +1,4 @@
+// Copied from Emmenwood Designer, src/main.tsx at 9e81b76, and changed.
 import { render } from "@solidjs/web";
 import { App } from "./app/App.tsx";
 import { createPrefsStore, loadPrefs } from "./app/prefs.ts";

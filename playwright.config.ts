@@ -1,3 +1,4 @@
+// Copied from Emmenwood Designer, playwright.config.ts at 9e81b76, and changed.
 import { defineConfig } from "@playwright/test";
 
 /** End-to-end tests run against the production build served by `vite preview` [NFR-05]. */

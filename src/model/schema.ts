@@ -1,3 +1,4 @@
+// Copied from Emmenwood Designer, src/model/schema.ts at 9e81b76, and changed.
 /** Valibot schema for the .mnhd format. */
 
 import * as v from "valibot";

@@ -1,3 +1,4 @@
+# Copied from Emmenwood Designer, scripts/make-icons.py at 9e81b76, and changed.
 """Draw the app icons (a gabled house on navy). Run: python3 -I scripts/make-icons.py"""
 
 from pathlib import Path

@@ -1,3 +1,4 @@
+// Copied from Emmenwood Designer, src/app/App.tsx at 9e81b76, and changed.
 import { createEffect, createSignal } from "solid-js";
 import { onLaunchFiles } from "../persistence/windows.ts";
 import { Workbench } from "../ui/Workbench.tsx";

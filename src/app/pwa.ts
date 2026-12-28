@@ -1,3 +1,4 @@
+// Copied from Emmenwood Designer, src/app/pwa.ts at 9e81b76.
 import { registerSW } from "virtual:pwa-register";
 import { createSignal } from "solid-js";
 

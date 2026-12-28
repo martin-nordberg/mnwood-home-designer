@@ -1,3 +1,4 @@
+// Copied from Emmenwood Designer, e2e/pwa.spec.ts at 9e81b76, and changed.
 import { expect, test } from "@playwright/test";
 
 test("starts offline once it has loaded [ARCH-06]", async ({ page, context }) => {
