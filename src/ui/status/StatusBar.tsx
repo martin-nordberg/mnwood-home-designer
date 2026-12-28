@@ -4,7 +4,11 @@
 import { Show, useContext } from "solid-js";
 import { ActionsContext } from "../../app/context.ts";
 import { SessionContext } from "../../app/session.ts";
+import type { ToolId } from "../../app/ui.ts";
 import { formatAbout } from "../../model/format.ts";
+
+/** Tools without a button of their own. */
+const TOOL_NAMES: Partial<Record<ToolId, string>> = { place: "Place", scaleImage: "Scale image" };
 
 export function StatusBar() {
   const { store, ui, selection, tools } = useContext(SessionContext);
@@ -13,7 +17,7 @@ export function StatusBar() {
   return (
     <div class="status">
       <span class="status-tool">
-        {ui.tool() === "place" ? "Place" : actions.get(`tool.${ui.tool()}`).label}
+        {TOOL_NAMES[ui.tool()] ?? actions.get(`tool.${ui.tool()}`).label}
       </span>
       <span class="status-prompt" aria-live="polite">
         {tools.tool().prompt() || ui.prompt()}

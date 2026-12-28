@@ -158,3 +158,22 @@ test("copy, paste and mirror with the keyboard [FILE-05, FILE-10]", async ({ pag
   await there.click(8, 8);
   await expect(other.locator(".plan-floor")).toHaveCount(1);
 });
+
+test("a picture under the plan is scaled by a known length [FILE-07]", async ({ page }) => {
+  const plan = await openPlan(page);
+  const choosing = page.waitForEvent("filechooser");
+  await page.getByRole("menuitem", { name: "Insert" }).click();
+  await page.getByRole("menuitem", { name: "Tracing image…" }).click();
+  await (await choosing).setFiles("public/icons/icon-512.png");
+  const image = page.locator(".plan-tracing");
+  await expect(image).toHaveAttribute("href", /^data:image\/webp/);
+  await expect(page.locator(".status-tool")).toHaveText("Scale image");
+  await plan.click(10, 30);
+  await plan.click(40, 30);
+  await page.getByLabel("Exact real length").fill("60");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".status-tool")).toHaveText("Select");
+  await expect(page.getByRole("checkbox", { name: "Locked in place" })).toBeChecked();
+  // Twice as large as it came in: 60 ft wide became 120.
+  await expect(image).toHaveAttribute("transform", /scale\(2\.8/);
+});

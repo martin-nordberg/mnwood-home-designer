@@ -66,8 +66,11 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
       name={level()?.name ?? ""}
       current={place().levelId === props.id}
       rename
-      count={rooms().length + walls().length + openings().length}
+      count={(level()?.tracing ? 1 : 0) + rooms().length + walls().length + openings().length}
     >
+      <Show when={level()?.tracing}>
+        <Row item={{ kind: "tracing", ...at() }} name="Tracing image" />
+      </Show>
       <For each={rooms()}>
         {(id) => (
           <Row

@@ -41,6 +41,8 @@ export function PlanShapes(props: { prims: readonly Prim[] }) {
 export function PlanDrawing(props: {
   prims: readonly Prim[];
   place: PlanPlace;
+  /** Drawn first, under everything. */
+  under?: JSX.Element;
   /** CSS pixels. */
   textSize?: number;
   /** Drawn on top, in the plan's inches with its Y turned over. */
@@ -52,6 +54,7 @@ export function PlanDrawing(props: {
         transform={`translate(${props.place.x} ${props.place.y}) scale(${props.place.scale})`}
         font-size={String((props.textSize ?? TEXT_PX) / props.place.scale)}
       >
+        {props.under}
         <PlanShapes prims={props.prims} />
         {props.children}
       </g>

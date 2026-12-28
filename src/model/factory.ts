@@ -57,6 +57,7 @@ export function newDesign(title = "Untitled", now = new Date(), ids: Ids = newId
     settings: { drawSnap: 6, adjustSnap: 1, dimTextSize: 13, fullDims: false },
     variants: { [variant]: newVariant("Variant 1", ids) },
     variantOrder: [variant],
+    assets: {},
   };
 }
 

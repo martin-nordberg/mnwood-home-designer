@@ -10,6 +10,7 @@ import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWal
 import { flipOpening, type OpeningChange, updateOpening } from "../../commands/openings.ts";
 import { updateRoom } from "../../commands/roomEdits.ts";
 import { setDim } from "../../commands/setDim.ts";
+import { updateTracing } from "../../commands/tracing.ts";
 import { deleteItems, updateWall, wallEnds } from "../../commands/walls.ts";
 import { WALL_DEFAULTS } from "../../data/defaults.ts";
 import { HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
@@ -23,13 +24,14 @@ import {
   type Opening,
   type OpeningType,
   ROOM_USES,
+  type TracingImage,
   WALL_KINDS,
   WINDOW_TYPES,
 } from "../../model/types.ts";
 import { labelKey, manualLine } from "../../plan/labels.ts";
 import { FLIPS } from "../../tools/openingDrag.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
-import { Check, Choice, Row, Section, TextField, useEdit } from "./fields.tsx";
+import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
 
 type Of<K extends SelItem["kind"]> = Extract<SelItem, { kind: K }>;
@@ -412,6 +414,80 @@ export function ManualDimProperties(props: { item: Of<"manual"> }) {
         <Section title="Dimension">
           <Row label="Size" hint="A dimension of your own shows a size, and doesn't change it">
             <span class="prop-readonly">{formatAbout(manualLine(d()).value)}</span>
+          </Row>
+        </Section>
+      )}
+    </Show>
+  );
+}
+
+export function TracingProperties(props: { item: Of<"tracing"> }) {
+  const { store, tools, ui } = useContext(SessionContext);
+  const edit = useEdit();
+  const { at, level } = useLevel(() => props.item);
+  const tracing = () => level()?.tracing;
+  const change = (c: Partial<TracingImage>) => ({ ...at(), change: c });
+  return (
+    <Show when={tracing()}>
+      {(t) => (
+        <Section title="Tracing image">
+          <Row label="File">
+            <span class="prop-readonly">{store.model().assets[t().asset]?.name}</span>
+          </Row>
+          <Row label="Scale" hint="Mark something on the image whose length you know">
+            <button
+              type="button"
+              class="prop-button"
+              onClick={() => {
+                ui.choose(props.item.building, props.item.level);
+                tools.set("scaleImage");
+              }}
+            >
+              Set by a known length
+            </button>
+          </Row>
+          <Row label="Turned">
+            <NumberField
+              label="Turned"
+              value={t().angle}
+              min={-360}
+              max={360}
+              unit="°"
+              onCommit={(angle) => edit.run(updateTracing, change({ angle }))}
+            />
+          </Row>
+          <Row label="Strength" hint="How clearly it shows">
+            <input
+              type="range"
+              aria-label="Strength"
+              min="10"
+              max="100"
+              step="5"
+              value={String(Math.round(t().opacity * 100))}
+              onInput={(e) =>
+                edit.preview(
+                  updateTracing,
+                  change({ opacity: Number(e.currentTarget.value) / 100 }),
+                )
+              }
+              onChange={(e) =>
+                edit.run(updateTracing, change({ opacity: Number(e.currentTarget.value) / 100 }))
+              }
+            />
+          </Row>
+          <Row label="Plan">
+            <Check
+              label="Locked in place"
+              checked={t().locked}
+              onChange={(locked) => edit.run(updateTracing, change({ locked }))}
+            />
+          </Row>
+          <Row label="">
+            <Check
+              label="Show"
+              checked={!t().hidden}
+              onChange={(show) => edit.run(updateTracing, change({ hidden: !show }))}
+            />
           </Row>
         </Section>
       )}

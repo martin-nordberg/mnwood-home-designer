@@ -16,6 +16,7 @@ export type RoomId = Id;
 export type OpeningId = Id;
 export type DimId = Id;
 export type NoteId = Id;
+export type AssetId = Id;
 
 export interface MnhdFile {
   format: "mnhd";
@@ -33,6 +34,17 @@ export interface Design {
   /** Complete, independent copies [FILE-08]. IDs are unique only within one. */
   variants: Record<VariantId, Variant>;
   variantOrder: VariantId[];
+  /** Tracing images. Variants share them, so a copy of a variant doesn't double the file. */
+  assets: Record<AssetId, Asset>;
+}
+
+export interface Asset {
+  name: string;
+  /** Pixels. */
+  width: number;
+  height: number;
+  /** A WebP picture as a data URL. */
+  data: string;
 }
 
 export interface DesignSettings {
@@ -84,6 +96,24 @@ export interface Level {
   openings: Record<OpeningId, Opening>;
   dims: DimStore;
   notes: Record<NoteId, Note>;
+  tracing?: TracingImage;
+}
+
+/** A picture under the plan, to draw over [FILE-07]. */
+export interface TracingImage {
+  asset: AssetId;
+  /** Its middle. */
+  x: number;
+  y: number;
+  /** Inches for each of its pixels. */
+  scale: number;
+  /** Degrees counter-clockwise. */
+  angle: number;
+  /** 0 to 1. */
+  opacity: number;
+  /** Clicks go through it. */
+  locked: boolean;
+  hidden: boolean;
 }
 
 /** What the user changed about dimensions. The rest is worked out again each time [DIM-02]. */

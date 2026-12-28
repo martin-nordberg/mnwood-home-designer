@@ -3,10 +3,11 @@
 import type { Session } from "../app/session.ts";
 import { moveManualDim, updateNote } from "../commands/annotate.ts";
 import { changeDim } from "../commands/dims.ts";
+import { updateTracing } from "../commands/tracing.ts";
 import type { At } from "../commands/walls.ts";
 import { rowOf } from "../derive/dimensions.ts";
 import type { P2 } from "../derive/wallGraph.ts";
-import type { DimId, Level, NoteId, RoomId } from "../model/types.ts";
+import type { DimId, Level, NoteId, RoomId, TracingImage } from "../model/types.ts";
 import { labelKey } from "../plan/labels.ts";
 import type { Moving } from "./openingDrag.ts";
 import { visibleDims } from "./shared.ts";
@@ -85,6 +86,16 @@ export function moveNote(
         y: Math.round(n.y + p.p[1] - from[1]),
       };
       session.store.preview(updateNote, { ...at, id, change });
+    },
+  };
+}
+
+/** The picture under the plan, while it isn't locked. */
+export function moveTracing(session: Session, at: At, t: TracingImage, from: P2): Moving {
+  return {
+    move(p) {
+      const change = { x: t.x + p.p[0] - from[0], y: t.y + p.p[1] - from[1] };
+      session.store.preview(updateTracing, { ...at, change, label: "Move tracing image" });
     },
   };
 }

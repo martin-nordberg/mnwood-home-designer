@@ -17,6 +17,7 @@ import {
   updateBuilding,
   updateLevel,
 } from "../commands/structure.ts";
+import { removeTracing } from "../commands/tracing.ts";
 import {
   addVariant,
   deleteVariant,
@@ -26,8 +27,10 @@ import {
 import { deleteItems } from "../commands/walls.ts";
 import { newId } from "../model/ids.ts";
 import type { Building, BuildingKind } from "../model/types.ts";
+import { chooseImage } from "./images.ts";
 import { selKey } from "./selection.ts";
 import type { Session } from "./session.ts";
+import { insertTracing } from "./tracing.ts";
 import type { ToolId, ViewName } from "./ui.ts";
 
 interface Def {
@@ -106,6 +109,11 @@ const DEFS: Def[] = [
   { id: "edit.undo", label: "Undo", shortcut: "Ctrl+Z" },
   { id: "edit.redo", label: "Redo", shortcut: "Ctrl+Y" },
   { id: "edit.redo2", label: "Redo", shortcut: "Ctrl+Shift+Z" },
+  {
+    id: "insert.tracing",
+    label: "Tracing image…",
+    hint: "A picture under the plan, to draw over",
+  },
   { id: "edit.cut", label: "Cut", shortcut: "Ctrl+X" },
   { id: "edit.copy", label: "Copy", shortcut: "Ctrl+C" },
   { id: "edit.paste", label: "Paste", shortcut: "Ctrl+V" },
@@ -293,6 +301,10 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
     },
     enabled: () => !!nameable(),
   });
+  bind("insert.tracing", {
+    run: () => void chooseImage().then((file) => file && insertTracing(session, file)),
+    enabled: () => !!place().level,
+  });
   const { clipboard } = session;
   bind("edit.copy", { run: () => clipboard.copy(), enabled: clipboard.canCopy });
   bind("edit.cut", {
@@ -310,6 +322,11 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   bind("edit.mirror", { run: () => clipboard.duplicate(true), enabled: clipboard.canCopy });
   bind("edit.delete", {
     run: () => {
+      const one = selection.one();
+      if (one?.kind === "tracing") {
+        const { building, level } = one;
+        return report(store.dispatch(removeTracing, { building, level }));
+      }
       const dims = selection.items().filter((s) => s.kind === "dim");
       const [dim] = dims;
       if (dim) {
@@ -362,7 +379,9 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       !!structural() ||
       selection
         .items()
-        .some((s) => ["room", "wall", "opening", "dim", "manual", "note"].includes(s.kind)),
+        .some((s) =>
+          ["room", "wall", "opening", "dim", "manual", "note", "tracing"].includes(s.kind),
+        ),
   });
   bind("edit.preferences", {
     // Loaded on demand: the form is UI, and this module also runs in unit tests.

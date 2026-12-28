@@ -5,7 +5,8 @@ import type { SelItem } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import { PlanDrawing, type PlanPlace } from "../../plan/PlanDrawing.tsx";
 import { itemPath, type PlanItem } from "../../plan/pick.ts";
-import { createKeeper, levelPrimitives } from "../../plan/primitives.ts";
+import { createKeeper, levelPrimitives, pathData, polygonOps } from "../../plan/primitives.ts";
+import { tracingCorners } from "../../plan/tracing.ts";
 import { type Projection, project } from "../../render/projection.ts";
 import { visibleDims } from "../../tools/shared.ts";
 import { ToolShapes } from "./ToolShapes.tsx";
@@ -38,7 +39,13 @@ export function PlanView(props: { proj: Projection }) {
   /** The item's outline, if it's on the level shown. */
   const outline = (s: SelItem | undefined) => {
     const { level, levelId, buildingId } = place();
-    if (!level || !s || !("id" in s) || s.level !== levelId || s.building !== buildingId) return "";
+    if (!level || !s || !("level" in s) || s.level !== levelId || s.building !== buildingId)
+      return "";
+    if (s.kind === "tracing") {
+      const x = tracing();
+      return x ? pathData(polygonOps(tracingCorners(x.t, x.asset))) : "";
+    }
+    if (!("id" in s)) return "";
     return itemPath(
       level,
       s as PlanItem,
@@ -64,13 +71,35 @@ export function PlanView(props: { proj: Projection }) {
   const shapes = () => tools.tool().shapes?.() ?? [];
   /** Sizes are showing, so the names step back. */
   const measuring = () => shapes().some((s) => s.kind === "label");
+  const tracing = () => {
+    const t = place().level?.tracing;
+    const asset = t && !t.hidden ? store.model().assets[t.asset] : undefined;
+    return t && asset && { t, asset };
+  };
+  const Tracing = () => (
+    <Show when={tracing()}>
+      {(x) => (
+        <image
+          class="plan-tracing"
+          href={x().asset.data}
+          width={x().asset.width}
+          height={x().asset.height}
+          opacity={x().t.opacity}
+          transform={`translate(${x().t.x} ${-x().t.y}) rotate(${-x().t.angle}) scale(${x().t.scale}) translate(${-x().asset.width / 2} ${-x().asset.height / 2})`}
+        />
+      )}
+    </Show>
+  );
   const style = () => prefs.prefs().planStyle;
   return (
     <div
-      class={["plan-view", { [style()]: style() !== "theme", measuring: measuring() }]}
+      class={[
+        "plan-view",
+        { [style()]: style() !== "theme", measuring: measuring(), traced: !!tracing() },
+      ]}
       style={grid()}
     >
-      <PlanDrawing prims={prims()} place={at()} textSize={textSize()}>
+      <PlanDrawing prims={prims()} place={at()} textSize={textSize()} under={<Tracing />}>
         <Show when={outline(ui.hover())}>{(d) => <path class="plan-hover" d={d()} />}</Show>
         <For each={selection.items()}>{(s) => <path class="plan-selected" d={outline(s)} />}</For>
         <ToolShapes shapes={shapes()} scale={at().scale} />

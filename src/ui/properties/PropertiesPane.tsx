@@ -25,6 +25,7 @@ import {
   NoteProperties,
   OpeningProperties,
   RoomProperties,
+  TracingProperties,
   WallProperties,
 } from "./PlanProperties.tsx";
 
@@ -62,6 +63,9 @@ export function PropertiesPane() {
         </Match>
         <Match when={one("opening")}>
           {(s) => <OpeningProperties item={s() as Extract<SelItem, { kind: "opening" }>} />}
+        </Match>
+        <Match when={one("tracing")}>
+          {(s) => <TracingProperties item={s() as Extract<SelItem, { kind: "tracing" }>} />}
         </Match>
         <Match when={one("note")}>
           {(s) => <NoteProperties item={s() as Extract<SelItem, { kind: "note" }>} />}

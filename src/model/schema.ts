@@ -44,6 +44,25 @@ export const opening = v.object({
   swing: v.picklist(["left", "right"]),
 });
 
+const tracing = v.object({
+  asset: id,
+  x: num,
+  y: num,
+  scale: positive,
+  angle: num,
+  opacity: v.pipe(num, v.minValue(0), v.maxValue(1)),
+  locked: v.boolean(),
+  hidden: v.boolean(),
+});
+
+const asset = v.object({
+  name: v.string(),
+  width: positive,
+  height: positive,
+  // Only a picture: a file can come from anyone.
+  data: v.pipe(v.string(), v.regex(/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]*$/)),
+});
+
 const dimPoint = v.object({ x: num, y: num, wall: v.optional(id) });
 export const note = v.object({ x: num, y: num, text: v.string() });
 
@@ -66,6 +85,7 @@ const level = v.pipe(
     openings: v.optional(v.record(id, opening), {}),
     dims: v.optional(dims, { changes: {}, manual: {} }),
     notes: v.optional(v.record(id, note), {}),
+    tracing: v.optional(tracing),
   }),
   v.check(
     (l) => Object.values(l.walls).every((w) => l.nodes[w.a] && l.nodes[w.b]),
@@ -135,6 +155,7 @@ const design = v.pipe(
     }),
     variants: v.record(id, variant),
     variantOrder: v.pipe(v.array(id), v.minLength(1)),
+    assets: v.optional(v.record(id, asset), {}),
   }),
   v.check(
     (d) => inOrder(d.variants, d.variantOrder),

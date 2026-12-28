@@ -23,6 +23,7 @@ export type ToolId =
   | "note"
   /** Putting down a copy. It has no button of its own. */
   | "place"
+  | "scaleImage"
   | "measure"
   | "section"
   | "walk";

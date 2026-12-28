@@ -16,12 +16,13 @@ import { levelGraph } from "../../derive/levelGraph.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
-import { type PlanItem, pickPlan } from "../../plan/pick.ts";
+import { itemPoints, type PlanItem, pickPlan } from "../../plan/pick.ts";
+import { tracingCorners } from "../../plan/tracing.ts";
 import { Massing } from "../../render/massing.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
-import { pickOptions } from "../../tools/shared.ts";
+import { pickOptions, visibleDims } from "../../tools/shared.ts";
 import type { ToolPointer } from "../../tools/tool.ts";
 import { PlanView } from "./PlanView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
@@ -81,9 +82,33 @@ export function Viewports() {
       const level = place().level;
       for (const s of level ? levelGraph(level).segments : [])
         for (const [x, y] of [s.from, s.to, ...s.polygon]) box.expandByPoint(new Vector3(x, y, 0));
+      // Before there are walls, the picture to draw over.
+      const t = level?.tracing;
+      const asset = t && session.store.current().assets[t.asset];
+      if (box.isEmpty() && t && asset)
+        for (const [x, y] of tracingCorners(t, asset)) box.expandByPoint(new Vector3(x, y, 0));
       return orEmpty(box);
     };
     r.fitPad = (vp) => (vp.kind === "plan" ? PLAN_MARGIN : 0);
+    /** The same in the plan, for what's on the level shown. */
+    const planSelection = () => {
+      const box = new Box3();
+      const { level, levelId, buildingId } = place();
+      for (const s of selection.items()) {
+        if (!level || !("level" in s) || s.level !== levelId || s.building !== buildingId) continue;
+        const asset = level.tracing && session.store.current().assets[level.tracing.asset];
+        const points =
+          s.kind === "tracing"
+            ? level.tracing && asset
+              ? tracingCorners(level.tracing, asset)
+              : []
+            : "id" in s
+              ? itemPoints(level, s as PlanItem, visibleDims(session, level))
+              : [];
+        for (const [x, y] of points) box.expandByPoint(new Vector3(x, y, 0));
+      }
+      return box.isEmpty() ? r.planBounds() : box;
+    };
     /** Around the selected things, or everything. */
     const selectionBox = () => {
       const items = selection.items();
@@ -278,7 +303,7 @@ export function Viewports() {
       if (!vp) return;
       if (req.kind === "view") r.setView(vp, req.view);
       else if (req.kind === "fit") r.zoomToFit();
-      else if (req.kind === "fitSelection") r.fitBox(selectionBox());
+      else if (req.kind === "fitSelection") r.fitBox(selectionBox(), planSelection());
       else if (req.kind === "perspective") r.setPerspective(vp, req.on);
       else if (inPerspective(vp)) r.stepDistance(vp, req.step);
     });

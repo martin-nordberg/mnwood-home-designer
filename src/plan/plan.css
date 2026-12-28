@@ -218,3 +218,8 @@
   stroke-width: 3px;
   vector-effect: non-scaling-stroke;
 }
+
+/* The picture stays visible through the floors. */
+.plan-view.traced .plan-floor {
+  fill-opacity: 0.12;
+}

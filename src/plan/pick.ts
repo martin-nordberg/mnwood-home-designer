@@ -183,3 +183,37 @@ export function labelAt(level: Level, p: P2, text: number, sizes: boolean): Room
   }
   return undefined;
 }
+
+/** Points around an item, to zoom to it. */
+export function itemPoints(level: Level, item: PlanItem, dims: readonly Dim[]): P2[] {
+  switch (item.kind) {
+    case "room":
+      return roomAreas(level).get(item.id)?.polygon ?? [];
+    case "wall":
+      return levelGraph(level).segments.flatMap((s) =>
+        s.wall === item.id ? [s.from, s.to, ...s.polygon] : [],
+      );
+    case "opening": {
+      const o = level.openings[item.id];
+      return o ? openingOutline(level, o) : [];
+    }
+    case "dim": {
+      const d = dims.find((x) => x.key === item.id);
+      return d ? [d.a, d.b, ...d.from] : [];
+    }
+    case "manual": {
+      const d = level.dims.manual[item.id];
+      const l = d && manualLine(d);
+      return l ? [l.a, l.b, ...l.from] : [];
+    }
+    case "note": {
+      const n = level.notes[item.id];
+      return n
+        ? [
+            [n.x - 60, n.y - 60],
+            [n.x + 60, n.y + 60],
+          ]
+        : [];
+    }
+  }
+}

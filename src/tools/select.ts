@@ -16,7 +16,8 @@ import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, Wall, WallId } from "../model/types.ts";
 import { labelAt, type PlanItem } from "../plan/pick.ts";
 import { roundTo, stepFor } from "../plan/snap.ts";
-import { moveDim, moveLabel, moveManual, moveNote } from "./dimDrag.ts";
+import { onTracing } from "../plan/tracing.ts";
+import { moveDim, moveLabel, moveManual, moveNote, moveTracing } from "./dimDrag.ts";
 import { gapShapes } from "./opening.ts";
 import {
   FLIPS,
@@ -152,6 +153,13 @@ export function selectTool(session: Session): Tool {
           const move = item.kind === "note" ? moveNote : moveManual;
           sliding = move(session, h.at, h.level, item.id, pressed.p);
           selection.set([{ kind: item.kind, ...h.at, id: item.id }]);
+        } else if (!item && pressed) {
+          const t = h.level.tracing;
+          const asset = t && store.current().assets[t.asset];
+          if (t && asset && !t.locked && !t.hidden && onTracing(pressed.p, t, asset)) {
+            sliding = moveTracing(session, h.at, t, pressed.p);
+            selection.set([{ kind: "tracing", ...h.at }]);
+          }
         } else if (item?.kind === "room") {
           const text = store.current().settings.dimTextSize * p.perPx;
           const room = labelAt(h.level, pressed.p, text, session.ui.dimensionsVisible());
@@ -193,7 +201,15 @@ export function selectTool(session: Session): Tool {
       else if (click && c && flips && flips !== "size") flip(session, c.at, c.id, flips);
       else if (click) {
         const [h, hit] = [here(session), p.hit()];
-        const item = h && hit ? ({ ...hit, ...h.at } as SelItem) : undefined;
+        const t = h?.level.tracing;
+        const asset = t && store.current().assets[t.asset];
+        const under = t && asset && !t.locked && !t.hidden && onTracing(p.p, t, asset);
+        const item =
+          h && hit
+            ? ({ ...hit, ...h.at } as SelItem)
+            : h && under
+              ? ({ kind: "tracing", ...h.at } as const)
+              : undefined;
         const one = selection.one();
         if (item?.kind === "note" && one?.kind === "note" && one.id === item.id)
           session.ui.setRenaming(selKey(item)); // a second click writes in it
