@@ -108,8 +108,8 @@ describe("changing them", () => {
     d.drag([10, 0.3], [6, 0.4]);
     // On whole inches from the corner.
     expect(Math.abs(only(d).at - before.at + 48)).toBeLessThanOrEqual(0.5);
-    expect(clearSpan(d.level(), before.host.wall, before.at).start).toBe(6.5);
-    expect((only(d).at - only(d).width / 2 - 6.5) % 1).toBeCloseTo(0, 9);
+    expect(clearSpan(d.level(), before.host.wall, before.at).start).toBe(7);
+    expect((only(d).at - only(d).width / 2 - 7) % 1).toBeCloseTo(0, 9);
     d.drag([6, 0.3], [0.2, 9]);
     expect(only(d).host.wall).not.toBe(before.host.wall);
     expect(openingFits(d.level(), only(d))).toBe(true);

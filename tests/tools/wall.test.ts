@@ -24,7 +24,7 @@ describe("the wall tool [WALL-01]", () => {
     expect(walls.map((w) => w.kind)).toEqual(Array(4).fill("exterior"));
     expect(Object.keys(d.level().nodes)).toHaveLength(4);
     // The outside faces are 20 × 15 ft [WALL-11, WALL-14], so the room is smaller.
-    const t = 6.5 / 12;
+    const t = 7 / 12;
     expect(d.areas()[0]).toBeCloseTo((20 - 2 * t) * (15 - 2 * t), 3);
     d.hover([10, 5]);
     expect(d.shapes().some((s) => s.kind === "label")).toBe(false);

@@ -107,7 +107,7 @@ describe("moving walls [WALL-04]", () => {
     tools.drag(p(18, 5), { x: 0, y: 0 });
     d.hover([18, 5]);
     expect(d.shapes().flatMap((s) => (s.kind === "label" ? [s.text] : []))).toEqual([
-      "17' 6 1/2\"",
+      "17' 6 1/4\"",
       "5' 7 1/2\"",
     ]);
     expect(d.key("Escape")).toBe(true);

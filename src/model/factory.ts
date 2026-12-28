@@ -1,36 +1,19 @@
 // Copied from Emmenwood Designer, src/model/factory.ts at 9e81b76, and changed.
 /** New designs and their parts, with the usual sizes. */
 
+import { CEILING_HEIGHT, FLOOR_THICKNESS } from "../data/defaults.ts";
 import { newId } from "./ids.ts";
 import { FORMAT_VERSION } from "./schema.ts";
-import type {
-  Building,
-  BuildingKind,
-  Design,
-  Level,
-  MnhdFile,
-  Variant,
-  WallKind,
-} from "./types.ts";
+import type { Building, BuildingKind, Design, Level, MnhdFile, Variant } from "./types.ts";
 import { APP_VERSION } from "./version.ts";
 
 type Ids = () => string;
 
-/** Defaults per kind [WALL-03]. A wall's own values override them. */
-export const WALL_DEFAULTS: Record<WallKind, { thickness: number; height?: number }> = {
-  exterior: { thickness: 6.5 },
-  interior: { thickness: 4.5 },
-  half: { thickness: 4.5, height: 42 },
-  railing: { thickness: 3.5, height: 38 },
-  divider: { thickness: 0 },
-  glazed: { thickness: 5.5 },
-};
-
 export function newLevel(name: string, options: Partial<Level> = {}): Level {
   return {
     name,
-    ceiling: 108,
-    floorThickness: 12,
+    ceiling: CEILING_HEIGHT,
+    floorThickness: FLOOR_THICKNESS,
     nodes: {},
     walls: {},
     rooms: {},

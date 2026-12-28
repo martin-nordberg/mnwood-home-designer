@@ -72,9 +72,11 @@ export function newRoom(seed: P2, name: string, use: RoomUse = "other"): Room {
   };
 }
 
-/** "Room", "Room 2" and so on. */
-export function freeRoomName(level: Level, base = "Room"): string {
-  const taken = new Set(Object.values(level.rooms).map((r) => r.name));
+/** "Room", "Room 2" and so on. Its own name, `except`, is free. */
+export function freeRoomName(level: Level, base = "Room", except?: RoomId): string {
+  const taken = new Set(
+    Object.entries(level.rooms).flatMap(([id, r]) => (id === except ? [] : [r.name])),
+  );
   if (!taken.has(base)) return base;
   let n = 2;
   while (taken.has(`${base} ${n}`)) n++;

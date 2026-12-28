@@ -18,8 +18,8 @@ import {
   Shape,
 } from "three";
 import type { SelItem } from "../app/selection.ts";
+import { WALL_DEFAULTS } from "../data/defaults.ts";
 import { levelGraph } from "../derive/levelGraph.ts";
-import { WALL_DEFAULTS } from "../model/factory.ts";
 import { floorHeights } from "../model/levels.ts";
 import type { Building, Level, Variant, Wall } from "../model/types.ts";
 

@@ -40,7 +40,7 @@ test("the measurement control types, steps, previews and undoes [UNIT-02, UNIT-0
 }) => {
   await page.getByRole("button", { name: "First floor", exact: true }).click();
   const ceiling = page.getByRole("textbox", { name: "Ceiling height" });
-  await expect(ceiling).toHaveValue("9'");
+  await expect(ceiling).toHaveValue("8'");
   const right = await ceiling.evaluate(
     (el) => el.closest(".measure")?.getBoundingClientRect().right,
   );

@@ -8,10 +8,11 @@ import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWal
 import { flipOpening, type OpeningChange, updateOpening } from "../../commands/openings.ts";
 import { updateRoom } from "../../commands/roomEdits.ts";
 import { updateWall, wallEnds } from "../../commands/walls.ts";
+import { WALL_DEFAULTS } from "../../data/defaults.ts";
 import { HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
+import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
 import { levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
-import { WALL_DEFAULTS } from "../../model/factory.ts";
 import { formatArea } from "../../model/format.ts";
 import {
   DOOR_TYPES,
@@ -24,7 +25,7 @@ import {
 import { FLIPS } from "../../tools/openingDrag.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Choice, Row, Section, TextField, useEdit } from "./fields.tsx";
-import { ROOM_NAMES, WALL_NAMES } from "./labels.ts";
+import { WALL_NAMES } from "./labels.ts";
 
 type Of<K extends SelItem["kind"]> = Extract<SelItem, { kind: K }>;
 
@@ -83,6 +84,7 @@ export function RoomProperties(props: { item: Of<"room"> }) {
             <TextField
               label="Name"
               value={r().name}
+              suggestions={SUGGESTED_NAMES}
               onCommit={(name) => renameItem(session, props.item, name)}
             />
           </Row>

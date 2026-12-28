@@ -89,7 +89,7 @@ test("a level's graph uses wall thickness and line, and is remembered", () => {
     },
   });
   const g = levelGraph(level);
-  expect(g.rooms[0]?.area).toBeCloseTo((200 - 16.5) * 87, 6);
+  expect(g.rooms[0]?.area).toBeCloseTo((200 - 17) * 86, 6);
   expect(levelGraph({ ...level, name: "Renamed" })).toBe(g);
   expect(levelGraph({ ...level, walls: { ...level.walls } })).not.toBe(g);
 });

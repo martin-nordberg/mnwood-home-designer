@@ -1,6 +1,6 @@
 /** A level's wall graph, remembered for as long as its walls don't change (design §7.1). */
 
-import { WALL_DEFAULTS } from "../model/factory.ts";
+import { WALL_DEFAULTS } from "../data/defaults.ts";
 import type { Level, RoomId, Wall } from "../model/types.ts";
 import {
   type GraphWall,

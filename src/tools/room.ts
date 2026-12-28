@@ -7,9 +7,9 @@
 import { createSignal } from "solid-js";
 import type { Session } from "../app/session.ts";
 import { addWalls, against, type NewWall, wallEnds } from "../commands/walls.ts";
+import { WALL_DEFAULTS } from "../data/defaults.ts";
 import { wallFaces } from "../derive/levelGraph.ts";
 import type { P2 } from "../derive/wallGraph.ts";
-import { WALL_DEFAULTS } from "../model/factory.ts";
 import { formatArea } from "../model/format.ts";
 import type { Level } from "../model/types.ts";
 import { roundTo, type Snap } from "../plan/snap.ts";

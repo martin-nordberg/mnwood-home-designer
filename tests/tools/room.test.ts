@@ -25,11 +25,11 @@ describe("the room tool [WALL-01]", () => {
     d.click([0, 0]);
     d.hover([10, 8]);
     // Clear sizes: less the outer wall on one side and half the new one on the other.
-    expect(labels(d)).toEqual(["9' 3 1/4\"", "7' 3 1/4\"", "67 sq ft"]);
+    expect(labels(d)).toEqual(["9' 2 3/4\"", "7' 2 3/4\"", "67 sq ft"]);
     d.click([10, 8]);
     expect(kinds(d).filter((k) => k === "interior")).toHaveLength(2);
     expect(d.areas()).toHaveLength(2);
-    expect(d.areas()[0]).toBeCloseTo((111.25 * 87.25) / 144, 6);
+    expect(d.areas()[0]).toBeCloseTo((110.75 * 86.75) / 144, 6);
     // Next to it, sharing the wall between them.
     d.drag([10, 0], [20, 8]);
     expect(kinds(d)).toHaveLength(8);
@@ -49,7 +49,7 @@ describe("the room tool [WALL-01]", () => {
     d.hover([20, 9]);
     d.key("9");
     d.enter("", "8");
-    const added = d.graph().rooms.find((r) => Math.abs(r.area / 144 - 8 * (10 - 8.75 / 12)) < 1e-6);
+    const added = d.graph().rooms.find((r) => Math.abs(r.area / 144 - 8 * (10 - 9.25 / 12)) < 1e-6);
     expect(added).toBeDefined();
   });
 

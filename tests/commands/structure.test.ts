@@ -31,10 +31,10 @@ describe("buildings and levels", () => {
     const { s, id, house } = store();
     s.dispatch(addLevel, { building: id, id: "up", name: "Second floor", at: "top" });
     s.dispatch(addLevel, { building: id, id: "down", name: "Basement", at: "bottom" });
-    s.dispatch(updateLevel, { building: id, id: "down", ceiling: 96 });
+    s.dispatch(updateLevel, { building: id, id: "down", ceiling: 90 });
     const z = floorHeights(house());
-    expect(z.get("up")).toBe(120);
-    expect(z.get("down")).toBe(-108);
+    expect(z.get("up")).toBe(108);
+    expect(z.get("down")).toBe(-102);
     expect(z.get(house().firstFloor)).toBe(0);
   });
 
