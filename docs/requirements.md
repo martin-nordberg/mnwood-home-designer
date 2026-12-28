@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.2: round 1 answers folded in; round 2 questions open |
-| **Source** | `docs/concept.md`, answers to the v0.1 questions, the requirements of Emmenwood Designer (`mnwood-designer/docs/requirements.md`), plus common practice in home-design software |
+| **Status** | Draft v0.3: all answers folded in; no open questions remain |
+| **Source** | `docs/concept.md`, answers to the v0.1 and v0.2 questions, the requirements of Emmenwood Designer (`mnwood-designer/docs/requirements.md`), plus common practice in home-design software |
 | **Last updated** | 2026-12-28 |
 
 ## How to use this document
@@ -11,9 +11,19 @@
 - Each requirement has an ID (e.g. `WALL-03`), a **priority** and a **source**:
   - Priority: **M** = Must (v1, which is the end of Phase 4; see §23), **S** = Should, **C** = Could (nice to have), **W** = Won't (for now; recorded so it isn't forgotten)
   - Source: **[C]** = stated in the concept doc, **[A]** = decided in your answers, **[E]** = carried over from Emmenwood Designer, **[D]** = suggested here. Strike or re-prioritize [D] items as you like.
-- Sections end with a **Decisions** table recording your earlier answers, followed by any **round 2 questions** with an **Answer:** block. "OK" accepts the recommendation, and a blank answer will be taken as undecided.
+- Most sections end with a **Decisions** table recording the questions asked and your answers.
 - `docs/concept.md` stays unchanged as the original record. Where the two differ, **this document governs** and says "supersedes concept".
-- **The questions that matter most this time** are Q-FILE-4, Q-FLOW-1, Q-SUITE-1, Q-SITE-1, Q-ROOF-3, Q-TRIM-1 and Q-PHASE-2. Most of the others are details with a recommendation you can simply accept.
+
+### Changes from v0.2
+
+- **Dark and light themes** for the whole program. Emmenwood Designer has only a dark one.
+- The **ground** can have a different height at each side of a building, so walk-out basements work.
+- **Wall, ceiling and exterior trim treatments** are all Musts. The style presets are Modern farmhouse, French country, Craftsman and Colonial.
+- **Custom cabinets** of nonstandard sizes and shapes join the standard ones.
+- **Flow**: routes, daily routines and the traffic map are Musts. The room graph and sightlines come last.
+- All four **suite** requirements are Musts.
+- **Large paper sizes** for a copy center, through print-to-PDF.
+- Variants are complete copies, color schemes work by role, and roofs are edited by their edges.
 
 ### Changes from v0.1
 
@@ -24,7 +34,7 @@
 - **No linked copies**: copying or mirroring makes new, independent items.
 - **Walk-through**, **color schemes** and all three **3-D looks** are now Musts.
 - Furniture is still out, except for plain **colored rectangles in plan** to judge size (supersedes concept).
-- Dormers move from Phase 4 to Phase 2, with the rest of the roof work (see Q-PHASE-2).
+- Dormers move from Phase 4 to Phase 2, with the rest of the roof work.
 
 ---
 
@@ -62,7 +72,7 @@ A single user (the author), who already knows Emmenwood Designer and should feel
 
 ### 1.5 Reference homes (acceptance tests)
 
-Each becomes an acceptance test at the end of the phase that completes its features. Items 1–5 are yours [A]. Item 6 is suggested from your closing notes [D].
+Each becomes an acceptance test at the end of the phase that completes its features. All six are agreed [A].
 
 1. **One-room cabin** *(Phase 2)*: four walls, a door, windows, a gabled roof.
 2. **One-story, three-bedroom ranch** *(Phase 3)*: kitchen, baths, attached garage.
@@ -96,14 +106,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 | Q-OVR-2 What you'll draw | Imaginary homes with realistic constraints |
 | Q-OVR-3 Reference homes | Cabin, ranch, two-story with gabled roof, modern farmhouse with dormers, large colonial |
 | Q-OVR-4 Features not to rule out | Non-rectangular rooms, vaulted and arched ceilings, lofts and balconies, workshop or carriage house, conservatory, decks, rough landscaping |
-
-### Round 2 questions: overview
-
-**Q-OVR-5.** Is the **homestead** (item 6) a good sixth reference home?
-
-> **Answer:**
->
-> good
+| Q-OVR-5 Homestead as sixth reference home | Yes |
 
 ---
 
@@ -154,9 +157,10 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **FILE-05** [S][E] Copy and paste between designs.
 - **FILE-06** [S][D] New from template: blank, or a simple starter house.
 - **FILE-07** [S][A] **Trace over an image**: a picture placed beneath the plan, dimmed and scaled by marking one known distance. It's stored in the file.
-- **FILE-08** [M][A] One file holds several **variants**. Create, name, switch, duplicate and delete them.
+- **FILE-08** [M][A] One file holds several **variants**, each a **complete, independent copy** of the design. Create, name, switch, duplicate and delete them, and copy and paste between them.
 - **FILE-09** [C][A] Place an Emmenwood Designer piece (`.mnwd`) as a built-in, after v1.
 - **FILE-10** [M][A] **Copy, mirror and duplicate** make new, independent items. This works for single items, for whole rooms with their contents, and for whole levels.
+- **FILE-11** [S][A] Show two variants **side by side** in one window, plans only at first.
 
 ### Decisions: files
 
@@ -166,23 +170,8 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 | Q-FILE-2 Variants | Several in one file |
 | Q-FILE-3 `.mnwd` pieces as built-ins | Could, after v1 |
 | Q-UI-2 (copying) | No linked parts. A copy or mirror is unrelated to its original |
-
-### Round 2 questions: files
-
-**Q-FILE-4.** What is a variant?
-(a) A **complete copy** of the design. Changes in one never affect the others. Simple and predictable, but a fix made to the shared part must be repeated.
-(b) An **alternative for one area**, such as two kitchens in the same house, where everything else stays shared. Economical, but it needs rules for walls on the boundary.
-*Recommendation: (a), with copy and paste between variants. (b) is much harder and can confuse.*
-
-> **Answer:**
->
-> (a)
-
-**Q-FILE-5.** Would you like to see two variants **side by side** in the same window? *Recommendation: Should. Plans only at first.*
-
-> **Answer:**
->
-> as recommended
+| Q-FILE-4 What a variant is | (a) A complete, independent copy of the design |
+| Q-FILE-5 Variants side by side | Should; plans only at first |
 
 ---
 
@@ -193,6 +182,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **UNIT-03** [M][E] The same measurement control: text box and arrows with a slider below, arithmetic in number fields, and one undo step per drag. Steps and ranges are resized for houses.
 - **UNIT-04** [M][E] Right-handed, Z-up coordinates. The main house's first floor is at Z = 0.
 - **UNIT-05** [M][A] Default snap is **6″ while drawing walls** and **1″ when adjusting**. Both can be changed, and exact values can always be typed.
+- **UNIT-06** [M][A] A plain number means **feet** for rooms and walls, and **inches** for thicknesses, cabinets, trim, doors and windows. The field shows which, and `12"` or `12'` always overrides it.
 
 ### Decisions: units
 
@@ -200,27 +190,21 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 |---|---|
 | Q-UNIT-1 Snap | 6″ drawing, 1″ adjusting |
 | Q-UNIT-2 Metric | Not needed |
-
-### Round 2 questions: units
-
-**Q-UNIT-3.** A plain number with no mark, such as `12`, has to mean something. Feet or inches? *Recommendation: feet for rooms and walls, inches for thicknesses, cabinets, trim, doors and windows. The unit is shown in the field, and `12"` or `12'` always overrides it.*
-
-> **Answer:**
->
-> as recommended
+| Q-UNIT-3 Plain numbers | Feet for rooms and walls, inches for smaller things; a typed mark always wins |
 
 ---
 
 ## 6. User interface (UI)
 
 - **UI-01** [M][C][E] The same single-page layout: menu bar, single compact toolbar, browser tree on the left, drawing area in the center, properties pane on the right, problems drawer and status bar at the bottom.
-- **UI-02** [M][C][E] The same dark blue / gray / white theme, icon style and dialogs.
+- **UI-02** [M][C][A] **Dark and light themes** for the whole program, switchable at any time. The dark one is Emmenwood Designer's dark blue / gray / white, and the light one uses the same family of colors. Icon style and dialogs match Emmenwood Designer.
 - **UI-03** [M][D] The tree lists the site, then buildings, levels, rooms, walls with their openings, and built-ins. Each building's roofs have their own entry.
 - **UI-04** [M][D] An always-visible **selector** for the building, level and variant being edited.
 - **UI-05** [M][D] Toolbar groups (proposed): Select · Wall / Room · Door / Window / Opening · Stairs · Built-ins and fixtures · Roof · Site · Paint and trim · Dimension / Measure · Display.
 - **UI-06** [M][D] The properties pane shows the selected item, or the design's settings when nothing is selected.
 - **UI-07** [M][E] Tooltips throughout, plus a shortcut and pen reference.
 - **UI-08** [M][A] A new window opens with **one large plan view**. Side-by-side (plan and 3-D) and four-view layouts are a click away.
+- **UI-09** [M][A] The plan is drawn **blueprint style** (light lines on navy) or as **dark lines on white**. It follows the theme unless you switch it separately [D]. Prints and exported plans are always white.
 
 ### Decisions: UI
 
@@ -228,14 +212,8 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 |---|---|
 | Q-UI-1 New window | (a) One large plan |
 | Q-UI-2 What to change | No linked parts (see FILE-10) |
-
-### Round 2 questions: UI
-
-**Q-UI-3.** On a dark theme, should the **plan itself** be drawn dark (light lines on navy, like a blueprint) or as dark lines on white paper? *Recommendation: blueprint on screen, white when printed or exported, with a switch.*
-
-> **Answer:**
->
-> as recommended; I do want dark and light themes overall
+| Q-UI-3 Plan colors | Blueprint on screen, white in print, with a switch |
+| Q-UI-3 (themes) | Dark and light themes for the whole program |
 
 ---
 
@@ -258,6 +236,8 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **LEVEL-06** [M][A] An **open to below** setting for a room or area, for two-story spaces, lofts and balconies. Open edges get a railing.
 - **LEVEL-07** [M][A] **Ceiling shapes** per room: flat, vaulted (following the roof) and arched. Tray and coffered ceilings are in TRIM.
 - **LEVEL-08** [M][D] Attic rooms have sloped ceilings where the roof cuts in, and optional short knee walls.
+- **LEVEL-09** [M][A] Moving an outer wall also moves the **matching outer walls on other levels** that line up with it. A modifier key moves only the one. Interior walls always move alone.
+- **LEVEL-10** [M][A] A room can have a **floor offset**, for a sunken living room, garage or conservatory. Steps are placed by hand.
 
 ### Decisions: levels
 
@@ -265,20 +245,8 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 |---|---|
 | Q-LEVEL-1 How many | Two stories with basement and attic |
 | Q-LEVEL-2 Varying heights | One floor height per level, ceiling height per room, open to below |
-
-### Round 2 questions: levels
-
-**Q-LEVEL-3.** When you move an outer wall, should the matching walls on **other levels** move too? *Recommendation: yes for outer walls that line up, with a modifier key to move only one. Interior walls always move alone.*
-
-> **Answer:**
->
-> as recommended
-
-**Q-LEVEL-4.** One floor height per level rules out a **sunken living room** and a true split level. A garage or conservatory floor a few steps lower is common, though. Should a room be able to have its own **floor offset**? *Recommendation: yes, a simple offset per room, with steps placed by hand.*
-
-> **Answer:**
->
-> as recommended
+| Q-LEVEL-3 Outer walls on other levels | Move together when they line up, with a key to move only one |
+| Q-LEVEL-4 Floor offset per room | Yes, a simple offset, with steps placed by hand |
 
 ---
 
@@ -291,6 +259,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **SITE-05** [M][A] **Rough landscaping**: trees and shrubs as simple shapes with a size, planting beds, lawn, hedges and fences.
 - **SITE-06** [S][D] A **north arrow**, and an optional lot outline.
 - **SITE-07** [M][A] **Decks, porches and balconies**, with posts, railings and steps, belong to a building and are drawn with it.
+- **SITE-08** [M][A] The ground has a **height at each side of a building**, with straight slopes between, so that a walk-out basement is possible. It's flat to start with, with a setting for how far the first floor sits above it. Freely shaped terrain is out.
 
 ### Decisions: site
 
@@ -298,18 +267,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 |---|---|
 | Q-ROOF-2 Site in scope? | Yes, for rough placement of driveway, sidewalks, landscaping and outbuildings |
 | Q-MISC-2 (site) | Model a whole site, with a detached workshop or toolshed |
-
-### Round 2 questions: site
-
-**Q-SITE-1.** Is the **ground flat**? Slopes matter mostly for walk-out basements and front steps.
-(a) Flat everywhere, with a setting for how far the first floor sits above it.
-(b) A **ground height at each side** of a building, with straight slopes between. This allows a walk-out basement.
-(c) Freely shaped terrain.
-*Recommendation: (b) as a Should, with (a) first. (c) is a lot of work for a rough site.*
-
-> **Answer:**
->
-> (b)
+| Q-SITE-1 Ground | (b) A height at each side of a building, with straight slopes between |
 
 ---
 
@@ -327,6 +285,8 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **WALL-10** [C][D] Curved walls.
 - **WALL-11** [M][A] Typed room sizes are the clear space **inside** the walls. The house's overall size is measured to its **outside faces**.
 - **WALL-12** [M][A] **Glazed walls**, mostly glass between posts, for a conservatory or four-season room.
+- **WALL-13** [M][A] When a wall **splits a room**, the larger part keeps the name and finishes, and the smaller gets a new name and the same finishes. When rooms **merge**, the larger one's name and finishes win.
+- **WALL-14** [M][A] The wall tool draws the **outside face** of exterior walls and the **center** of interior ones. A key switches between them while drawing.
 
 ### Decisions: walls and rooms
 
@@ -336,20 +296,8 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 | Q-WALL-2 Resizing a shared wall | The wall moves |
 | Q-WALL-3 Shapes | Any angle |
 | Q-WALL-4 What a room size means | Inside for rooms, outside for the house |
-
-### Round 2 questions: walls and rooms
-
-**Q-WALL-5.** Two rooms that differ only by an edited wall can **split or merge**. When a new wall splits a room, I propose that the larger part keeps the name and finishes, and the smaller becomes "Room 7" with the same finishes. When a wall is deleted, the larger room wins. Good?
-
-> **Answer:**
->
-> good
-
-**Q-WALL-6.** With the wall tool, which line are you drawing: the wall's **center**, or one **face**? *Recommendation: the outside face for exterior walls and the center for interior ones, with a key to switch while drawing.*
-
-> **Answer:**
->
-> as recommended
+| Q-WALL-5 Splitting and merging rooms | As proposed: the larger part keeps the name and finishes |
+| Q-WALL-6 Which line you draw | Outside face for exterior walls, center for interior ones, with a key to switch |
 
 ---
 
@@ -358,9 +306,14 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **OPEN-01** [M][D] Place a door, window or cased opening by clicking a wall. It stays in that wall, slides along it, and moves with it.
 - **OPEN-02** [M][D] Door types: hinged, double, pocket, bifold, sliding glass, garage. Hinge side and swing direction flip with a click, and the plan shows the usual swing arc.
 - **OPEN-03** [M][D] Window types: double-hung, casement, fixed, sliding. Each has a width, height and sill height.
-- **OPEN-04** [M][D] Common sizes to pick from, with any size typeable.
-- **OPEN-05** [M][A] **Recognizable styles** from a small built-in set: panel layouts for doors, and grille patterns such as six-over-six for windows.
-- **OPEN-06** [S][D] Bay windows, arched tops, transoms and sidelights. (Raised from C for traditional houses.)
+- **OPEN-04** [M][D] Common sizes to pick from, with any size typeable. Door widths are always yours to set [A].
+- **OPEN-05** [M][A] **Recognizable styles** from a small built-in set:
+  - **Interior doors**: flush, two-panel, five-panel, six-panel, French (glazed).
+  - **Entry doors**: six-panel, half-glass, Craftsman, with optional sidelights and transom.
+  - **Garage doors**: paneled, carriage-house.
+  - **Window grilles**: none, two-over-two, six-over-six, nine-over-nine, diamond, prairie.
+- **OPEN-06** [M][D] **Arched tops** for doors, windows and cased openings, which the French country style depends on.
+- **OPEN-08** [S][D] Bay windows. (Raised from C for traditional houses.)
 - **OPEN-07** [C][D] Skylights. Dormer windows are ordinary windows in a dormer's wall (ROOF-04).
 
 ### Decisions: openings
@@ -368,18 +321,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 | Question | Decision |
 |---|---|
 | Q-OPEN-1 Realism | (b) Recognizable styles from a small set |
-
-### Round 2 questions: openings
-
-**Q-OPEN-2.** Proposed styles, to add to or strike:
-- **Interior doors**: flush, two-panel, five-panel, six-panel, French (glazed).
-- **Entry doors**: six-panel, half-glass, Craftsman, with optional sidelights and transom.
-- **Garage doors**: paneled, carriage-house.
-- **Window grilles**: none, two-over-two, six-over-six, nine-over-nine, diamond, prairie.
-
-> **Answer:**
->
-> as proposed
+| Q-OPEN-2 Styles | As proposed (OPEN-05) |
 
 ---
 
@@ -390,62 +332,42 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **STAIR-03** [M][D] Railings, newels and balusters, with open or closed sides. (Raised from S for traditional houses.)
 - **STAIR-04** [W][A] Curved, spiral and winder stairs.
 - **STAIR-05** [M][D] Short runs of exterior steps for porches, decks and entries.
+- **STAIR-06** [M][A] A basement stair **stacks beneath** the stair above it automatically. A closet under a stair is made with ordinary walls.
 
 ### Decisions: stairs
 
 | Question | Decision |
 |---|---|
 | Q-STAIR-1 Shapes | Rectilinear only |
-
-### Round 2 questions: stairs
-
-**Q-STAIR-2.** Should the space **under a stair** be usable automatically, as a closet or as the basement stair below? *Recommendation: basement stairs stack beneath automatically. A closet is made with ordinary walls.*
-
-> **Answer:**
->
-> as recommended
+| Q-STAIR-2 Space under a stair | Basement stairs stack automatically; closets use ordinary walls |
 
 ---
 
 ## 13. Roofs and exterior (ROOF)
 
 - **ROOF-01** [M][A] An **automatic starting roof** over the outer walls: gable, hip, shed or flat, with pitch and overhang settings.
-- **ROOF-02** [M][A] **Full control** afterwards. Each edge has its own type (gable, hip, none), pitch, overhang and eave height, including irregular hip roofs over outlines that aren't rectangular. Walls below a gable extend up to meet it.
+- **ROOF-02** [M][A] **Full control** afterwards, **by the roof's edges**. Click an edge in plan to set its type (gable, hip, none), pitch, overhang and eave height, including irregular hip roofs over outlines that aren't rectangular. Ridges, hips and valleys are always worked out, so a roof can't have holes. Walls below a gable extend up to meet it.
 - **ROOF-03** [M][D] **Several roofs per building**, for wings, porches, garages and additions. Where they meet, they trim each other into valleys.
 - **ROOF-04** [M][A] **Dormers**: gable, shed and hip, placed on a roof slope and slid along it.
 - **ROOF-05** [S][D] Chimneys, gambrel and mansard roofs, and glass roofs for a conservatory.
 - **ROOF-06** [M][D] Exterior finishes: clapboard, shingle, board and batten, brick, stone and stucco for walls; asphalt, slate, wood and metal for roofs. (Raised from S, because outside pictures are your second favorite view.)
-- **ROOF-07** [M][D] A roof can follow the walls as they move, or be **detached** so that it stays as edited.
+- **ROOF-07** [M][A] When the walls below change, a customized roof **adapts**, keeps its edge settings where it can, and flags any edge whose settings were lost.
+- **ROOF-08** [W][D] Drawing and tilting single roof planes by hand, unless editing by edges proves too limiting.
 
 ### Decisions: roofs
 
 | Question | Decision |
 |---|---|
 | Q-ROOF-1 Importance of the outside | Full control of roofs, even irregular hip roofs |
-
-### Round 2 questions: roofs
-
-**Q-ROOF-3.** How would you like to **edit** a roof? This is the largest technical risk in the project.
-(a) **By its edges**: click an eave in plan and set its type, pitch and height. Ridges, hips and valleys are always worked out for you, so the roof can't have holes.
-(b) **By its planes**: draw and tilt each roof surface yourself. Anything is possible, including mistakes.
-*Recommendation: (a), using several overlapping roofs for complicated houses. That covers irregular hips, and (b) could follow if (a) proves too limiting.*
-
-> **Answer:**
->
-> (a)
-
-**Q-ROOF-4.** When you change the walls under a roof you've **customized**, should the roof adapt and keep its edge settings where it can, or stay put until you say so? *Recommendation: adapt, and flag any edge whose settings were lost.*
-
-> **Answer:**
->
-> as recommended
+| Q-ROOF-3 Editing | (a) By its edges; ridges, hips and valleys are worked out |
+| Q-ROOF-4 Walls changed under a customized roof | The roof adapts and flags any edge whose settings were lost |
 
 ---
 
 ## 14. Built-ins and fixtures (FIX)
 
 - **FIX-01** [M][C] **Built-in cabinets**: base, wall and tall cabinets that snap to walls and to each other, with a continuous countertop.
-- **FIX-02** [M][A] Cabinets are **configurable units**: doors, drawers and open shelves in chosen arrangements, a door style, and crown. A door style applies to a whole room at once.
+- **FIX-02** [M][A] Cabinets are **configurable units**: doors, drawers and open shelves in chosen arrangements, and crown. Door styles are **Shaker, raised panel, beaded inset, slab and glass**, on **inset or overlay** fronts. A style applies to a whole room at once, and single cabinets can differ.
 - **FIX-03** [M][D] **Bath and kitchen fixtures**: sinks, toilets, tubs, showers.
 - **FIX-04** [M][D] **Major appliances**: range, refrigerator, dishwasher, washer and dryer.
 - **FIX-05** [M][D] Each item is a simple, resizable shape with a proper plan symbol.
@@ -455,6 +377,8 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **FIX-09** [M][C] Other built-ins: bookcases, window seats, closet shelving, kitchen islands, fireplaces.
 - **FIX-10** [C][A] Ceiling lights and fans, later.
 - **FIX-11** [W][C] Furniture in 3-D.
+- **FIX-12** [M][A] Lay out cabinets **by the run**: drag along a wall, and the run fills with cabinets that you then divide and adjust. Appliances and sinks dropped in push the cabinets aside. Single cabinets can be placed too.
+- **FIX-13** [M][A] **Custom cabinets**, as if built for the spot: any width, height and depth, with a front divided freely into doors, drawers, shelves and open spaces. Angled ends, corner units and tops that follow a sloped ceiling are included [D]. A custom cabinet can be saved and reused in other designs [D].
 
 ### Decisions: built-ins and fixtures
 
@@ -463,24 +387,8 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 | Q-FIX-1 What counts as the home | Fixtures, appliances, water heaters and HVAC. Ceiling lights later |
 | Q-FIX-2 Cabinet detail | (b) Configurable units |
 | Q-FIX-3 Judging room size | Human figure, plus colored rectangles in plan |
-
-### Round 2 questions: built-ins
-
-**Q-FIX-4.** How do you want to lay out a kitchen?
-(a) **One cabinet at a time**, each a standard width, snapped together.
-(b) **By the run**: drag along a wall, and the run fills with cabinets that you then divide and adjust. Appliances and sinks dropped in push the cabinets aside.
-*Recommendation: (b), with single cabinets placeable too. It suits quick ideas.*
-
-> **Answer:**
->
-> (b) 
-> Also include the ability to use nonstandard custom built cabinets
-
-**Q-FIX-5.** Proposed **cabinet door styles**: Shaker, raised panel, beaded inset, slab and glass. Any to add or drop? Should face-frame **inset** and **overlay** doors be distinguished?
-
-> **Answer:**
->
-> all of those, and yes distinguish inset and overlay
+| Q-FIX-4 Laying out a kitchen | (b) By the run, with single cabinets placeable, plus nonstandard custom cabinets |
+| Q-FIX-5 Door styles | Shaker, raised panel, beaded inset, slab, glass; inset and overlay are distinguished |
 
 ---
 
@@ -494,37 +402,28 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **COLOR-06** [M][D] Floor finishes: wood (using Emmenwood Designer's species), tile, carpet, stone. Ceiling color.
 - **COLOR-07** [M][D] Cabinet and countertop finishes, painted or wood.
 - **COLOR-08** [M][A] **Painting in 3-D**: pick a color, then click walls, trim, cabinets or doors.
-- **COLOR-09** [M][A] **Color schemes**: named sets of colors that you flip between without changing the design.
+- **COLOR-09** [M][A] **Color schemes** work by **role**, such as main wall, accent, trim, siding and shutters. A scheme gives each role a color, and changing a role repaints it everywhere. Interior and exterior schemes are separate, and you flip between schemes without changing the design.
+- **COLOR-10** [M][A] A single surface can override its role's color. New walls and trim pick up the right role by themselves.
 
 ### Decisions: colors
 
 | Question | Decision |
 |---|---|
 | Q-COLOR-1 Trying colors | Painting in 3-D and color schemes are both Musts |
-
-### Round 2 questions: colors
-
-**Q-COLOR-3.** How should a **scheme** work?
-(a) A scheme records the color of **every surface**. Switching replaces them all.
-(b) Surfaces refer to **roles**, such as "main wall", "accent", "trim", "siding" and "shutters", and a scheme gives each role a color. Changing one role repaints it everywhere, and single surfaces can still be overridden.
-*Recommendation: (b), with separate interior and exterior schemes. New walls pick up the right color by themselves.*
-
-> **Answer:**
->
-> (b)
+| Q-COLOR-3 How schemes work | (b) By role, with separate interior and exterior schemes |
 
 ---
 
 ## 16. Trim and traditional detail (TRIM)
 
-This section is new, from your answer on trim, your choice of detailed interiors, and your liking for traditional architecture.
+This comes from your answer on trim, your choice of detailed interiors, and your liking for traditional architecture.
 
 - **TRIM-01** [M][A] **Baseboards, casings and crown molding** with a **choice of profiles** and sizes, set for the home and overridable per room.
 - **TRIM-02** [M][D] Trim runs around a room by itself, stopping at doors, cabinets and stairs, with mitered corners.
-- **TRIM-03** [M][D] **Trim styles**: a named set that applies everything together, such as Colonial, Craftsman, Farmhouse and Plain.
-- **TRIM-04** [S][D] **Wall treatments**: chair rail, wainscoting, board and batten, beadboard, picture rail.
-- **TRIM-05** [S][D] **Ceiling treatments**: coffers, trays and beams.
-- **TRIM-06** [S][D] **Exterior trim**: corner boards, frieze and eave moldings, shutters, porch columns, an entry surround with pediment.
+- **TRIM-03** [M][A] **Style presets** that apply everything together: **Modern farmhouse, French country, Craftsman and Colonial**, plus a plain one [D]. French country means steep hipped roofs, arched openings and shutters. A preset sets trim profiles, and suggests door, window and cabinet styles [D]. Anything can be changed afterwards.
+- **TRIM-04** [M][A] **Wall treatments**: chair rail, wainscoting, board and batten, beadboard, picture rail.
+- **TRIM-05** [M][A] **Ceiling treatments**: coffers, trays and beams.
+- **TRIM-06** [M][A] **Exterior trim**: corner boards, frieze and eave moldings, shutters, porch columns, an entry surround with pediment.
 
 ### Decisions: trim
 
@@ -532,20 +431,9 @@ This section is new, from your answer on trim, your choice of detailed interiors
 |---|---|
 | Q-COLOR-2 Trim detail | (b) A choice of profiles |
 | Q-MISC-2 (detail) | Traditional architectural details matter more than modern showiness |
-
-### Round 2 questions: trim
-
-**Q-TRIM-1.** You chose a choice of profiles over full paneling, but also asked for detailed interiors and traditional detail. So how do TRIM-04, 05 and 06 rank for you, and is any of them a **Must for v1**? *Recommendation: exterior trim (06) as a Must, because the colonial depends on it. The other two stay Shoulds.*
-
-> **Answer:**
->
-> all as MUST
-
-**Q-TRIM-2.** Which **house styles** should the presets cover? Suggestions: Colonial, Georgian, Cape Cod, Farmhouse, Craftsman, Victorian. Pick your favorite three or four.
-
-> **Answer:**
->
-> Modern farmhouse, European, Craftsman, Colonial
+| Q-TRIM-1 Wall, ceiling and exterior treatments | All Musts |
+| Q-TRIM-2 House styles | Modern farmhouse, European, Craftsman, Colonial |
+| Q-TRIM-3 What "European" means | French country |
 
 ---
 
@@ -556,12 +444,14 @@ This section is new, from your answer on trim, your choice of detailed interiors
 - **VIEW-03** [M][D] **Interior elevations**: look straight at any wall from inside a room. (Raised from S, because detailed kitchens need it.)
 - **VIEW-04** [M][C] **3-D orbit view** in orthographic or perspective, with the view cube [E].
 - **VIEW-05** [M][D] **Dollhouse** view: roof and upper levels removed, or walls facing you hidden, so you can see in.
-- **VIEW-06** [M][A] **Walk-through** at eye level, your favorite view. Stairs carry you between levels, and doors let you through.
+- **VIEW-06** [M][A] **Walk-through** at eye level, your favorite view. **Click a spot** on the floor to glide there, or walk with the **keyboard** (W A S D or arrows), dragging the pen to look around. A small plan in the corner shows where you are.
 - **VIEW-07** [M][A] **Outside pictures**: eye-level and bird's-eye views of the house on its site, second in your ranking.
 - **VIEW-08** [M][A] Three **3-D looks** to choose from: **clean** (flat colors with visible edges), **shaded** (soft light, shadows and textures) and **sketch** (hand-drawn lines).
 - **VIEW-09** [S][E] Saved views and a section plane.
 - **VIEW-10** [S][D] Sunlight by time of day and season, using the north arrow. (Raised from C, because the shaded look makes it cheap.)
 - **VIEW-11** [M][A] **Editing by view**: draw only in plan. In elevations, move and resize doors, windows and cabinets. In 3-D, select, paint and change properties.
+- **VIEW-12** [M][A] While walking, **walls stop you**, doors open as you approach, and stairs carry you between levels.
+- **VIEW-13** [C][D] A guided tour along a route from §18.
 
 ### Decisions: views
 
@@ -570,81 +460,60 @@ This section is new, from your answer on trim, your choice of detailed interiors
 | Q-VIEW-1 Editing outside the plan | As recommended (VIEW-11) |
 | Q-VIEW-2 Ranking | Walk-through, then outside pictures, then dollhouse |
 | Q-VIEW-3 3-D look | All three, selectable |
-
-### Round 2 questions: views
-
-**Q-VIEW-4.** How would you like to **walk**, with a pen in one hand?
-(a) **Click where to go** on the floor and glide there, dragging to look around.
-(b) **Keyboard walking** (W A S D or arrows) with the other hand, the pen dragging to look.
-(c) Follow a **path drawn on the plan**, like a guided tour.
-*Recommendation: (a) and (b) together, with a small plan in the corner showing where you are. (c) later, using the routes in §18.*
-
-> **Answer:**
->
-> as recommended
-
-**Q-VIEW-5.** While walking, should walls **stop you**, or may you pass through them? *Recommendation: walls stop you, since that makes the flow of the house felt. Doors open as you approach.*
-
-> **Answer:**
->
-> as recommended
+| Q-VIEW-4 Walking | Click where to go, and keyboard walking, with a small plan in the corner |
+| Q-VIEW-5 Walls while walking | They stop you; doors open as you approach |
 
 ---
 
 ## 18. Flow through the house (FLOW)
 
-This section is new. You asked whether there are ways to model "flow". There are several, and rooms, doors and dividers already hold the information they need. Except for FLOW-01, these are suggestions.
+You asked whether there are ways to model "flow". There are several, and you found all of these useful. Rooms, doors and dividers already hold the information they need, and FLOW-02 to 04 share one path-finding engine.
 
 - **FLOW-01** [M][A] Some way to see and judge how people move through the house.
-- **FLOW-02** [S][D] **Routes**: pick a start and an end, and the plan shows the shortest walking path, its length, the doors passed and the tight spots.
-- **FLOW-03** [S][D] **Daily routines**: named lists of stops, such as "groceries: garage → pantry → kitchen", "laundry: bedrooms → laundry → closets", or "guest: front door → living room → powder room". They update as the plan changes, so variants can be compared by total distance.
-- **FLOW-04** [S][D] **Traffic map**: all routines overlaid on the plan. Busy paths show thicker, which reveals a route that cuts through a work area or a private room.
-- **FLOW-05** [S][D] **Room graph**: a bubble diagram of rooms joined by their doors, showing how deep each room lies from the entrance.
-- **FLOW-06** [C][D] **Public and private**: rooms marked public, private or service, tinted in plan, with a hint where guests must cross a private room.
-- **FLOW-07** [C][D] **Sightlines**: what can be seen from a chosen spot, such as the front door.
-- **FLOW-08** [C][D] **Kitchen triangle**: distances between sink, range and refrigerator.
+- **FLOW-02** [M][A] **Routes**: pick a start and an end, and the plan shows the shortest walking path, its length, the doors passed and the tight spots.
+- **FLOW-03** [M][A] **Daily routines**: named lists of stops, such as "groceries: garage → pantry → kitchen", "laundry: bedrooms → laundry → closets", or "guest: front door → living room → powder room". They update as the plan changes, so variants can be compared by total distance.
+- **FLOW-04** [M][A] **Traffic map**: all routines overlaid on the plan. Busy paths show thicker, which reveals a route that cuts through a work area or a private room.
+- **FLOW-05** [C][A] **Room graph**: a bubble diagram of rooms joined by their doors, showing how deep each room lies from the entrance.
+- **FLOW-06** [S][A] **Public and private**: rooms marked public, private or service, tinted in plan, with a hint where guests must cross a private room.
+- **FLOW-07** [C][A] **Sightlines**: what can be seen from a chosen spot, such as the front door.
+- **FLOW-08** [S][A] **Kitchen triangle**: distances between sink, range and refrigerator.
+- **FLOW-09** [W][A] Starting a design from a bubble diagram.
 
-### Round 2 questions: flow
+### Decisions: flow
 
-**Q-FLOW-1.** Which of these is closest to what **you mean** by flow? Please rank FLOW-02 to FLOW-08, or describe something else. *Recommendation: routes, routines and the traffic map (02 to 04) for v1. They share one path-finding engine and answer practical questions.*
-
-> **Answer:**
->
-> All of those would be useful, bubble graph and sightlines as lowest priority
-
-**Q-FLOW-2.** Would you ever **start** a design from a bubble diagram, placing rooms and connections before any walls? *Recommendation: Could, after v1.*
-
-> **Answer:**
->
-> no
+| Question | Decision |
+|---|---|
+| Q-MISC-2 (flow) | Interested in any way to model flow |
+| Q-FLOW-1 Which kinds | All are useful; the room graph and sightlines have the lowest priority |
+| Q-FLOW-2 Starting from a bubble diagram | No |
 
 ---
 
 ## 19. In-law suites (SUITE)
 
-This section is new, from your closing notes.
+This comes from your closing notes in round 1.
 
 - **SUITE-01** [M][A] Homes with an in-law space must be easy to model: **separate entrances, two kitchens, two laundries**, and common spaces that connect to both.
-- **SUITE-02** [M][D] Each room can be assigned to a **suite** (such as "Main" or "In-law") or marked **shared**. The plan can tint rooms by suite.
-- **SUITE-03** [S][D] Floor area by suite, plus the shared area.
-- **SUITE-04** [S][D] Hints for each suite: it has its own entrance, kitchen, bath and laundry, and can reach the common rooms without crossing the other suite.
+- **SUITE-02** [M][A] Each room can be assigned to a **suite** (such as "Main" or "In-law") or marked **shared**. The plan can tint rooms by suite.
+- **SUITE-03** [M][A] Floor area by suite, plus the shared area.
+- **SUITE-04** [M][A] Hints for each suite: it has its own entrance, kitchen, bath and laundry, and can reach the common rooms without crossing the other suite.
 
-### Round 2 questions: suites
+### Decisions: suites
 
-**Q-SUITE-1.** Are SUITE-02 to 04 what you had in mind, or is it enough that nothing prevents two kitchens and two entrances? Do you want anything more, such as step-free access or wider doors for aging in place?
-
-> **Answer:**
->
-> these 4 look good; I will want control over door widths but nothing needs to be automatically wider
+| Question | Decision |
+|---|---|
+| Q-MISC-2 (in-law) | Separate entrances, two kitchens, laundries, and common spaces that connect to both |
+| Q-SUITE-1 Scope | SUITE-01 to 04 as listed. Door widths are under your control, and nothing is widened automatically |
 
 ---
 
 ## 20. Reality hints (HINT)
 
-- **HINT-01** [M][A] Hints appear in the **problems drawer**, never block anything, and select the item when clicked.
+- **HINT-01** [M][A] Hints appear in the **problems drawer**, never block anything, and select the item when clicked. Their aim is to **avoid blunders**. Budgets, lot sizes and target areas are left to you.
 - **HINT-02** [M][D] Each kind of hint can be turned off, as can all of them. A single hint can be dismissed for good.
+- **HINT-03** [C][A] Tongue-in-cheek **"McMansion" hints**, off by default: too many roof peaks on the front, windows in mismatched styles, shutters too narrow to cover their window, columns too thin for their height.
 
-Proposed hints. The limits are rules of thumb for believable houses, not building code.
+The limits below are rules of thumb for believable houses, not building code.
 
 | Hint | When |
 |---|---|
@@ -664,20 +533,8 @@ Proposed hints. The limits are rules of thumb for believable houses, not buildin
 | Question | Decision |
 |---|---|
 | Q-DP-2 Hints or none | Hints |
-
-### Round 2 questions: hints
-
-**Q-HINT-1.** By "realistic constraints", did you mean hints like these, or something more, such as a **lot size**, a **total floor area** or a **budget** to stay within? Strike or add hints as you like. *Recommendation: these hints, plus an optional target floor area shown beside the actual one.*
-
-> **Answer:**
->
-> Yes I meant avoiding blunders along these lines. Budget constraints I will manage myself.
-
-**Q-HINT-2.** Would you enjoy a few tongue-in-cheek **"McMansion" hints**, off by default? For example: too many roof peaks on the front, windows in mismatched styles, shutters too narrow to cover their window, columns too thin for their height. *Recommendation: yes, as a Could. The checks are simple and they serve your taste for traditional proportion.*
-
-> **Answer:**
->
-> yes
+| Q-HINT-1 Realistic constraints | Avoiding blunders like those listed. You manage budgets yourself |
+| Q-HINT-2 "McMansion" hints | Yes |
 
 ---
 
@@ -689,10 +546,12 @@ Proposed hints. The limits are rules of thumb for believable houses, not buildin
 - **DIM-04** [S][D] Manual dimensions, text notes and a measuring tool.
 - **DIM-05** [M][D] Floor area per room, level and building.
 - **DIM-06** [S][A] Optional **full dimension strings** along the outer walls, locating openings and partitions.
-- **OUT-01** [M][A] **Print or export to PNG** a set of floor plans **with elevations**, at a standard scale (e.g. 1/4″ = 1′) or fitted to the page.
+- **OUT-01** [M][A] **Print or export to PNG** a set of floor plans **with elevations**, one drawing per page, at a standard scale (e.g. 1/4″ = 1′) or fitted to the page. You tick the drawings to include and pick the paper size.
 - **OUT-02** [M][A] PNG image of any on-screen view.
 - **OUT-03** [S][D] A simple list of rooms, areas and paint colors.
 - **OUT-04** [W][A] Persistent drawing sheets, SVG and DXF export.
+- **OUT-05** [S][A] A **presentation page** that composes plans and elevations on one large sheet, like an old house-plan catalog.
+- **OUT-06** [M][A] Paper from **Letter and Tabloid** up to **18″ × 24″ and 24″ × 36″** for a copy center. PDFs come from the system's own print-to-PDF, so the app needs no PDF writer. Which print-to-PDF choices accept the large sizes needs checking early [D].
 
 ### Decisions: dimensions and output
 
@@ -700,23 +559,8 @@ Proposed hints. The limits are rules of thumb for believable houses, not buildin
 |---|---|
 | Q-DIM-1 Default dimensions | Room sizes and overall size, with full strings as an option |
 | Q-OUT-1 What you'll do with a design | Print or export plans with elevations as PNG; export on-screen views as PNG |
-
-### Round 2 questions: output
-
-**Q-OUT-2.** How should plans and elevations be arranged?
-(a) **One drawing per page**: each level, then each elevation.
-(b) **A presentation page**, with plans and elevations composed on one large sheet, like an old house-plan catalog.
-*Recommendation: both, (a) first. Tick which drawings to include, and choose the paper size.*
-
-> **Answer:**
->
-> as recommended
-
-**Q-OUT-3.** What is the **largest paper** you can print on? At 1/4″ = 1′, Letter holds a house only about 40 feet wide, and Tabloid about 64.
-
-> **Answer:**
->
-> assume I can take drawings to a copy center if so inclined; I can use Windows to print as PDF for this purpose
+| Q-OUT-2 Arrangement | One drawing per page first, then a presentation page as well |
+| Q-OUT-3 Largest paper | Don't limit it to a home printer: large sheets go to a copy center as PDF, made with the system's print-to-PDF |
 
 ---
 
@@ -761,22 +605,17 @@ Typical US values, used until you change them. You made no corrections in round 
 | **0: Foundation** | A familiar shell | App shell, files, undo, viewports and pen input copied from Emmenwood Designer. A document model with site, buildings, levels and variants. Prove the riskiest geometry: **irregular hip roofs**, roofs meeting roofs, and wall joins at odd angles |
 | **1: Floor plan** | Draw a one-story home | Walls, rooms, dividers, doors, windows, room sizes and areas, size rectangles, copy and mirror, printing. A basic 3-D view in the clean look |
 | **2: Whole house** | Make it a house | Levels, stairs, ceiling shapes, open to below, full roofs with dormers, exterior elevations, dollhouse view, **basic walk-through** |
-| **3: Interiors** | Make it yours | Paint, color schemes, floor finishes, trim profiles, cabinets, fixtures and equipment, interior elevations, suites, first reality hints |
-| **4: Site and finish** | Make it a place | Outbuildings, driveways, landscaping, porches and decks, exterior finishes and trim, shaded and sketch looks, flow, variants, image tracing, remaining hints |
+| **3: Interiors** | Make it yours | Paint, color schemes, floor finishes, trim profiles, wall and ceiling treatments, standard and custom cabinets, fixtures and equipment, interior elevations, suites, first reality hints |
+| **4: Site and finish** | Make it a place | Outbuildings, ground heights, driveways, landscaping, porches and decks, exterior finishes and trim, style presets, shaded and sketch looks, flow, variants, image tracing, remaining hints |
+
+Dormers and a basic walk-through are in Phase 2 because dormers belong with the roof work and walk-through is your favorite view. If Phase 4 has to slip, the sketch look and image tracing go first [A].
 
 ### Decisions: phasing
 
 | Question | Decision |
 |---|---|
 | Q-PHASE-1 Order and v1 | Order is fine; v1 = Phase 4 |
-
-### Round 2 questions: phasing
-
-**Q-PHASE-2.** I moved **dormers** and a basic **walk-through** up from Phase 4 to Phase 2: dormers because they belong with the roof work, and walk-through because it's your favorite view. Phase 4 is now large. Is that all right, or would you move something out of v1? *Recommendation: keep it. If anything slips, let it be the sketch look and image tracing.*
-
-> **Answer:**
->
-> keep it
+| Q-PHASE-2 Size of Phase 4 | Keep it |
 
 ---
 
@@ -794,11 +633,4 @@ These are details I'd settle by following Emmenwood Designer or common practice,
 |---|---|
 | Q-MISC-1 Experience with other programs | Mostly floor plans in free 2-D CAD. Avoided paying for home-modeling software |
 | Q-MISC-2 Missing | Flow (§18), traditional detail (§16), in-law spaces (§19), a whole site with outbuildings (§9) |
-
-### Round 2 questions
-
-**Q-MISC-3.** Did I misread any of your answers, or is anything still missing?
-
-> **Answer:**
->
-> looks good
+| Q-MISC-3 Misread or missing | Looks good |
