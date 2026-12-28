@@ -223,3 +223,35 @@
 .plan-view.traced .plan-floor {
   fill-opacity: 0.12;
 }
+
+/* Size rectangles [FIX-07]. The colors work on both papers. */
+.plan [class*="plan-item-"] {
+  fill: var(--item);
+  fill-opacity: 0.35;
+  stroke: var(--item);
+  stroke-width: 1.5px;
+}
+
+.plan .plan-item-blue {
+  --item: #4a90d9;
+}
+
+.plan .plan-item-green {
+  --item: #4caf7a;
+}
+
+.plan .plan-item-amber {
+  --item: #d99a2b;
+}
+
+.plan .plan-item-rose {
+  --item: #d9627c;
+}
+
+.plan .plan-item-violet {
+  --item: #9a7fd1;
+}
+
+.plan .plan-item-gray {
+  --item: #8c98a8;
+}

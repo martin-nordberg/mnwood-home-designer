@@ -11,6 +11,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["github"]] : [["list"]],
   use: {
+    // A control that is missing fails soon, not at the end of the test's time.
+    actionTimeout: 8000,
     baseURL: "http://localhost:4173",
     // Google Chrome, the target browser; new headless mode supports service workers.
     channel: "chrome",

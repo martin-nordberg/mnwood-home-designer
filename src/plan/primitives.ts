@@ -8,12 +8,13 @@
  */
 
 import { type Dim, levelDims } from "../derive/dimensions.ts";
+import { itemCorners } from "../derive/items.ts";
 import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import type { P2, Segment } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
-import type { Level, WallKind } from "../model/types.ts";
+import type { ItemColor, Level, WallKind } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
-import { dimLines, dimMiddle, manualLine, roomLabel } from "./labels.ts";
+import { dimLines, dimMiddle, itemLabel, manualLine, roomLabel } from "./labels.ts";
 import { openingShapes } from "./openingShapes.ts";
 
 export type PathOp =
@@ -41,7 +42,9 @@ export type PlanStyle =
   | "size"
   | "area"
   | "dim"
-  | "note";
+  | "note"
+  | "item"
+  | `item-${ItemColor}`;
 
 export type Prim = {
   /** Unique in the drawing: the item's own ID, and a part name if it has several. */
@@ -169,6 +172,27 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
         line: (n - (lines.length - 1) / 2) * 1.2,
         scale,
         ...(upright ? { angle: 90 } : {}),
+      });
+    });
+  }
+  for (const [key, i] of Object.entries(level.items)) {
+    const id = `${prefix}item:${key}`;
+    const d = pathData(polygonOps(itemCorners(i)));
+    out.push({ id, layer: "items", style: `item-${i.color}`, kind: "path", d });
+    const label = itemLabel(i, text, dims);
+    const angle = label ? -readableAngle(-label.angle) : 0;
+    label?.lines.forEach((words, n) => {
+      out.push({
+        id: `${id}:${n}`,
+        layer: "items",
+        style: "item",
+        kind: "text",
+        x: i.x,
+        y: i.y,
+        text: words,
+        line: (n - (label.lines.length - 1) / 2) * 1.2,
+        scale: label.scale,
+        ...(angle ? { angle } : {}),
       });
     });
   }

@@ -14,6 +14,7 @@ import {
   type WindowType,
 } from "../../model/types.ts";
 import { WALL_NAMES } from "../properties/labels.ts";
+import { SizeOptions } from "../properties/SizeOptions.tsx";
 
 const KINDS: [DrawKind, string][] = [
   ["auto", "Automatic"],
@@ -31,7 +32,29 @@ export function ToolOptions() {
       <Show when={ui.tool() === "door" || ui.tool() === "window" || ui.tool() === "opening"}>
         <OpeningOptions />
       </Show>
+      <Show when={ui.tool() === "furniture"}>
+        <FurnitureOptions />
+      </Show>
     </>
+  );
+}
+
+/** Which of the common sizes [FIX-07]. */
+function FurnitureOptions() {
+  const { ui } = useContext(SessionContext);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
+    <div class="tool-options" role="group" aria-label="Tool options">
+      <label class="place-pick" title="Or drag a size of your own">
+        <span>Size of</span>
+        <select
+          aria-label="Size of"
+          onChange={(e) => ui.setDrawing({ size: e.currentTarget.value })}
+        >
+          <SizeOptions chosen={ui.drawing().size} />
+        </select>
+      </label>
+    </div>
   );
 }
 

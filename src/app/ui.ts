@@ -24,6 +24,7 @@ export type ToolId =
   /** Putting down a copy. It has no button of its own. */
   | "place"
   | "scaleImage"
+  | "furniture"
   | "measure"
   | "section"
   | "walk";
@@ -42,6 +43,8 @@ export interface Drawing {
   turned: boolean;
   door: DoorType;
   window: WindowType;
+  /** The size rectangle to place: a common size's ID. */
+  size: string;
   /** The next door or window's width, if it isn't the usual one. */
   width?: number;
 }
@@ -159,6 +162,7 @@ export function createUiState(): UiState {
     turned: false,
     door: "hinged",
     window: "doubleHung",
+    size: "king-bed",
   });
   const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);

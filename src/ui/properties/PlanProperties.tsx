@@ -6,6 +6,7 @@ import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import { updateNote } from "../../commands/annotate.ts";
 import { changeDim } from "../../commands/dims.ts";
+import { updateItem } from "../../commands/items.ts";
 import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWall.ts";
 import { flipOpening, type OpeningChange, updateOpening } from "../../commands/openings.ts";
 import { updateRoom } from "../../commands/roomEdits.ts";
@@ -15,12 +16,15 @@ import { deleteItems, updateWall, wallEnds } from "../../commands/walls.ts";
 import { WALL_DEFAULTS } from "../../data/defaults.ts";
 import { HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
 import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
+import { COLOR_NAMES, sizePreset } from "../../data/sizes.ts";
 import { levelDims } from "../../derive/dimensions.ts";
 import { levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
 import { formatAbout, formatArea } from "../../model/format.ts";
 import {
   DOOR_TYPES,
+  ITEM_COLORS,
+  type Item,
   type Opening,
   type OpeningType,
   ROOM_USES,
@@ -33,6 +37,7 @@ import { FLIPS } from "../../tools/openingDrag.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
+import { SizeOptions } from "./SizeOptions.tsx";
 
 type Of<K extends SelItem["kind"]> = Extract<SelItem, { kind: K }>;
 
@@ -487,6 +492,76 @@ export function TracingProperties(props: { item: Of<"tracing"> }) {
               label="Show"
               checked={!t().hidden}
               onChange={(show) => edit.run(updateTracing, change({ hidden: !show }))}
+            />
+          </Row>
+        </Section>
+      )}
+    </Show>
+  );
+}
+
+export function ItemProperties(props: { item: Of<"item"> }) {
+  const edit = useEdit();
+  const { at, level } = useLevel(() => props.item);
+  const item = () => level()?.items[props.item.id];
+  const change = (c: Partial<Item>) =>
+    edit.run(updateItem, { ...at(), id: props.item.id, change: c });
+  return (
+    <Show when={item()}>
+      {(i) => (
+        <Section title="Size rectangle">
+          <Row label="Label">
+            <TextField label="Label" value={i().name} onCommit={(name) => change({ name })} />
+          </Row>
+          <Row label="Size of" hint="Common furniture sizes">
+            <select
+              class="prop-select"
+              aria-label="Common size"
+              onChange={(e) => {
+                const { name, width, depth, color } = sizePreset(e.currentTarget.value);
+                change({ name, width, depth, color });
+              }}
+            >
+              <option value="" selected disabled>
+                Choose…
+              </option>
+              <SizeOptions />
+            </select>
+          </Row>
+          <Row label="Width">
+            <MeasureInput
+              label="Width"
+              kind="opening"
+              slider={false}
+              value={i().width}
+              onCommit={(width) => change({ width })}
+            />
+          </Row>
+          <Row label="Depth">
+            <MeasureInput
+              label="Depth"
+              kind="opening"
+              slider={false}
+              value={i().depth}
+              onCommit={(depth) => change({ depth })}
+            />
+          </Row>
+          <Row label="Turned">
+            <NumberField
+              label="Turned"
+              value={i().angle}
+              min={-360}
+              max={360}
+              unit="°"
+              onCommit={(angle) => change({ angle })}
+            />
+          </Row>
+          <Row label="Color">
+            <Choice
+              label="Color"
+              value={i().color}
+              options={ITEM_COLORS.map((c) => ({ value: c, label: COLOR_NAMES[c] }))}
+              onChange={(color) => change({ color })}
             />
           </Row>
         </Section>

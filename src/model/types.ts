@@ -17,6 +17,7 @@ export type OpeningId = Id;
 export type DimId = Id;
 export type NoteId = Id;
 export type AssetId = Id;
+export type ItemId = Id;
 
 export interface MnhdFile {
   format: "mnhd";
@@ -97,6 +98,24 @@ export interface Level {
   dims: DimStore;
   notes: Record<NoteId, Note>;
   tracing?: TracingImage;
+  items: Record<ItemId, Item>;
+}
+
+export const ITEM_COLORS = ["blue", "green", "amber", "rose", "violet", "gray"] as const;
+export type ItemColor = (typeof ITEM_COLORS)[number];
+
+/** A size rectangle: stands for furniture in the plan, and nowhere else [FIX-07]. */
+export interface Item {
+  type: "size";
+  name: string;
+  /** Its middle. */
+  x: number;
+  y: number;
+  /** Degrees counter-clockwise. At 0 its back is up on the plan. */
+  angle: number;
+  width: number;
+  depth: number;
+  color: ItemColor;
 }
 
 /** A picture under the plan, to draw over [FILE-07]. */

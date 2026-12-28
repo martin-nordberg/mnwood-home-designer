@@ -8,6 +8,7 @@ import type {
   BuildingId,
   Design,
   DimId,
+  ItemId,
   Level,
   LevelId,
   NodeId,
@@ -299,17 +300,25 @@ export const updateWall = defineCommand<
 });
 
 export const deleteItems = defineCommand<
-  At & { walls?: WallId[]; openings?: OpeningId[]; dims?: DimId[]; notes?: NoteId[] }
+  At & {
+    walls?: WallId[];
+    openings?: OpeningId[];
+    dims?: DimId[];
+    notes?: NoteId[];
+    items?: ItemId[];
+  }
 >({
   id: "plan.delete",
   label: (a) => {
-    const drawn = (a.dims?.length ?? 0) + (a.notes?.length ?? 0);
+    const drawn = (a.dims?.length ?? 0) + (a.notes?.length ?? 0) + (a.items?.length ?? 0);
     if (drawn)
       return a.walls?.length || a.openings?.length || drawn > 1
         ? "Delete items"
-        : a.notes?.length
-          ? "Delete note"
-          : "Delete dimension";
+        : a.items?.length
+          ? "Delete size rectangle"
+          : a.notes?.length
+            ? "Delete note"
+            : "Delete dimension";
     const [w, o] = [a.walls?.length ?? 0, a.openings?.length ?? 0];
     if (w && o) return "Delete items";
     return w
@@ -327,6 +336,7 @@ export const deleteItems = defineCommand<
     for (const id of a.openings ?? []) delete level.openings[id];
     for (const id of a.dims ?? []) delete level.dims.manual[id];
     for (const id of a.notes ?? []) delete level.notes[id];
+    for (const id of a.items ?? []) delete level.items[id];
     if (!a.walls?.length) return;
     for (const id of a.walls) delete level.walls[id];
     settle(level, was, ctx);

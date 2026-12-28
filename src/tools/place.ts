@@ -7,9 +7,11 @@ import { createSignal } from "solid-js";
 import type { SelItem } from "../app/selection.ts";
 import type { Session } from "../app/session.ts";
 import { type Clip, clipBounds, type Placing, pasteClip, placeClip } from "../commands/clip.ts";
+import { itemCorners } from "../derive/items.ts";
 import { onWall, toWall, wallAxes } from "../derive/openings.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, Opening, Wall } from "../model/types.ts";
+import { pathData, polygonOps } from "../plan/primitives.ts";
 import { roundTo } from "../plan/snap.ts";
 import { hostAt, placeAlong } from "./opening.ts";
 import { here, run, segment } from "./shared.ts";
@@ -90,7 +92,13 @@ export function placeTool(session: Session): Tool {
   const put = (clip: Clip) => {
     const h = here(session);
     if (!h || !held) return;
-    if (!clip.walls.length && !clip.openings.length && !clip.notes.length && !clip.dims.length)
+    if (
+      !clip.walls.length &&
+      !clip.openings.length &&
+      !clip.notes.length &&
+      !clip.dims.length &&
+      !clip.items.length
+    )
       return;
     if (!run(session, pasteClip, { ...h.at, clip, label: held.label })) return;
     const level = here(session)?.level;
@@ -99,7 +107,7 @@ export function placeTool(session: Session): Tool {
       return;
     }
     if (level) {
-      const fresh = <K extends "room" | "wall" | "opening" | "note" | "manual">(
+      const fresh = <K extends "room" | "wall" | "opening" | "note" | "manual" | "item">(
         kind: K,
         now: object,
         before: object,
@@ -115,6 +123,7 @@ export function placeTool(session: Session): Tool {
               ...fresh("wall", level.walls, h.level.walls),
               ...(clip.walls.length ? [] : fresh("opening", level.openings, h.level.openings)),
               ...fresh("note", level.notes, h.level.notes),
+              ...fresh("item", level.items, h.level.items),
               ...fresh("manual", level.dims.manual, h.level.dims.manual),
             ],
       );
@@ -161,6 +170,13 @@ export function placeTool(session: Session): Tool {
             style: "outline",
           };
         }),
+        ...c.items.map(
+          (i): Shape => ({
+            kind: "path",
+            d: pathData(polygonOps(itemCorners(i))),
+            style: "ghost",
+          }),
+        ),
         ...c.notes.map((n): Shape => ({ kind: "label", at: [n.x, n.y], text: n.text })),
         ...c.dims.map((d): Shape => ({ kind: "path", d: segment(d.a, d.b), style: "measure" })),
       ];

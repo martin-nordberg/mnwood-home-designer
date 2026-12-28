@@ -8,6 +8,7 @@ import { type Accessor, createMemo, createSignal } from "solid-js";
 import type {
   BuildingId,
   DimId,
+  ItemId,
   LevelId,
   NoteId,
   OpeningId,
@@ -28,6 +29,7 @@ export type SelItem =
   /** One of the user's own. */
   | { kind: "manual"; building: BuildingId; level: LevelId; id: DimId }
   | { kind: "note"; building: BuildingId; level: LevelId; id: NoteId }
+  | { kind: "item"; building: BuildingId; level: LevelId; id: ItemId }
   | { kind: "tracing"; building: BuildingId; level: LevelId };
 
 export const selKey = (s: SelItem): string =>
@@ -49,6 +51,7 @@ function exists(v: Variant, s: SelItem): boolean {
     opening: level?.openings,
     manual: level?.dims.manual,
     note: level?.notes,
+    item: level?.items,
   }[s.kind];
   return !!group?.[s.id];
 }

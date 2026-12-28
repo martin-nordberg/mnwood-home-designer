@@ -36,6 +36,7 @@ const KINDS = {
   wall: "walls",
   opening: "openings",
   note: "notes",
+  item: "items",
   manual: "dims",
 } as const;
 

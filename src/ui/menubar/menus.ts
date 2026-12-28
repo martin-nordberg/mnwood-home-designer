@@ -84,6 +84,7 @@ export const MENUS: MenuDef[] = [
       "tool.cabinet",
       "tool.roof",
       "tool.dimension",
+      "tool.furniture",
       "tool.note",
       "insert.tracing",
       "#Levels",

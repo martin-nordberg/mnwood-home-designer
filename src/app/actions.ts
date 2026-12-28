@@ -7,6 +7,7 @@
 import { type Accessor, createSignal } from "solid-js";
 import { ownWalls } from "../commands/clip.ts";
 import { changeDim, restoreDims } from "../commands/dims.ts";
+import { updateItem } from "../commands/items.ts";
 import { updateRoom } from "../commands/roomEdits.ts";
 import {
   addBuilding,
@@ -84,6 +85,7 @@ const TOOLS: [ToolId, string, string?][] = [
   ["opening", "Opening"],
   ["stairs", "Stairs", "A"],
   ["cabinet", "Cabinet run", "C"],
+  ["furniture", "Size rectangle", "U"],
   ["roof", "Roof"],
   ["paint", "Paint", "K"],
   ["dimension", "Dimension", "E"],
@@ -288,7 +290,7 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   };
   const nameable = () => {
     const s = selection.one();
-    return s?.kind === "room" || s?.kind === "note" ? s : structural();
+    return s?.kind === "room" || s?.kind === "note" || s?.kind === "item" ? s : structural();
   };
   bind("edit.rename", {
     run: () => {
@@ -337,7 +339,11 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       const standing = selection
         .items()
         .flatMap((s) =>
-          s.kind === "wall" || s.kind === "opening" || s.kind === "manual" || s.kind === "note"
+          s.kind === "wall" ||
+          s.kind === "opening" ||
+          s.kind === "manual" ||
+          s.kind === "note" ||
+          s.kind === "item"
             ? [s]
             : [],
         );
@@ -353,6 +359,7 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
           openings: ids("opening"),
           dims: ids("manual"),
           notes: ids("note"),
+          items: ids("item"),
         };
         return report(store.dispatch(deleteItems, args));
       }
@@ -380,7 +387,7 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       selection
         .items()
         .some((s) =>
-          ["room", "wall", "opening", "dim", "manual", "note", "tracing"].includes(s.kind),
+          ["room", "wall", "opening", "dim", "manual", "note", "item", "tracing"].includes(s.kind),
         ),
   });
   bind("edit.preferences", {
@@ -577,6 +584,11 @@ export function renameItem(
   const { building, level, id } = item;
   if (item.kind === "room" && level && id) {
     const r = store.dispatch(updateRoom, { building, level, id, name: text });
+    if (!r.ok) ui.notify(r.error, "error");
+    return;
+  }
+  if (item.kind === "item" && level && id) {
+    const r = store.dispatch(updateItem, { building, level, id, change: { name: text } });
     if (!r.ok) ui.notify(r.error, "error");
     return;
   }

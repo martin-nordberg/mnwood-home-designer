@@ -7,6 +7,7 @@
 import { createSignal } from "solid-js";
 import { type SelItem, selKey } from "../app/selection.ts";
 import type { Session } from "../app/session.ts";
+import { updateItem } from "../commands/items.ts";
 import { moveWall } from "../commands/moveWall.ts";
 import { setDim } from "../commands/setDim.ts";
 import { type At, against, wallEnds } from "../commands/walls.ts";
@@ -18,6 +19,7 @@ import { labelAt, type PlanItem } from "../plan/pick.ts";
 import { roundTo, stepFor } from "../plan/snap.ts";
 import { onTracing } from "../plan/tracing.ts";
 import { moveDim, moveLabel, moveManual, moveNote, moveTracing } from "./dimDrag.ts";
+import { itemHandles, moveItem, resizeItem } from "./furniture.ts";
 import { gapShapes } from "./opening.ts";
 import {
   FLIPS,
@@ -96,6 +98,15 @@ export function selectTool(session: Session): Tool {
         : undefined;
     return h && s?.kind === "opening" && o ? { ...h, id: s.id, o } : undefined;
   };
+  /** The only thing selected, if it's a size rectangle on this level. */
+  const chosenItem = () => {
+    const h = here(session);
+    const s = selection.one();
+    if (!h || s?.kind !== "item" || s.level !== h.at.level || s.building !== h.at.building)
+      return undefined;
+    const i = h.level.items[s.id];
+    return i && { ...h, id: s.id, i };
+  };
   /** The only thing selected, if it's a dimension that shows. */
   const chosenDim = () => {
     const h = here(session);
@@ -107,7 +118,8 @@ export function selectTool(session: Session): Tool {
   };
   const handles = () => {
     const c = chosen();
-    return c ? openingHandles(c.level, c.o) : [];
+    const i = chosenItem();
+    return c ? openingHandles(c.level, c.o) : i ? itemHandles(i.i) : [];
   };
 
   const preview = (d: WallDrag, by: number) => {
@@ -129,9 +141,11 @@ export function selectTool(session: Session): Tool {
           : "Ctrl: only this wall. Shift: no snapping. Esc: put it back"
         : chosen()
           ? "Drag it along the wall, or a jamb to resize it. X: flip"
-          : chosenDim()
-            ? "Type a new size, or click it again. Drag it to move it. Delete hides it"
-            : "",
+          : chosenItem()
+            ? "Drag it, or a side to resize it. R: turn"
+            : chosenDim()
+              ? "Type a new size, or click it again. Drag it to move it. Delete hides it"
+              : "",
     highlights: true,
     onDown(p) {
       pressed = { item: p.hit(), p: p.p, handle: handleAt(handles(), p) };
@@ -143,7 +157,13 @@ export function selectTool(session: Session): Tool {
         const c = chosen();
         if (c && handle >= 0 && handle < 2)
           sliding = resizeOpening(session, h.at, h.level, c.id, handle ? 1 : -1);
-        else if (item?.kind === "opening") {
+        else if (chosenItem() && handle >= 0) {
+          const i = chosenItem();
+          if (i) sliding = resizeItem(session, i.at, i.level, i.id, handle);
+        } else if (item?.kind === "item") {
+          sliding = moveItem(session, h.at, h.level, item.id, pressed.p);
+          selection.set([{ kind: "item", ...h.at, id: item.id }]);
+        } else if (item?.kind === "opening") {
           sliding = slideOpening(session, h.at, h.level, item.id, pressed.p);
           selection.set([{ kind: "opening", ...h.at, id: item.id }]);
         } else if (item?.kind === "dim") {
@@ -233,6 +253,17 @@ export function selectTool(session: Session): Tool {
         if (what) flip(session, c.at, c.id, what);
         return !!what;
       }
+      const i = chosenItem();
+      if (i && !dragging() && (e.key === "r" || e.key === "R")) {
+        const change = { angle: i.i.angle + (e.key === "R" ? -90 : 90) };
+        run(session, updateItem, {
+          ...i.at,
+          id: i.id,
+          change,
+          label: `Turn ${i.i.name.toLowerCase()}`,
+        });
+        return true;
+      }
       if (e.key !== "Escape" || !(drag || sliding)) return false;
       store.cancel();
       finish();
@@ -265,6 +296,8 @@ export function selectTool(session: Session): Tool {
       if (dragging() && sliding && !c) return [];
       if (c && (!dragging() || sliding))
         return dragging() ? gapShapes(c.level, c.o) : openingHandles(c.level, c.o);
+      const i = chosenItem();
+      if (i && !dragging()) return itemHandles(i.i);
       const d = dragging() ? drag : undefined;
       const level = d ? here(session)?.level : undefined;
       if (!d || !level?.walls[d.id]) return [];

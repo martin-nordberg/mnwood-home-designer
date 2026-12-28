@@ -6,12 +6,15 @@
 
 import { original } from "immer";
 import * as v from "valibot";
+import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { onWall, openingAxes, toWall, wallAxes } from "../derive/openings.ts";
 import type { P2 } from "../derive/wallGraph.ts";
-import { note, num, opening, room, wall } from "../model/schema.ts";
+import { item, note, num, opening, room, wall } from "../model/schema.ts";
 import type {
   DimId,
+  Item,
+  ItemId,
   Level,
   ManualDim,
   Note,
@@ -37,6 +40,7 @@ const clipSchema = v.object({
   openings: v.array(v.object({ item: opening, at: point, u: point })),
   rooms: v.array(room),
   notes: v.array(note),
+  items: v.optional(v.array(item), []),
   dims: v.array(v.object({ a: point, b: point, off: num })),
 });
 
@@ -46,6 +50,7 @@ export interface Clip {
   openings: { item: Opening; at: P2; u: P2 }[];
   rooms: Room[];
   notes: Note[];
+  items: Item[];
   dims: { a: P2; b: P2; off: number }[];
 }
 
@@ -54,6 +59,7 @@ export interface Copied {
   walls?: readonly WallId[];
   openings?: readonly OpeningId[];
   notes?: readonly NoteId[];
+  items?: readonly ItemId[];
   dims?: readonly DimId[];
 }
 
@@ -91,6 +97,7 @@ export function copyItems(level: Level, ids: Copied): Clip | undefined {
     openings: [],
     rooms: [],
     notes: [],
+    items: [],
     dims: [],
   };
   for (const [id, [from, to]] of parts) {
@@ -109,6 +116,7 @@ export function copyItems(level: Level, ids: Copied): Clip | undefined {
   }
   for (const id of ids.rooms ?? []) if (level.rooms[id]) clip.rooms.push(level.rooms[id]);
   for (const id of ids.notes ?? []) if (level.notes[id]) clip.notes.push(level.notes[id]);
+  for (const id of ids.items ?? []) if (level.items[id]) clip.items.push(level.items[id]);
   for (const id of ids.dims ?? []) {
     const d = level.dims.manual[id];
     if (d) clip.dims.push({ a: [d.a.x, d.a.y], b: [d.b.x, d.b.y], off: d.off });
@@ -119,9 +127,12 @@ export function copyItems(level: Level, ids: Copied): Clip | undefined {
     if (!area) continue;
     for (const [n, x] of Object.entries(level.notes))
       if (!ids.notes?.includes(n) && inArea([x.x, x.y], area)) clip.notes.push(x);
+    for (const [n, x] of Object.entries(level.items))
+      if (!ids.items?.includes(n) && inArea([x.x, x.y], area)) clip.items.push(x);
   }
-  const { walls, openings, notes, dims } = clip;
-  return walls.length + openings.length + notes.length + dims.length ? clip : undefined;
+  const { walls, openings, notes, dims, items } = clip;
+  const count = walls.length + openings.length + notes.length + dims.length + items.length;
+  return count ? clip : undefined;
 }
 
 /** The corners of the space it takes. */
@@ -130,6 +141,7 @@ export function clipBounds(c: Clip): { min: P2; max: P2 } {
     ...c.walls.flatMap((w) => [w.a, w.b]),
     ...c.openings.map((o) => o.at),
     ...c.notes.map((n): P2 => [n.x, n.y]),
+    ...c.items.flatMap(itemCorners),
     ...c.dims.flatMap((d) => [d.a, d.b]),
   ];
   const xs = all.map((p) => p[0]);
@@ -180,6 +192,10 @@ export function placeClip(c: Clip, { dx, dy, mirror = false, turns = 0 }: Placin
     })),
     rooms: c.rooms.map((r) => ({ ...r, seed: at(r.seed) })),
     notes: c.notes.map(at),
+    items: c.items.map((i) => ({
+      ...at(i),
+      angle: ((((mirror ? -i.angle : i.angle) + turns * 90) % 360) + 360) % 360,
+    })),
     dims: c.dims.map((d) => ({ a: go(d.a), b: go(d.b), off: mirror ? -d.off : d.off })),
   };
 }
@@ -193,6 +209,7 @@ export const pasteClip = defineCommand<At & { clip: Clip; label?: string }>({
     const was = original(level) as Level;
     for (const w of clip.walls) addLine(level, w, ctx);
     for (const n of clip.notes) level.notes[ctx.newId()] = { ...n };
+    for (const i of clip.items) level.items[ctx.newId()] = { ...i };
     for (const d of clip.dims) {
       const dim: ManualDim = {
         a: { x: d.a[0], y: d.a[1] },

@@ -21,6 +21,7 @@ import { Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.
 import { BUILDING_NAMES } from "./labels.ts";
 import {
   DimProperties,
+  ItemProperties,
   ManualDimProperties,
   NoteProperties,
   OpeningProperties,
@@ -66,6 +67,9 @@ export function PropertiesPane() {
         </Match>
         <Match when={one("tracing")}>
           {(s) => <TracingProperties item={s() as Extract<SelItem, { kind: "tracing" }>} />}
+        </Match>
+        <Match when={one("item")}>
+          {(s) => <ItemProperties item={s() as Extract<SelItem, { kind: "item" }>} />}
         </Match>
         <Match when={one("note")}>
           {(s) => <NoteProperties item={s() as Extract<SelItem, { kind: "note" }>} />}

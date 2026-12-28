@@ -177,3 +177,18 @@ test("a picture under the plan is scaled by a known length [FILE-07]", async ({ 
   // Twice as large as it came in: 60 ft wide became 120.
   await expect(image).toHaveAttribute("transform", /scale\(2\.8/);
 });
+
+test("size rectangles come in common sizes [FIX-07]", async ({ page }) => {
+  const plan = await openPlan(page);
+  await page.keyboard.press("o");
+  await plan.drag([0, 0], [20, 15]);
+  await page.keyboard.press("u");
+  await page.getByLabel("Size of").selectOption({ label: 'Queen bed, 60" × 80"' });
+  await plan.click(8, 11);
+  await expect(page.locator(".plan-item-blue")).toHaveCount(1);
+  await expect(page.locator(".plan-item").first()).toHaveText("Queen bed");
+  await page.getByLabel("Common size").selectOption({ label: 'Twin bed, 38" × 75"' });
+  await expect(page.locator(".plan-item").first()).toHaveText("Twin bed");
+  await page.getByLabel("Color").selectOption("rose");
+  await expect(page.locator(".plan-item-rose")).toHaveCount(1);
+});

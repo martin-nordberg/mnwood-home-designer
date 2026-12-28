@@ -59,6 +59,7 @@ const paths: Record<string, JSX.Element> = {
     </>
   ),
   dimension: <path d="M3 6v8M17 6v8M3 10h14M3 10l3-2M3 10l3 2M17 10l-3-2M17 10l-3 2" />,
+  furniture: <path d="M3 5h14v11H3zM3 8.5h14M10 5v3.5" />,
   note: <path d="M4 3h12v9l-4 5H4zM12 17v-5h4M7 7h6M7 10h4" />,
   measure: <path d="M2 13l11-11 5 5-11 11zM6 9l2 2M8.5 6.5l1.5 1.5M11 4l2 2" />,
   dims: <path d="M3 15h14M3 12v6M17 12v6M6 15l-3 0M5 3h10l-3 3M15 3l-3-3" />,

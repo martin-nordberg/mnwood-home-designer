@@ -5,8 +5,8 @@ import { roomSize } from "../derive/dimensions.ts";
 import { inArea } from "../derive/levelGraph.ts";
 import { acrossRoom } from "../derive/roomSides.ts";
 import type { P2, RoomArea, WallGraph } from "../derive/wallGraph.ts";
-import { formatAbout, formatArea } from "../model/format.ts";
-import type { DimChange, ManualDim, Note, Room } from "../model/types.ts";
+import { formatAbout, formatArea, formatLength } from "../model/format.ts";
+import type { DimChange, Item, ManualDim, Note, Room } from "../model/types.ts";
 
 export type LabelPart = "name" | "size" | "area";
 
@@ -144,4 +144,39 @@ export function noteBox(n: Note, text: number): { width: number; height: number 
     width: Math.max(2, ...lines.map((l) => l.length)) * LETTER * text,
     height: lines.length * LINE * text,
   };
+}
+
+export const itemSize = (i: Pick<Item, "width" | "depth">) =>
+  `${formatLength(i.width, "inches")} × ${formatLength(i.depth, "inches")}`;
+
+/**
+ * What fits on a size rectangle: its name and size, or less. A name on two lines saves width.
+ * The text runs along the longer side if it has to.
+ */
+export function itemLabel(
+  i: Item,
+  text: number,
+  sizes: boolean,
+): { lines: string[]; scale: number; angle: number } | undefined {
+  const name = i.name.trim();
+  const words = name.split(/\s+/);
+  const half = Math.ceil(words.length / 2);
+  const broken =
+    words.length > 1 ? [words.slice(0, half).join(" "), words.slice(half).join(" ")] : [name];
+  const size = itemSize(i);
+  const choices = [
+    ...(sizes ? [[name, size].filter(Boolean), [...broken, size].filter(Boolean)] : []),
+    ...(name ? [[name], broken] : []),
+  ];
+  for (const lines of choices)
+    for (const scale of [0.85, 0.7])
+      for (const [wide, high, angle] of [
+        [i.width, i.depth, i.angle],
+        [i.depth, i.width, i.angle + 90],
+      ] as const) {
+        const long = Math.max(...lines.map((l) => l.length)) * LETTER * text * scale;
+        if (long < wide && lines.length * LINE * text * scale < high)
+          return { lines, scale, angle: angle % 360 };
+      }
+  return undefined;
 }

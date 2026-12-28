@@ -4,10 +4,11 @@
  */
 
 import type { Dim } from "../derive/dimensions.ts";
+import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openingOutline } from "../derive/openings.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
-import type { DimId, Level, NoteId, OpeningId, RoomId, WallId } from "../model/types.ts";
+import type { DimId, ItemId, Level, NoteId, OpeningId, RoomId, WallId } from "../model/types.ts";
 import { dimMiddle, labelBox, labelKey, manualLine, noteBox, roomLabel } from "./labels.ts";
 import { pathData, polygonOps } from "./primitives.ts";
 
@@ -17,7 +18,8 @@ export type PlanItem =
   | { kind: "room"; id: RoomId }
   | { kind: "dim"; id: string }
   | { kind: "manual"; id: DimId }
-  | { kind: "note"; id: NoteId };
+  | { kind: "note"; id: NoteId }
+  | { kind: "item"; id: ItemId };
 
 /** From a point to a line between two others. */
 export function distanceTo(p: P2, a: P2, b: P2): number {
@@ -113,6 +115,9 @@ export function pickPlan(
   if (opening) return { kind: "opening", id: opening };
   const wall = wallAt(level, p, tolerance);
   if (wall) return { kind: "wall", id: wall };
+  // The last one drawn is on top.
+  const item = Object.entries(level.items).findLast(([, i]) => inPolygon(p, itemCorners(i)));
+  if (item) return { kind: "item", id: item[0] };
   const room = roomAt(level, p);
   return room === undefined ? undefined : { kind: "room", id: room };
 }
@@ -137,6 +142,10 @@ export function itemPath(
         [n.x - w, n.y + h],
       ]),
     );
+  }
+  if (item.kind === "item") {
+    const i = level.items[item.id];
+    return i ? pathData(polygonOps(itemCorners(i))) : "";
   }
   if (item.kind === "manual") {
     const d = level.dims.manual[item.id];
@@ -205,6 +214,10 @@ export function itemPoints(level: Level, item: PlanItem, dims: readonly Dim[]): 
       const d = level.dims.manual[item.id];
       const l = d && manualLine(d);
       return l ? [l.a, l.b, ...l.from] : [];
+    }
+    case "item": {
+      const i = level.items[item.id];
+      return i ? itemCorners(i) : [];
     }
     case "note": {
       const n = level.notes[item.id];

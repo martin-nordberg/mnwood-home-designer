@@ -2,7 +2,14 @@
 /** Valibot schema for the .mnhd format. */
 
 import * as v from "valibot";
-import { BUILDING_KINDS, type MnhdFile, OPENING_TYPES, ROOM_USES, WALL_KINDS } from "./types.ts";
+import {
+  BUILDING_KINDS,
+  ITEM_COLORS,
+  type MnhdFile,
+  OPENING_TYPES,
+  ROOM_USES,
+  WALL_KINDS,
+} from "./types.ts";
 
 export const MEDIA_TYPE = "application/vnd.emmenwood.mnhd+json";
 export const EXTENSION = ".mnhd";
@@ -42,6 +49,17 @@ export const opening = v.object({
   type: v.picklist(OPENING_TYPES),
   hinge: v.picklist(["start", "end"]),
   swing: v.picklist(["left", "right"]),
+});
+
+export const item = v.object({
+  type: v.literal("size"),
+  name: v.string(),
+  x: num,
+  y: num,
+  angle: num,
+  width: positive,
+  depth: positive,
+  color: v.picklist(ITEM_COLORS),
 });
 
 const tracing = v.object({
@@ -86,6 +104,7 @@ const level = v.pipe(
     dims: v.optional(dims, { changes: {}, manual: {} }),
     notes: v.optional(v.record(id, note), {}),
     tracing: v.optional(tracing),
+    items: v.optional(v.record(id, item), {}),
   }),
   v.check(
     (l) => Object.values(l.walls).every((w) => l.nodes[w.a] && l.nodes[w.b]),

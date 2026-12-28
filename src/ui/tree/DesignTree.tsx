@@ -52,6 +52,7 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
   const rooms = () => Object.keys(level()?.rooms ?? {});
   const walls = () => Object.keys(level()?.walls ?? {});
   const openings = () => Object.keys(level()?.openings ?? {});
+  const items = () => Object.keys(level()?.items ?? {});
   const openingName = (id: string, i: number) => {
     const type = level()?.openings[id]?.type;
     return type ? `${openingKind(type).name} ${i + 1}` : "";
@@ -66,7 +67,13 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
       name={level()?.name ?? ""}
       current={place().levelId === props.id}
       rename
-      count={(level()?.tracing ? 1 : 0) + rooms().length + walls().length + openings().length}
+      count={
+        (level()?.tracing ? 1 : 0) +
+        rooms().length +
+        walls().length +
+        openings().length +
+        items().length
+      }
     >
       <Show when={level()?.tracing}>
         <Row item={{ kind: "tracing", ...at() }} name="Tracing image" />
@@ -85,6 +92,15 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
       </For>
       <For each={openings()}>
         {(id, i) => <Row item={{ kind: "opening", ...at(), id }} name={openingName(id, i())} />}
+      </For>
+      <For each={items()}>
+        {(id) => (
+          <Row
+            item={{ kind: "item", ...at(), id }}
+            name={level()?.items[id]?.name || "Size rectangle"}
+            rename
+          />
+        )}
       </For>
     </Row>
   );
