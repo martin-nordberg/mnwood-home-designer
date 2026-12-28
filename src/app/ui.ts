@@ -21,6 +21,8 @@ export type ToolId =
   | "paint"
   | "dimension"
   | "note"
+  /** Putting down a copy. It has no button of its own. */
+  | "place"
   | "measure"
   | "section"
   | "walk";

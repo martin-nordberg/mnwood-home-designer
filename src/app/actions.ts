@@ -5,6 +5,7 @@
  */
 
 import { type Accessor, createSignal } from "solid-js";
+import { ownWalls } from "../commands/clip.ts";
 import { changeDim, restoreDims } from "../commands/dims.ts";
 import { updateRoom } from "../commands/roomEdits.ts";
 import {
@@ -105,6 +106,16 @@ const DEFS: Def[] = [
   { id: "edit.undo", label: "Undo", shortcut: "Ctrl+Z" },
   { id: "edit.redo", label: "Redo", shortcut: "Ctrl+Y" },
   { id: "edit.redo2", label: "Redo", shortcut: "Ctrl+Shift+Z" },
+  { id: "edit.cut", label: "Cut", shortcut: "Ctrl+X" },
+  { id: "edit.copy", label: "Copy", shortcut: "Ctrl+C" },
+  { id: "edit.paste", label: "Paste", shortcut: "Ctrl+V" },
+  {
+    id: "edit.duplicate",
+    label: "Duplicate",
+    shortcut: "Ctrl+D",
+    hint: "A copy of its own, which you place with a click",
+  },
+  { id: "edit.mirror", label: "Mirrored copy", shortcut: "Ctrl+Shift+D" },
   { id: "edit.rename", label: "Rename", shortcut: "F2" },
   { id: "edit.delete", label: "Delete", shortcut: "Delete" },
   { id: "edit.preferences", label: "Preferences…" },
@@ -282,6 +293,21 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
     },
     enabled: () => !!nameable(),
   });
+  const { clipboard } = session;
+  bind("edit.copy", { run: () => clipboard.copy(), enabled: clipboard.canCopy });
+  bind("edit.cut", {
+    run: () => clipboard.cut(),
+    enabled: () => clipboard.canCopy() && !selection.items().some((s) => s.kind === "room"),
+  });
+  bind("edit.paste", {
+    run: () =>
+      void clipboard.pasteFromSystem().then((ok) => {
+        if (!ok) ui.notify("There's nothing on the clipboard to paste here.");
+      }),
+    enabled: () => !!place().level,
+  });
+  bind("edit.duplicate", { run: () => clipboard.duplicate(), enabled: clipboard.canCopy });
+  bind("edit.mirror", { run: () => clipboard.duplicate(true), enabled: clipboard.canCopy });
   bind("edit.delete", {
     run: () => {
       const dims = selection.items().filter((s) => s.kind === "dim");
@@ -313,6 +339,20 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
         };
         return report(store.dispatch(deleteItems, args));
       }
+      const rooms = selection.items().filter((s) => s.kind === "room");
+      const [room] = rooms;
+      if (room) {
+        const { building, level } = room;
+        const l = place().variant.buildings[building]?.levels[level];
+        const walls = l ? rooms.flatMap((r) => (r.level === level ? ownWalls(l, r.id) : [])) : [];
+        if (walls.length)
+          return report(
+            store.dispatch(deleteItems, { building, level, walls: [...new Set(walls)] }),
+          );
+        return ui.notify(
+          "Its walls belong to other rooms too. Delete a wall to join it with the room next to it.",
+        );
+      }
       const s = structural();
       if (s?.kind === "building") report(store.dispatch(deleteBuilding, { id: s.building }));
       if (s?.kind === "level")
@@ -320,7 +360,9 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
     },
     enabled: () =>
       !!structural() ||
-      selection.items().some((s) => ["wall", "opening", "dim", "manual", "note"].includes(s.kind)),
+      selection
+        .items()
+        .some((s) => ["room", "wall", "opening", "dim", "manual", "note"].includes(s.kind)),
   });
   bind("edit.preferences", {
     // Loaded on demand: the form is UI, and this module also runs in unit tests.

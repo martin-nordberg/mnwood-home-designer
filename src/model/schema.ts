@@ -9,12 +9,12 @@ export const EXTENSION = ".mnhd";
 /** Goes up with every change that needs a migration. */
 export const FORMAT_VERSION = 1;
 
-const num = v.pipe(v.number(), v.finite());
+export const num = v.pipe(v.number(), v.finite());
 const nonNeg = v.pipe(num, v.minValue(0));
-const positive = v.pipe(num, v.gtValue(0));
+export const positive = v.pipe(num, v.gtValue(0));
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
 
-const wall = v.object({
+export const wall = v.object({
   a: id,
   b: id,
   kind: v.picklist(WALL_KINDS),
@@ -23,7 +23,7 @@ const wall = v.object({
   line: v.picklist(["left", "center", "right"]),
 });
 
-const room = v.object({
+export const room = v.object({
   seed: v.object({ x: num, y: num }),
   name: v.string(),
   use: v.picklist(ROOM_USES),
@@ -33,7 +33,7 @@ const room = v.object({
   openToBelow: v.boolean(),
 });
 
-const opening = v.object({
+export const opening = v.object({
   host: v.object({ wall: id }),
   at: num,
   width: positive,
@@ -45,7 +45,7 @@ const opening = v.object({
 });
 
 const dimPoint = v.object({ x: num, y: num, wall: v.optional(id) });
-const note = v.object({ x: num, y: num, text: v.string() });
+export const note = v.object({ x: num, y: num, text: v.string() });
 
 const dims = v.object({
   manual: v.optional(v.record(id, v.object({ a: dimPoint, b: dimPoint, off: num })), {}),

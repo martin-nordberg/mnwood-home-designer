@@ -58,6 +58,7 @@ export interface NewWall {
   kind: WallKind;
   line: Wall["line"];
   thickness?: number;
+  height?: number;
 }
 
 /** Adds a wall where there isn't one yet: stretches that already have a wall keep it. */
@@ -99,6 +100,7 @@ export function addLine(level: Level, line: NewWall, ctx: CommandCtx): void {
       kind: line.kind,
       line: line.line,
       ...(line.thickness === undefined ? {} : { thickness: line.thickness }),
+      ...(line.height === undefined ? {} : { height: line.height }),
     };
   }
 }
@@ -225,9 +227,9 @@ function joinOverlaps(level: Level, ctx: CommandCtx): boolean {
     const { u } = against(b, a, b);
     for (const o of Object.values(level.openings))
       if (o.host.wall === id) lost.push([o, [a[0] + u[0] * o.at, a[1] + u[1] * o.at]]);
-    const { kind, line, thickness } = w;
+    const { kind, line, thickness, height } = w;
     delete level.walls[id];
-    addLine(level, { a, b, kind, line, thickness }, ctx);
+    addLine(level, { a, b, kind, line, thickness, height }, ctx);
   }
   rehost(level, lost);
   return overlapping.length > 0;

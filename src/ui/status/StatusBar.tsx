@@ -12,7 +12,9 @@ export function StatusBar() {
   const coords = () => (ui.cursor() ?? []).map((v, k) => `${"XY"[k]} ${formatAbout(v)}`).join("  ");
   return (
     <div class="status">
-      <span class="status-tool">{actions.get(`tool.${ui.tool()}`).label}</span>
+      <span class="status-tool">
+        {ui.tool() === "place" ? "Place" : actions.get(`tool.${ui.tool()}`).label}
+      </span>
       <span class="status-prompt" aria-live="polite">
         {tools.tool().prompt() || ui.prompt()}
       </span>

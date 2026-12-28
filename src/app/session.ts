@@ -17,6 +17,7 @@ import type {
   VariantId,
 } from "../model/types.ts";
 import { createToolHost, type ToolHost } from "../tools/host.ts";
+import { type Clipboard, createClipboard } from "./clipboard.ts";
 import { createDialogs, type Dialogs } from "./dialogs.ts";
 import { createFileOps, type FileOps } from "./files.ts";
 import { planProblems } from "./planProblems.ts";
@@ -45,6 +46,7 @@ export interface Session {
   place: Accessor<Place>;
   files: FileOps;
   tools: ToolHost;
+  clipboard: Clipboard;
 }
 
 /** The chosen building and level, or the nearest thing that exists. */
@@ -69,7 +71,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   const store = createModelStore(design);
   const ui = createUiState();
   const place = createMemo(() => placeIn(store.model(), store.variant(), ui.chosen()));
-  const base: Omit<Session, "files" | "tools"> = {
+  const base: Omit<Session, "files" | "tools" | "clipboard"> = {
     store,
     prefs,
     ui,
@@ -81,6 +83,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   // These two use the rest of the session, and the tools are part of it.
   const session = { ...base, files: createFileOps(base) } as Session;
   session.tools = createToolHost(session);
+  session.clipboard = createClipboard(session);
   session.problems.register("plan", () => planProblems(place().variant));
   return session;
 }

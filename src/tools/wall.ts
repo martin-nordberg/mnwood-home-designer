@@ -36,7 +36,7 @@ export function newWall(session: Session, level: Level, a: P2, b: P2): NewWall {
 
 /** The wall's body, as it will be. */
 export function wallGhost(w: NewWall): Shape {
-  const t = WALL_DEFAULTS[w.kind].thickness;
+  const t = w.thickness ?? WALL_DEFAULTS[w.kind].thickness;
   const l = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
   if (!t || !l) return { kind: "path", d: segment(w.a, w.b), style: "outline" };
   const n: P2 = [-(w.b[1] - w.a[1]) / l, (w.b[0] - w.a[0]) / l];

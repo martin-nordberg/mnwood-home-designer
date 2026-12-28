@@ -6,8 +6,17 @@ import { SessionContext } from "../../app/session.ts";
 import type { ContextItem } from "../../app/ui.ts";
 import { MenuItem } from "../menubar/MenuBar.tsx";
 
-const ITEM_ITEMS = ["edit.rename", "edit.delete", "-", "view.fitSelection"];
-const EMPTY_ITEMS = ["edit.undo", "edit.redo", "-", "view.fit"];
+const ITEM_ITEMS = [
+  "edit.copy",
+  "edit.duplicate",
+  "edit.mirror",
+  "-",
+  "edit.rename",
+  "edit.delete",
+  "-",
+  "view.fitSelection",
+];
+const EMPTY_ITEMS = ["edit.undo", "edit.redo", "edit.paste", "-", "view.fit"];
 
 export function ContextMenu() {
   const { ui } = useContext(SessionContext);

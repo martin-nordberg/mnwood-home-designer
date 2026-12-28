@@ -131,3 +131,30 @@ test("measuring, dimensions of your own, and notes [DIM-04]", async ({ page }) =
   await page.locator(".tree-head").click();
   await expect(page.locator(".plan-note")).toHaveText("Big stove");
 });
+
+test("copy, paste and mirror with the keyboard [FILE-05, FILE-10]", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const plan = await openPlan(page);
+  await page.keyboard.press("o");
+  await plan.drag([0, 0], [12, 10]);
+  await page.keyboard.press("Escape");
+  await plan.click(3, 3);
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
+  await plan.move(20, 5);
+  await plan.click(20, 5);
+  await expect(page.locator(".plan-floor")).toHaveCount(2);
+  await page.keyboard.press("Control+d");
+  await plan.click(20, 18);
+  await expect(page.locator(".plan-floor")).toHaveCount(3);
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".plan-floor")).toHaveCount(2);
+  // In a new window of the same browser.
+  await plan.click(3, 3);
+  await page.keyboard.press("Control+c");
+  const other = await context.newPage();
+  const there = await openPlan(other);
+  await other.keyboard.press("Control+v");
+  await there.click(8, 8);
+  await expect(other.locator(".plan-floor")).toHaveCount(1);
+});

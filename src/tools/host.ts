@@ -79,6 +79,7 @@ export function createToolHost(session: Session): ToolHost {
   let current = make("select");
   let state: EntryState | undefined;
   let pressed = false;
+  let last: ToolPointer | undefined;
   let page = { x: 0, y: 0 };
   const [tool, setTool] = createSignal<Tool>(current, { ownedWrite: true });
   const [entry, setEntry] = createSignal<EntryState | undefined>(undefined, { ownedWrite: true });
@@ -97,8 +98,11 @@ export function createToolHost(session: Session): ToolHost {
       current = make(id);
       setTool(() => current);
       session.ui.setTool(id);
+      // It starts from where the pointer is, also if a pen then jumps somewhere else.
+      if (last) current.onHover?.(last);
     },
     hover(p, at) {
+      last = p;
       if (!state) page = at;
       if (!pressed && !state) current.onHover?.(p);
     },
@@ -114,6 +118,7 @@ export function createToolHost(session: Session): ToolHost {
     up(p, click) {
       if (!pressed) return;
       pressed = false;
+      last = p;
       // An open entry box keeps the drag going until Enter.
       if (!state) current.onUp?.(p, click);
     },

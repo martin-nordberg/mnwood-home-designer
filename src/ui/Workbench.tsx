@@ -75,7 +75,24 @@ export function Workbench() {
       if (e.repeat && !/^Page/.test(e.key)) return;
       // The active tool comes first, while it's in the middle of something.
       if (!isTyping(e.target) && session.tools.key(e)) return e.preventDefault();
+      // Copy, cut and paste go through the browser's clipboard events, so that they work between
+      // windows without asking for permission [FILE-05].
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[cxv]$/i.test(e.key)) return;
       if (actions.handleKey(e)) e.preventDefault();
+    };
+    const typingIn = (e: Event) => isTyping(e.target) || isTyping(document.activeElement);
+    const onCopy = (e: ClipboardEvent) => {
+      if (typingIn(e)) return;
+      if (e.type === "cut" && !actions.get("edit.cut").enabled()) return;
+      const text = session.clipboard.copyText();
+      if (!text) return;
+      e.clipboardData?.setData("text/plain", text);
+      e.preventDefault();
+      if (e.type === "cut") session.clipboard.cut();
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (typingIn(e)) return;
+      if (session.clipboard.paste(e.clipboardData?.getData("text/plain"))) e.preventDefault();
     };
     // Outside text fields, a right click opens our own menus or nothing.
     const onContextMenu = (e: MouseEvent) => {
@@ -84,9 +101,15 @@ export function Workbench() {
     };
     window.addEventListener("keydown", onKey);
     document.addEventListener("contextmenu", onContextMenu);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCopy);
+    document.addEventListener("paste", onPaste);
     return () => {
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("contextmenu", onContextMenu);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCopy);
+      document.removeEventListener("paste", onPaste);
     };
   });
 
