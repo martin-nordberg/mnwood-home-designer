@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { demoHouse } from "../../src/app/demo.ts";
 import { deleteWalls } from "../../src/commands/walls.ts";
+import { roomAreas } from "../../src/derive/levelGraph.ts";
 import { drive } from "./drive.ts";
 
 const square = (d: ReturnType<typeof drive>) => {
@@ -123,4 +124,33 @@ test("deleting a wall frees what stood on it", () => {
   for (const n of Object.values(d.level().nodes)) expect(n.on).not.toBe("w5");
   // Three rooms became one.
   expect(d.areas()).toHaveLength(3);
+});
+
+test("random walls always leave a tidy level [WALL-02]", () => {
+  let seed = 7;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let round = 0; round < 20; round++) {
+    const d = drive();
+    for (let i = 0; i < 12; i++) {
+      d.use(rand() < 0.4 ? "room" : "wall");
+      const at = (): [number, number] => [Math.round(rand() * 40), Math.round(rand() * 30)];
+      d.drag(at(), at(), { shift: rand() < 0.3 });
+      const l = d.level();
+      const used = new Set(Object.values(l.walls).flatMap((w) => [w.a, w.b]));
+      expect(Object.keys(l.nodes).every((n) => used.has(n))).toBe(true);
+      expect(Object.values(l.nodes).every((n) => n.on === undefined || l.walls[n.on])).toBe(true);
+      // Every room has its area, and every area of any size its room.
+      expect(roomAreas(l).size).toBe(Object.keys(l.rooms).length);
+      expect(d.graph().rooms.filter((r) => r.area >= 144)).toHaveLength(
+        Object.keys(l.rooms).length,
+      );
+      // Room records can't share a name.
+      expect(new Set(Object.values(l.rooms).map((r) => r.name)).size).toBe(
+        Object.keys(l.rooms).length,
+      );
+    }
+  }
 });

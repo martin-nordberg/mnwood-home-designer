@@ -1,7 +1,7 @@
 /** Drawing walls, and the tidying after every change to them (design §6.3) [WALL-01, WALL-02]. */
 
-import { current, type Draft, isDraft } from "immer";
-import { levelGraph, wallThickness } from "../derive/levelGraph.ts";
+import { current, type Draft, isDraft, original } from "immer";
+import { levelGraph } from "../derive/levelGraph.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type {
   BuildingId,
@@ -14,6 +14,7 @@ import type {
   WallKind,
 } from "../model/types.ts";
 import { activeVariant, type CommandCtx, defineCommand } from "./command.ts";
+import { matchRooms } from "./rooms.ts";
 
 /** The level a command works on. */
 export interface At {
@@ -155,10 +156,14 @@ function faceOutside(level: Level): void {
   }
 }
 
-/** Every wall command ends with this. */
-export function settle(level: Level): void {
+/** Every wall command ends with this. `before` is the level as it was. */
+export function settle(level: Level, before: Level, ctx: CommandCtx): void {
   tidyNodes(level);
   faceOutside(level);
+  const rooms = matchRooms(before, plain(level), ctx);
+  // Only what changed is written, so that undo stays small.
+  for (const id of Object.keys(level.rooms)) if (!rooms[id]) delete level.rooms[id];
+  for (const [id, r] of Object.entries(rooms)) if (before.rooms[id] !== r) level.rooms[id] = r;
 }
 
 export const addWalls = defineCommand<At & { walls: NewWall[]; label?: string }>({
@@ -167,10 +172,11 @@ export const addWalls = defineCommand<At & { walls: NewWall[]; label?: string }>
   apply(draft, a, ctx) {
     const level = levelIn(draft, a, ctx);
     if (!level) return NO_LEVEL;
+    const was = original(level) as Level;
     const before = Object.keys(level.walls).length;
     for (const w of a.walls) addLine(level, w, ctx);
     if (Object.keys(level.walls).length === before) return { error: "There's a wall already." };
-    settle(level);
+    settle(level, was, ctx);
   },
 });
 
@@ -187,6 +193,7 @@ export const updateWall = defineCommand<
   apply(draft, a, ctx) {
     const level = levelIn(draft, a, ctx);
     if (!level) return NO_LEVEL;
+    const was = original(level) as Level;
     for (const id of a.ids) {
       const w = level.walls[id];
       if (!w) continue;
@@ -201,7 +208,7 @@ export const updateWall = defineCommand<
       if (a.height === null) delete w.height;
       else if (a.height !== undefined) w.height = a.height;
     }
-    settle(level);
+    settle(level, was, ctx);
   },
 });
 
@@ -211,8 +218,9 @@ export const deleteWalls = defineCommand<At & { ids: WallId[] }>({
   apply(draft, a, ctx) {
     const level = levelIn(draft, a, ctx);
     if (!level) return NO_LEVEL;
+    const was = original(level) as Level;
     for (const id of a.ids) delete level.walls[id];
-    settle(level);
+    settle(level, was, ctx);
   },
 });
 
@@ -221,5 +229,3 @@ export function usualKind(level: Level, a: P2, b: P2, inRoom: (p: P2) => boolean
   if (!Object.keys(level.walls).length) return "exterior";
   return inRoom([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) ? "interior" : "exterior";
 }
-
-export { wallThickness };
