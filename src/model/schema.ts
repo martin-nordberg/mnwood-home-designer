@@ -2,7 +2,7 @@
 /** Valibot schema for the .mnhd format. */
 
 import * as v from "valibot";
-import { BUILDING_KINDS, type MnhdFile, ROOM_USES, WALL_KINDS } from "./types.ts";
+import { BUILDING_KINDS, type MnhdFile, OPENING_TYPES, ROOM_USES, WALL_KINDS } from "./types.ts";
 
 export const MEDIA_TYPE = "application/vnd.emmenwood.mnhd+json";
 export const EXTENSION = ".mnhd";
@@ -33,6 +33,17 @@ const room = v.object({
   openToBelow: v.boolean(),
 });
 
+const opening = v.object({
+  host: v.object({ wall: id }),
+  at: num,
+  width: positive,
+  height: positive,
+  sill: nonNeg,
+  type: v.picklist(OPENING_TYPES),
+  hinge: v.picklist(["start", "end"]),
+  swing: v.picklist(["left", "right"]),
+});
+
 const level = v.pipe(
   v.object({
     name: v.string(),
@@ -41,6 +52,7 @@ const level = v.pipe(
     nodes: v.record(id, v.object({ x: num, y: num, on: v.optional(id) })),
     walls: v.record(id, wall),
     rooms: v.record(id, room),
+    openings: v.optional(v.record(id, opening), {}),
   }),
   v.check(
     (l) => Object.values(l.walls).every((w) => l.nodes[w.a] && l.nodes[w.b]),
@@ -49,6 +61,10 @@ const level = v.pipe(
   v.check(
     (l) => Object.values(l.nodes).every((n) => n.on === undefined || l.walls[n.on]),
     "A wall's end stands on a wall that isn't there.",
+  ),
+  v.check(
+    (l) => Object.values(l.openings).every((o) => l.walls[o.host.wall]),
+    "A door or window is in a wall that isn't there.",
   ),
 );
 

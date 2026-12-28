@@ -9,6 +9,8 @@ import type {
   Level,
   LevelId,
   NodeId,
+  Opening,
+  OpeningId,
   Wall,
   WallId,
   WallKind,
@@ -156,22 +158,60 @@ function faceOutside(level: Level): void {
   }
 }
 
+/** Openings stay as far from the nearer end of their wall as they were [WALL-04]. */
+function keepPlaces(level: Level, before: Level): void {
+  for (const [id, o] of Object.entries(level.openings)) {
+    const [old, now] = [before.walls[o.host.wall], level.walls[o.host.wall]];
+    if (!now || now.kind === "divider") delete level.openings[id];
+    else if (old) {
+      const long = (l: Level, w: Wall) => {
+        const [a, b] = wallEnds(l, w);
+        return Math.hypot(b[0] - a[0], b[1] - a[1]);
+      };
+      const was = long(before, old);
+      const by = long(level, now) - was;
+      if (Math.abs(by) > 1e-9 && o.at > was / 2) o.at += by;
+    }
+  }
+}
+
+/** Gives openings whose wall became part of others a place in those. */
+function rehost(level: Level, lost: [Opening, P2][]): void {
+  const walls = Object.entries(level.walls);
+  for (const [o, p] of lost)
+    for (const [id, w] of walls) {
+      const [a, b] = wallEnds(level, w);
+      const at = against(p, a, b);
+      if (w.kind === "divider" || Math.abs(at.left) > SAME) continue;
+      if (at.along < 0 || at.along > at.length) continue;
+      o.host.wall = id;
+      o.at = at.along;
+      break;
+    }
+}
+
 /** A wall that came to lie on another keeps only the stretches where there's no other wall. */
 function joinOverlaps(level: Level, ctx: CommandCtx): boolean {
   const { overlapping } = levelGraph(plain(level));
+  const lost: [Opening, P2][] = [];
   for (const id of overlapping) {
     const w = level.walls[id];
     if (!w) continue;
     const [a, b] = wallEnds(level, w);
+    const { u } = against(b, a, b);
+    for (const o of Object.values(level.openings))
+      if (o.host.wall === id) lost.push([o, [a[0] + u[0] * o.at, a[1] + u[1] * o.at]]);
     const { kind, line, thickness } = w;
     delete level.walls[id];
     addLine(level, { a, b, kind, line, thickness }, ctx);
   }
+  rehost(level, lost);
   return overlapping.length > 0;
 }
 
 /** Every wall command ends with this. `before` is the level as it was. */
 export function settle(level: Level, before: Level, ctx: CommandCtx): void {
+  keepPlaces(level, before);
   tidyNodes(level);
   if (joinOverlaps(level, ctx)) tidyNodes(level);
   faceOutside(level);
@@ -227,14 +267,26 @@ export const updateWall = defineCommand<
   },
 });
 
-export const deleteWalls = defineCommand<At & { ids: WallId[] }>({
-  id: "wall.delete",
-  label: (a) => (a.ids.length === 1 ? "Delete wall" : "Delete walls"),
+export const deleteItems = defineCommand<At & { walls?: WallId[]; openings?: OpeningId[] }>({
+  id: "plan.delete",
+  label: (a) => {
+    const [w, o] = [a.walls?.length ?? 0, a.openings?.length ?? 0];
+    if (w && o) return "Delete items";
+    return w
+      ? w === 1
+        ? "Delete wall"
+        : "Delete walls"
+      : o === 1
+        ? "Delete opening"
+        : "Delete openings";
+  },
   apply(draft, a, ctx) {
     const level = levelIn(draft, a, ctx);
     if (!level) return NO_LEVEL;
     const was = original(level) as Level;
-    for (const id of a.ids) delete level.walls[id];
+    for (const id of a.openings ?? []) delete level.openings[id];
+    if (!a.walls?.length) return;
+    for (const id of a.walls) delete level.walls[id];
     settle(level, was, ctx);
   },
 });

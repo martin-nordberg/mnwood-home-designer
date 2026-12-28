@@ -11,6 +11,7 @@ import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import type { P2, Segment } from "../derive/wallGraph.ts";
 import { formatArea } from "../model/format.ts";
 import type { Level, WallKind } from "../model/types.ts";
+import { openingShapes } from "./openingShapes.ts";
 
 export type PathOp =
   | readonly ["M" | "L", x: number, y: number]
@@ -143,6 +144,15 @@ export function levelPrimitives(level: Level, prefix = ""): Prim[] {
         d: pathData(ops),
       });
   }
+  for (const [id, o] of Object.entries(level.openings))
+    for (const [part, style, ops] of openingShapes(level, o))
+      out.push({
+        id: `${prefix}opening:${id}${part}`,
+        layer: "openings",
+        style,
+        kind: "path",
+        d: pathData(ops),
+      });
   return out;
 }
 

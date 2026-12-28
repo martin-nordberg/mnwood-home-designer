@@ -1,17 +1,27 @@
 /** Properties of what stands in the plan: rooms and walls [UI-06, WALL-11]. */
 
-import { createSignal, Show, useContext } from "solid-js";
+import { createSignal, For, Show, useContext } from "solid-js";
 import { renameItem } from "../../app/actions.ts";
 import type { SelItem } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWall.ts";
+import { flipOpening, type OpeningChange, updateOpening } from "../../commands/openings.ts";
 import { updateRoom } from "../../commands/roomEdits.ts";
 import { updateWall, wallEnds } from "../../commands/walls.ts";
+import { HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
 import { levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
 import { WALL_DEFAULTS } from "../../model/factory.ts";
 import { formatArea } from "../../model/format.ts";
-import { ROOM_USES, WALL_KINDS } from "../../model/types.ts";
+import {
+  DOOR_TYPES,
+  type Opening,
+  type OpeningType,
+  ROOM_USES,
+  WALL_KINDS,
+  WINDOW_TYPES,
+} from "../../model/types.ts";
+import { FLIPS } from "../../tools/openingDrag.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Choice, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { ROOM_NAMES, WALL_NAMES } from "./labels.ts";
@@ -209,6 +219,81 @@ export function WallProperties(props: { item: Of<"wall"> }) {
                 />
               </Row>
             )}
+          </Show>
+        </Section>
+      )}
+    </Show>
+  );
+}
+
+export function OpeningProperties(props: { item: Of<"opening"> }) {
+  const edit = useEdit();
+  const { at, level } = useLevel(() => props.item);
+  const opening = () => level()?.openings[props.item.id];
+  const args = (change: OpeningChange) => ({ ...at(), ids: [props.item.id], change });
+  const sized = (key: "width" | "height" | "sill") => ({
+    onPreview: (v: number) => edit.preview(updateOpening, args({ [key]: v })),
+    onCommit: (v: number) => edit.run(updateOpening, args({ [key]: v })),
+    onCancel: edit.cancel,
+  });
+  const types = (o: Opening): readonly OpeningType[] =>
+    isDoor(o.type) || o.type === "cased" ? [...DOOR_TYPES, "cased"] : WINDOW_TYPES;
+  const picks = (list: readonly number[]) => list.map((value) => ({ value }));
+  return (
+    <Show when={opening()}>
+      {(o) => (
+        <Section title={isWindow(o().type) ? "Window" : isDoor(o().type) ? "Door" : "Opening"}>
+          <Row label="Type">
+            <Choice
+              label="Type"
+              value={o().type}
+              options={types(o()).map((value) => ({ value, label: openingKind(value).name }))}
+              onChange={(type) => edit.run(updateOpening, args({ type }))}
+            />
+          </Row>
+          <Row label="Width">
+            <MeasureInput
+              label="Width"
+              kind="opening"
+              value={o().width}
+              quickPicks={picks(openingKind(o().type).widths)}
+              {...sized("width")}
+            />
+          </Row>
+          <Row label="Height">
+            <MeasureInput
+              label="Height"
+              kind="opening"
+              value={o().height}
+              quickPicks={picks(isWindow(o().type) ? HEIGHTS.window : HEIGHTS.door)}
+              {...sized("height")}
+            />
+          </Row>
+          <Show when={isWindow(o().type) || o().sill > 0}>
+            <Row label="Sill" hint="How high it starts above the floor">
+              <MeasureInput
+                label="Sill height"
+                kind="opening"
+                min={0}
+                value={o().sill}
+                {...sized("sill")}
+              />
+            </Row>
+          </Show>
+          <Show when={FLIPS[o().type].length}>
+            <Row label="Flip">
+              <For each={FLIPS[o().type]}>
+                {(what) => (
+                  <button
+                    type="button"
+                    class="prop-button"
+                    onClick={() => edit.run(flipOpening, { ...at(), ids: [props.item.id], what })}
+                  >
+                    {what === "hinge" ? "Hinge side" : "Swing"}
+                  </button>
+                )}
+              </For>
+            </Row>
           </Show>
         </Section>
       )}

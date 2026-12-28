@@ -133,3 +133,13 @@ textarea.prop-text {
   border: 1px solid var(--border);
   border-radius: 4px;
 }
+
+.prop-button {
+  height: 32px;
+  padding: 0 0.7rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}

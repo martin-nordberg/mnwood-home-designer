@@ -5,7 +5,7 @@
  */
 
 import { type Accessor, createSignal } from "solid-js";
-import type { BuildingId, LevelId, WallKind } from "../model/types.ts";
+import type { BuildingId, DoorType, LevelId, WallKind, WindowType } from "../model/types.ts";
 import type { SelItem } from "./selection.ts";
 
 export type ToolId =
@@ -36,6 +36,10 @@ export interface Drawing {
   sides: 4 | 6 | 8;
   /** Turned by half a side. */
   turned: boolean;
+  door: DoorType;
+  window: WindowType;
+  /** The next door or window's width, if it isn't the usual one. */
+  width?: number;
 }
 
 export type ViewName = "plan" | "front" | "back" | "left" | "right" | "iso" | "top" | "bottom";
@@ -149,6 +153,8 @@ export function createUiState(): UiState {
     line: "auto",
     sides: 4,
     turned: false,
+    door: "hinged",
+    window: "doubleHung",
   });
   const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);

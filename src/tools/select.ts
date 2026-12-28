@@ -1,6 +1,7 @@
 /**
  * The select tool: click to select, Shift- or Ctrl-click to add, and drag a wall sideways to move
- * it [WALL-04]. The clear space on both sides shows while it moves.
+ * it [WALL-04]. The clear space on both sides shows while it moves. Doors and windows slide along
+ * their walls; the one that's selected has handles to resize and flip it [OPEN-01, OPEN-02].
  */
 
 import { createSignal } from "solid-js";
@@ -12,7 +13,18 @@ import { levelGraph } from "../derive/levelGraph.ts";
 import { acrossRoom } from "../derive/roomSides.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, Wall, WallId } from "../model/types.ts";
+import type { PlanItem } from "../plan/pick.ts";
 import { roundTo, stepFor } from "../plan/snap.ts";
+import { gapShapes } from "./opening.ts";
+import {
+  FLIPS,
+  flip,
+  handleAt,
+  type OpeningDrag,
+  openingHandles,
+  resizeOpening,
+  slideOpening,
+} from "./openingDrag.ts";
 import { here, lengthLabel, segment } from "./shared.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
 
@@ -67,7 +79,24 @@ export function selectTool(session: Session): Tool {
   const { selection, store } = session;
   let drag: WallDrag | undefined;
   const [dragging, setDragging] = createSignal(false, { ownedWrite: true });
-  let pressed: { id: WallId; p: P2 } | undefined;
+  let pressed: { item?: PlanItem; p: P2; handle: number } | undefined;
+  /** A door or window on the move. */
+  let sliding: OpeningDrag | undefined;
+
+  /** The only thing selected, if it's a door or window on this level. */
+  const chosen = () => {
+    const h = here(session);
+    const s = selection.one();
+    const o =
+      s?.kind === "opening" && s.level === h?.at.level && s.building === h.at.building
+        ? h.level.openings[s.id]
+        : undefined;
+    return h && s?.kind === "opening" && o ? { ...h, id: s.id, o } : undefined;
+  };
+  const handles = () => {
+    const c = chosen();
+    return c ? openingHandles(c.level, c.o) : [];
+  };
 
   const preview = (d: WallDrag, by: number) => {
     d.by = by;
@@ -76,27 +105,50 @@ export function selectTool(session: Session): Tool {
   const finish = () => {
     setDragging(false);
     drag = undefined;
+    sliding = undefined;
     pressed = undefined;
   };
   return {
     id: "select",
-    prompt: () => (dragging() ? "Ctrl: only this wall. Shift: no snapping. Esc: put it back" : ""),
+    prompt: () =>
+      dragging()
+        ? sliding
+          ? "Shift: no snapping. Esc: put it back"
+          : "Ctrl: only this wall. Shift: no snapping. Esc: put it back"
+        : chosen()
+          ? "Drag it along the wall, or a jamb to resize it. X: flip"
+          : "",
     highlights: true,
     onDown(p) {
-      const hit = p.hit();
-      pressed = hit?.kind === "wall" ? { id: hit.id, p: p.p } : undefined;
+      pressed = { item: p.hit(), p: p.p, handle: handleAt(handles(), p) };
     },
     onDrag(p) {
       const h = here(session);
-      if (!drag && pressed && h) {
-        const wall = h.level.walls[pressed.id];
+      if (!drag && !sliding && pressed && h) {
+        const { item, handle } = pressed;
+        const c = chosen();
+        if (c && handle >= 0 && handle < 2)
+          sliding = resizeOpening(session, h.at, h.level, c.id, handle ? 1 : -1);
+        else if (item?.kind === "opening") {
+          sliding = slideOpening(session, h.at, h.level, item.id, pressed.p);
+          selection.set([{ kind: "opening", ...h.at, id: item.id }]);
+        }
+        if (sliding) {
+          setDragging(true);
+          store.beginPreview();
+        }
+      }
+      if (sliding) return sliding.move(p);
+      if (!drag && pressed?.item?.kind === "wall" && h) {
+        const { id } = pressed.item;
+        const wall = h.level.walls[id];
         if (!wall) return;
         const [a, b] = wallEnds(h.level, wall);
         const { u } = against(b, a, b);
-        selection.set([{ kind: "wall", ...h.at, id: pressed.id }]);
+        selection.set([{ kind: "wall", ...h.at, id }]);
         drag = {
           at: h.at,
-          id: pressed.id,
+          id,
           base: h.level,
           from: pressed.p,
           n: [-u[1], u[0]],
@@ -111,7 +163,10 @@ export function selectTool(session: Session): Tool {
       preview(drag, moved(drag, p));
     },
     onUp(p, click) {
-      if (drag) store.commit();
+      const c = chosen();
+      const flips = handles()[pressed?.handle ?? -1]?.icon;
+      if (drag || sliding) store.commit();
+      else if (click && c && flips && flips !== "size") flip(session, c.at, c.id, flips);
       else if (click) {
         const [h, hit] = [here(session), p.hit()];
         const item = h && hit ? ({ ...hit, ...h.at } as SelItem) : undefined;
@@ -122,13 +177,21 @@ export function selectTool(session: Session): Tool {
       finish();
     },
     onKey(e) {
-      if (e.key !== "Escape" || !drag) return false;
+      const c = chosen();
+      if (c && !dragging() && (e.key === "x" || e.key === "X")) {
+        const [first, second] = FLIPS[c.o.type];
+        // With Shift, the other way of the two.
+        const what = e.key === "X" ? (second ?? first) : first;
+        if (what) flip(session, c.at, c.id, what);
+        return !!what;
+      }
+      if (e.key !== "Escape" || !(drag || sliding)) return false;
       store.cancel();
       finish();
       return true;
     },
     onCancel() {
-      if (drag) store.cancel();
+      if (drag || sliding) store.cancel();
       finish();
     },
     entry: () => (drag ? [{ label: "Move by", unit: "inches" }] : undefined),
@@ -140,6 +203,9 @@ export function selectTool(session: Session): Tool {
       finish();
     },
     shapes() {
+      const c = chosen();
+      if (c && (!dragging() || sliding))
+        return dragging() ? gapShapes(c.level, c.o) : openingHandles(c.level, c.o);
       const d = dragging() ? drag : undefined;
       const level = d ? here(session)?.level : undefined;
       if (!d || !level?.walls[d.id]) return [];

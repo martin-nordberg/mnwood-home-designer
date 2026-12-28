@@ -25,7 +25,7 @@ describe("moving walls [WALL-04]", () => {
   test("neighbors stretch, tees follow, and the room next door gives up the space", () => {
     const d = drive(demoHouse());
     const names = Object.values(d.level().rooms).map((r) => r.name);
-    d.drag([16, 20], [18, 21]); // between the dining room and the hall
+    d.drag([16, 12], [18, 12.5]); // between the dining room and the hall
     expect(ends(d, "w5")).toEqual([18, 0, 18, 28]);
     // The wall between living and dining stands on it, and reaches it still.
     expect(ends(d, "w7")).toEqual([0, 14, 18, 14]);
@@ -37,11 +37,11 @@ describe("moving walls [WALL-04]", () => {
 
   test("an outer wall takes its corners along, and stops at a wall that's in the way", () => {
     const d = drive(demoHouse());
-    d.drag([40, 5], [44, 5]);
+    d.drag([40, 2], [44, 2]);
     expect(ends(d, "w1")).toEqual([0, 0, 44, 0]);
     expect(ends(d, "w8")).toEqual([24, 12, 44, 12]);
     // Pushed far past the partition at 24 ft, which stands on the front wall.
-    d.drag([44, 5], [10, 5]);
+    d.drag([44, 2], [10, 2]);
     expect(ends(d, "w2")[0]).toBeCloseTo(24 + 1 / 12, 6);
     expect(d.areas()).toHaveLength(5);
   });

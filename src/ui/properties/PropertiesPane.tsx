@@ -17,7 +17,7 @@ import { BUILDING_KINDS, type BuildingId, type LevelId } from "../../model/types
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { BUILDING_NAMES } from "./labels.ts";
-import { RoomProperties, WallProperties } from "./PlanProperties.tsx";
+import { OpeningProperties, RoomProperties, WallProperties } from "./PlanProperties.tsx";
 
 export function PropertiesPane() {
   const { selection } = useContext(SessionContext);
@@ -50,6 +50,9 @@ export function PropertiesPane() {
         </Match>
         <Match when={one("wall")}>
           {(s) => <WallProperties item={s() as Extract<SelItem, { kind: "wall" }>} />}
+        </Match>
+        <Match when={one("opening")}>
+          {(s) => <OpeningProperties item={s() as Extract<SelItem, { kind: "opening" }>} />}
         </Match>
         <Match when={level()}>
           {(s) => <LevelProperties building={s().building} id={s().level} />}

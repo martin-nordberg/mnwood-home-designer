@@ -20,7 +20,7 @@ import {
   duplicateVariant,
   renameVariant,
 } from "../commands/variants.ts";
-import { deleteWalls } from "../commands/walls.ts";
+import { deleteItems } from "../commands/walls.ts";
 import { newId } from "../model/ids.ts";
 import type { Building, BuildingKind } from "../model/types.ts";
 import { selKey } from "./selection.ts";
@@ -271,19 +271,24 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   });
   bind("edit.delete", {
     run: () => {
-      const walls = selection.items().filter((s) => s.kind === "wall");
-      const [first] = walls;
+      const standing = selection
+        .items()
+        .flatMap((s) => (s.kind === "wall" || s.kind === "opening" ? [s] : []));
+      const [first] = standing;
       if (first) {
         const { building, level } = first;
-        const ids = walls.filter((w) => w.level === level).map((w) => w.id);
-        return report(store.dispatch(deleteWalls, { building, level, ids }));
+        const ids = (kind: "wall" | "opening") =>
+          standing.flatMap((s) => (s.kind === kind && s.level === level ? [s.id] : []));
+        const args = { building, level, walls: ids("wall"), openings: ids("opening") };
+        return report(store.dispatch(deleteItems, args));
       }
       const s = structural();
       if (s?.kind === "building") report(store.dispatch(deleteBuilding, { id: s.building }));
       if (s?.kind === "level")
         report(store.dispatch(deleteLevel, { building: s.building, id: s.level }));
     },
-    enabled: () => !!structural() || selection.items().some((s) => s.kind === "wall"),
+    enabled: () =>
+      !!structural() || selection.items().some((s) => s.kind === "wall" || s.kind === "opening"),
   });
   bind("edit.preferences", {
     // Loaded on demand: the form is UI, and this module also runs in unit tests.

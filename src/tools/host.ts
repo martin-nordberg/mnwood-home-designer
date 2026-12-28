@@ -89,6 +89,7 @@ export function createToolHost(session: Session): ToolHost {
     set(id) {
       if (current.id === id || !TOOLS[id]) return;
       host.cancel();
+      session.ui.setDrawing({ width: undefined });
       current = make(id);
       setTool(() => current);
       session.ui.setTool(id);

@@ -5,14 +5,15 @@
  */
 
 import { type Accessor, createMemo, createSignal } from "solid-js";
-import type { BuildingId, LevelId, RoomId, Variant, WallId } from "../model/types.ts";
+import type { BuildingId, LevelId, OpeningId, RoomId, Variant, WallId } from "../model/types.ts";
 
 export type SelItem =
   | { kind: "site" }
   | { kind: "building"; building: BuildingId }
   | { kind: "level"; building: BuildingId; level: LevelId }
   | { kind: "room"; building: BuildingId; level: LevelId; id: RoomId }
-  | { kind: "wall"; building: BuildingId; level: LevelId; id: WallId };
+  | { kind: "wall"; building: BuildingId; level: LevelId; id: WallId }
+  | { kind: "opening"; building: BuildingId; level: LevelId; id: OpeningId };
 
 export const selKey = (s: SelItem): string =>
   [s.kind, "building" in s && s.building, "level" in s && s.level, "id" in s && s.id]
@@ -25,7 +26,8 @@ function exists(v: Variant, s: SelItem): boolean {
   if (s.kind === "building") return !!building;
   const level = building?.levels[s.level];
   if (s.kind === "level") return !!level;
-  return !!(s.kind === "room" ? level?.rooms[s.id] : level?.walls[s.id]);
+  const group = { room: level?.rooms, wall: level?.walls, opening: level?.openings }[s.kind];
+  return !!group?.[s.id];
 }
 
 export interface Selection {

@@ -3,7 +3,16 @@
 import { For, Show, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
 import type { DrawKind } from "../../app/ui.ts";
-import { WALL_KINDS } from "../../model/types.ts";
+import { openingKind } from "../../data/openings.ts";
+import { formatLength } from "../../model/format.ts";
+import {
+  DOOR_TYPES,
+  type DoorType,
+  type OpeningType,
+  WALL_KINDS,
+  WINDOW_TYPES,
+  type WindowType,
+} from "../../model/types.ts";
 import { WALL_NAMES } from "../properties/labels.ts";
 
 const KINDS: [DrawKind, string][] = [
@@ -15,6 +24,78 @@ const KINDS: [DrawKind, string][] = [
 ];
 
 export function ToolOptions() {
+  const { ui } = useContext(SessionContext);
+  return (
+    <>
+      <WallOptions />
+      <Show when={ui.tool() === "door" || ui.tool() === "window" || ui.tool() === "opening"}>
+        <OpeningOptions />
+      </Show>
+    </>
+  );
+}
+
+/** Which door or window, and how wide [OPEN-02 to OPEN-04]. */
+function OpeningOptions() {
+  const { ui } = useContext(SessionContext);
+  const door = () => ui.tool() === "door";
+  const type = (): OpeningType =>
+    door() ? ui.drawing().door : ui.tool() === "window" ? ui.drawing().window : "cased";
+  const types = () => (door() ? DOOR_TYPES : WINDOW_TYPES);
+  const widths = () => {
+    const { width } = ui.drawing();
+    const list = openingKind(type()).widths;
+    return width && !list.includes(width) ? [...list, width].sort((a, b) => a - b) : list;
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
+    <div class="tool-options" role="group" aria-label="Tool options">
+      <Show when={ui.tool() !== "opening"}>
+        <label class="place-pick">
+          <span>Type</span>
+          <select
+            aria-label="Type"
+            onChange={(e) => {
+              const v = e.currentTarget.value;
+              ui.setDrawing({
+                ...(door() ? { door: v as DoorType } : { window: v as WindowType }),
+                width: undefined,
+              });
+            }}
+          >
+            <For each={types()}>
+              {(t) => (
+                <option value={t} selected={t === type()}>
+                  {openingKind(t).name}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+      </Show>
+      <label class="place-pick" title="Or type a number while pointing at a wall">
+        <span>Width</span>
+        <select
+          aria-label="Width"
+          onChange={(e) => ui.setDrawing({ width: Number(e.currentTarget.value) || undefined })}
+        >
+          <option value="" selected={!ui.drawing().width}>
+            Usual
+          </option>
+          <For each={widths()}>
+            {(w) => (
+              <option value={String(w)} selected={w === ui.drawing().width}>
+                {formatLength(w, "inches")}
+              </option>
+            )}
+          </For>
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function WallOptions() {
   const { ui } = useContext(SessionContext);
   return (
     <Show when={ui.tool() === "wall" || ui.tool() === "room"}>

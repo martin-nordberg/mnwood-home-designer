@@ -1,6 +1,6 @@
 /** What the active tool shows over the plan. Sizes stay the same on screen at every zoom. */
 
-import { For, Match, Switch } from "solid-js";
+import { For, Match, Show, Switch } from "solid-js";
 import { readableAngle } from "../../render/projection.ts";
 import type { Shape } from "../../tools/tool.ts";
 
@@ -24,6 +24,28 @@ export function ToolShapes(props: { shapes: readonly Shape[]; scale: number }) {
                   cy={-s().at[1]}
                   r={px(s().snap === "node" ? 6 : 4)}
                 />
+              )}
+            </Match>
+            <Match when={is("handle")}>
+              {(s) => (
+                <g
+                  class={["tool-handle", s().icon]}
+                  transform={`translate(${s().at[0] + px(s().offset[0])} ${-s().at[1] - px(s().offset[1])}) scale(${1 / props.scale})`}
+                >
+                  <Show
+                    when={s().icon !== "size"}
+                    fallback={<rect x="-5" y="-5" width="10" height="10" />}
+                  >
+                    <circle r="11" />
+                    <path
+                      d={
+                        s().icon === "hinge"
+                          ? "M-6 -2H6M3 -5L6 -2M-6 3H6M-3 6L-6 3"
+                          : "M-2 -6V6M-5 3L-2 6M3 -6V6M6 -3L3 -6"
+                      }
+                    />
+                  </Show>
+                </g>
               )}
             </Match>
             <Match when={is("label")}>

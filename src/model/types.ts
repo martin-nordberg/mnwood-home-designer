@@ -13,6 +13,7 @@ export type LevelId = Id;
 export type NodeId = Id;
 export type WallId = Id;
 export type RoomId = Id;
+export type OpeningId = Id;
 
 export interface MnhdFile {
   format: "mnhd";
@@ -76,6 +77,7 @@ export interface Level {
   nodes: Record<NodeId, WallNode>;
   walls: Record<WallId, Wall>;
   rooms: Record<RoomId, Room>;
+  openings: Record<OpeningId, Opening>;
 }
 
 export interface WallNode {
@@ -98,6 +100,36 @@ export interface Wall {
   height?: number;
   /** Which part of the wall the node line follows, looking from a to b. */
   line: "left" | "center" | "right";
+}
+
+export const DOOR_TYPES = [
+  "hinged",
+  "double",
+  "pocket",
+  "bifold",
+  "slidingGlass",
+  "garage",
+] as const;
+export type DoorType = (typeof DOOR_TYPES)[number];
+export const WINDOW_TYPES = ["doubleHung", "casement", "fixed", "slider"] as const;
+export type WindowType = (typeof WINDOW_TYPES)[number];
+export const OPENING_TYPES = [...DOOR_TYPES, ...WINDOW_TYPES, "cased"] as const;
+export type OpeningType = (typeof OPENING_TYPES)[number];
+
+/** A door, a window, or an opening with nothing in it [OPEN-01]. */
+export interface Opening {
+  host: { wall: WallId };
+  /** Along the wall's node line, from its start to the opening's middle. */
+  at: number;
+  width: number;
+  height: number;
+  /** Above the floor. */
+  sill: number;
+  type: OpeningType;
+  /** The end of the wall that its hinges, or its pocket, are nearer to. */
+  hinge: "start" | "end";
+  /** The side it opens toward, looking along the wall from its start. */
+  swing: "left" | "right";
 }
 
 export const ROOM_USES = [

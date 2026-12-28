@@ -37,7 +37,11 @@ export type Shape =
   | { kind: "path"; d: string; style: "ghost" | "guide" | "outline" | "measure" }
   /** A text beside a line, kept readable. */
   | { kind: "label"; at: P2; text: string; angle?: number }
-  | { kind: "mark"; at: P2; snap: string };
+  | { kind: "mark"; at: P2; snap: string }
+  /** Something to drag or click: `offset` is on screen, in px along the plan's axes. */
+  | { kind: "handle"; at: P2; offset: P2; icon: HandleIcon };
+
+export type HandleIcon = "size" | "hinge" | "swing";
 
 export interface Tool {
   readonly id: ToolId;

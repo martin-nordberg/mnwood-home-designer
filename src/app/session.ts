@@ -19,6 +19,7 @@ import type {
 import { createToolHost, type ToolHost } from "../tools/host.ts";
 import { createDialogs, type Dialogs } from "./dialogs.ts";
 import { createFileOps, type FileOps } from "./files.ts";
+import { planProblems } from "./planProblems.ts";
 import type { PrefsStore } from "./prefs.ts";
 import { createProblems, type Problems } from "./problems.ts";
 import { createSelection, type Selection } from "./selection.ts";
@@ -80,6 +81,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   // These two use the rest of the session, and the tools are part of it.
   const session = { ...base, files: createFileOps(base) } as Session;
   session.tools = createToolHost(session);
+  session.problems.register("plan", () => planProblems(place().variant));
   return session;
 }
 

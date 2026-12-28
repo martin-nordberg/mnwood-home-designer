@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { demoHouse } from "../../src/app/demo.ts";
-import { deleteWalls } from "../../src/commands/walls.ts";
+import { deleteItems } from "../../src/commands/walls.ts";
 import { roomAreas } from "../../src/derive/levelGraph.ts";
 import { drive } from "./drive.ts";
 
@@ -119,7 +119,7 @@ test("deleting a wall frees what stood on it", () => {
   const d = drive(demoHouse());
   const { buildingId, levelId } = d.session.place();
   const at = { building: buildingId as string, level: levelId as string };
-  d.session.store.dispatch(deleteWalls, { ...at, ids: ["w5"] });
+  d.session.store.dispatch(deleteItems, { ...at, walls: ["w5"] });
   expect(d.level().walls.w5).toBeUndefined();
   for (const n of Object.values(d.level().nodes)) expect(n.on).not.toBe("w5");
   // Three rooms became one.

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { demoHouse } from "../../src/app/demo.ts";
 import { middleOf } from "../../src/commands/rooms.ts";
-import { deleteWalls } from "../../src/commands/walls.ts";
+import { deleteItems } from "../../src/commands/walls.ts";
 import { roomAreas } from "../../src/derive/levelGraph.ts";
 import type { P2 } from "../../src/derive/wallGraph.ts";
 import { drive } from "../tools/drive.ts";
@@ -45,7 +45,7 @@ describe("rooms [WALL-05, WALL-13]", () => {
     const hall = d.level().rooms.r3;
     const { buildingId, levelId } = d.session.place();
     const at = { building: buildingId as string, level: levelId as string };
-    d.session.store.dispatch(deleteWalls, { ...at, ids: ["w8"] }); // study and kitchen
+    d.session.store.dispatch(deleteItems, { ...at, walls: ["w8"] }); // study and kitchen
     expect(names(d)).toEqual(["Dining room", "Hall", "Kitchen", "Living room"]);
     expect(d.level().rooms.r3).toBe(hall as never);
     expect(roomAreas(d.level()).size).toBe(4);
@@ -68,7 +68,7 @@ describe("rooms [WALL-05, WALL-13]", () => {
     const d = drive(demoHouse());
     const { buildingId, levelId } = d.session.place();
     const at = { building: buildingId as string, level: levelId as string };
-    d.session.store.dispatch(deleteWalls, { ...at, ids: ["w1"] });
+    d.session.store.dispatch(deleteItems, { ...at, walls: ["w1"] });
     expect(names(d)).toEqual(["Dining room", "Kitchen"]);
   });
 });

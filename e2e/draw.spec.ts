@@ -38,7 +38,7 @@ test("walls move with their neighbors, and rooms take typed sizes [WALL-04, WALL
   page,
 }) => {
   const plan = await openPlan(page, "&demo=house");
-  await plan.drag([16, 20], [18, 20]);
+  await plan.drag([16, 12], [18, 12]);
   await expect(page.getByLabel("Length", { exact: true })).toHaveValue("28'");
   await plan.click(20, 5);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Hall");
@@ -66,4 +66,26 @@ test("rooms can be divided without a wall, and walls change kind [WALL-08, WALL-
   await plan.click(12, 0);
   await page.getByLabel("Kind", { exact: true }).selectOption({ label: "Glazed wall" });
   await expect(page.locator(".plan-low")).toHaveCount(1);
+});
+
+test("doors and windows go into walls, slide and flip [OPEN-01 to OPEN-04]", async ({ page }) => {
+  const plan = await openPlan(page);
+  await page.keyboard.press("o");
+  await plan.drag([0, 0], [24, 20]);
+  await page.keyboard.press("d");
+  await plan.click(6, 0.8);
+  await expect(page.getByLabel("Width", { exact: true }).last()).toHaveValue('36"');
+  await page.keyboard.press("n");
+  await page.getByLabel("Type", { exact: true }).first().selectOption({ label: "Fixed window" });
+  await plan.click(16, 0.8);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".tool-handle.size")).toHaveCount(2);
+  await plan.click(6, 0.3);
+  const arc = page.locator('[data-layer="openings"] .plan-thin').first();
+  const before = await arc.getAttribute("d");
+  await page.getByRole("button", { name: "Hinge side" }).click();
+  await expect(arc).not.toHaveAttribute("d", before ?? "");
+  await page.keyboard.press("Delete");
+  await expect(page.getByRole("button", { name: /^Hinged door/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Fixed window/ })).toHaveCount(1);
 });

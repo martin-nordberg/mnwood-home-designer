@@ -9,6 +9,7 @@ import { createSignal, For, Show, useContext } from "solid-js";
 import { renameItem } from "../../app/actions.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
+import { openingKind } from "../../data/openings.ts";
 import type { BuildingId, LevelId } from "../../model/types.ts";
 import { WALL_NAMES } from "../properties/labels.ts";
 
@@ -50,6 +51,11 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
   const at = () => ({ building: props.building, level: props.id });
   const rooms = () => Object.keys(level()?.rooms ?? {});
   const walls = () => Object.keys(level()?.walls ?? {});
+  const openings = () => Object.keys(level()?.openings ?? {});
+  const openingName = (id: string, i: number) => {
+    const type = level()?.openings[id]?.type;
+    return type ? `${openingKind(type).name} ${i + 1}` : "";
+  };
   const wallName = (id: string, i: number) => {
     const kind = level()?.walls[id]?.kind;
     return kind ? `${WALL_NAMES[kind]} ${i + 1}` : "";
@@ -60,7 +66,7 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
       name={level()?.name ?? ""}
       current={place().levelId === props.id}
       rename
-      count={rooms().length + walls().length}
+      count={rooms().length + walls().length + openings().length}
     >
       <For each={rooms()}>
         {(id) => (
@@ -73,6 +79,9 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
       </For>
       <For each={walls()}>
         {(id, i) => <Row item={{ kind: "wall", ...at(), id }} name={wallName(id, i())} />}
+      </For>
+      <For each={openings()}>
+        {(id, i) => <Row item={{ kind: "opening", ...at(), id }} name={openingName(id, i())} />}
       </For>
     </Row>
   );
@@ -94,8 +103,7 @@ function Row(props: {
   const choose = () => {
     const s = props.item;
     if (s.kind === "building") ui.choose(s.building);
-    if (s.kind === "level" || s.kind === "room" || s.kind === "wall")
-      ui.choose(s.building, s.level);
+    if ("level" in s) ui.choose(s.building, s.level);
   };
   const pick = (e: MouseEvent) => {
     if (e.shiftKey || e.ctrlKey || e.metaKey) return selection.toggle(props.item);

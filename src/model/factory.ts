@@ -27,7 +27,16 @@ export const WALL_DEFAULTS: Record<WallKind, { thickness: number; height?: numbe
 };
 
 export function newLevel(name: string, options: Partial<Level> = {}): Level {
-  return { name, ceiling: 108, floorThickness: 12, nodes: {}, walls: {}, rooms: {}, ...options };
+  return {
+    name,
+    ceiling: 108,
+    floorThickness: 12,
+    nodes: {},
+    walls: {},
+    rooms: {},
+    openings: {},
+    ...options,
+  };
 }
 
 /** A building with one empty level. */

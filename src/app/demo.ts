@@ -1,7 +1,16 @@
 /** A small two-story house with a garage, opened by `?demo=house`, to try the views with. */
 
+import { usualSize } from "../data/openings.ts";
 import { newDesign, newLevel } from "../model/factory.ts";
-import type { Building, Design, Level, RoomUse, Variant, WallKind } from "../model/types.ts";
+import type {
+  Building,
+  Design,
+  Level,
+  OpeningType,
+  RoomUse,
+  Variant,
+  WallKind,
+} from "../model/types.ts";
 
 type Line = [x1: number, y1: number, x2: number, y2: number, kind?: WallKind];
 
@@ -34,6 +43,24 @@ const shell = (w: number, d: number): Line[] => [
   [0, d, 0, 0, "exterior"],
 ];
 
+/** Doors and windows: the wall's number, feet along it, and the type. */
+type Hole = [wall: number, at: number, type: OpeningType, hinge?: "end", swing?: "right"];
+
+function withOpenings(l: Level, holes: Hole[]): Level {
+  for (const [i, [wall, at, type, hinge, swing]] of holes.entries()) {
+    const kind = l.walls[`w${wall}`]?.kind ?? "interior";
+    l.openings[`o${i + 1}`] = {
+      host: { wall: `w${wall}` },
+      at: at * 12,
+      ...usualSize(type, kind),
+      type,
+      hinge: hinge ?? "start",
+      swing: swing ?? "left",
+    };
+  }
+  return l;
+}
+
 export function demoHouse(): Design {
   const design = newDesign("Sample house");
   const variant = design.variants[design.variantOrder[0] as string] as Variant;
@@ -43,26 +70,57 @@ export function demoHouse(): Design {
     kind: "house",
     place: { x: 0, y: 0, angle: 0, floorZ: 0 },
     levels: {
-      first: level(
-        "First floor",
-        [...shell(40, 28), [16, 0, 16, 28], [24, 0, 24, 28], [0, 14, 16, 14], [24, 12, 40, 12]],
+      first: withOpenings(
+        level(
+          "First floor",
+          [...shell(40, 28), [16, 0, 16, 28], [24, 0, 24, 28], [0, 14, 16, 14], [24, 12, 40, 12]],
+          [
+            ["Living room", "living", 8, 7],
+            ["Dining room", "dining", 8, 21],
+            ["Hall", "hall", 20, 14],
+            ["Study", "office", 32, 6],
+            ["Kitchen", "kitchen", 32, 20],
+          ],
+        ),
         [
-          ["Living room", "living", 8, 7],
-          ["Dining room", "dining", 8, 21],
-          ["Hall", "hall", 20, 14],
-          ["Study", "office", 32, 6],
-          ["Kitchen", "kitchen", 32, 20],
+          [1, 20, "hinged"],
+          [1, 5, "doubleHung", undefined, "right"],
+          [1, 11, "doubleHung", undefined, "right"],
+          [1, 32, "doubleHung", undefined, "right"],
+          [2, 6, "doubleHung", undefined, "right"],
+          [2, 20, "slidingGlass"],
+          [3, 8, "casement", undefined, "right"],
+          [4, 7, "fixed", undefined, "right"],
+          [4, 21, "doubleHung", undefined, "right"],
+          [5, 7, "cased"],
+          [5, 21, "double"],
+          [6, 9, "hinged", undefined, "right"],
+          [6, 20, "pocket"],
+          [8, 8, "bifold"],
         ],
       ),
-      second: level(
-        "Second floor",
-        [...shell(40, 28), [16, 0, 16, 28], [24, 0, 24, 28], [0, 14, 16, 14], [24, 18, 40, 18]],
+      second: withOpenings(
+        level(
+          "Second floor",
+          [...shell(40, 28), [16, 0, 16, 28], [24, 0, 24, 28], [0, 14, 16, 14], [24, 18, 40, 18]],
+          [
+            ["Bedroom 2", "bedroom", 8, 7],
+            ["Bedroom 3", "bedroom", 8, 21],
+            ["Landing", "hall", 20, 14],
+            ["Main bedroom", "bedroom", 32, 9],
+            ["Bath", "bath", 32, 23],
+          ],
+        ),
         [
-          ["Bedroom 2", "bedroom", 8, 7],
-          ["Bedroom 3", "bedroom", 8, 21],
-          ["Landing", "hall", 20, 14],
-          ["Main bedroom", "bedroom", 32, 9],
-          ["Bath", "bath", 32, 23],
+          [1, 8, "doubleHung", undefined, "right"],
+          [1, 32, "doubleHung", undefined, "right"],
+          [2, 9, "doubleHung", undefined, "right"],
+          [3, 8, "casement", undefined, "right"],
+          [3, 32, "doubleHung", undefined, "right"],
+          [5, 11, "hinged"],
+          [5, 17, "hinged"],
+          [6, 15, "hinged", "end", "right"],
+          [6, 21, "hinged", undefined, "right"],
         ],
       ),
     },
@@ -73,7 +131,13 @@ export function demoHouse(): Design {
     name: "Garage",
     kind: "garage",
     place: { x: 54 * 12, y: 6 * 12, angle: 15, floorZ: -12 },
-    levels: { first: level("First floor", shell(24, 22), [["Garage", "garage", 12, 11]]) },
+    levels: {
+      first: withOpenings(level("First floor", shell(24, 22), [["Garage", "garage", 12, 11]]), [
+        [1, 12, "garage"],
+        [2, 11, "slider", undefined, "right"],
+        [4, 4, "hinged"],
+      ]),
+    },
     levelOrder: ["first"],
     firstFloor: "first",
   };
