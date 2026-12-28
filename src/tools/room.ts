@@ -1,6 +1,7 @@
 /**
- * The room tool [WALL-01, WALL-15]: drags out a rectangle, or clicks two opposite corners. The
- * result is ordinary walls, and sides that already have a wall keep it.
+ * The room tool [WALL-01, WALL-15]: drags out a rectangle, or clicks two opposite corners. A
+ * regular shape goes from its middle outward instead. The result is ordinary walls, and sides
+ * that already have a wall keep it.
  */
 
 import { createSignal } from "solid-js";
@@ -11,7 +12,7 @@ import type { P2 } from "../derive/wallGraph.ts";
 import { WALL_DEFAULTS } from "../model/factory.ts";
 import { formatArea } from "../model/format.ts";
 import type { Level } from "../model/types.ts";
-import type { Snap } from "../plan/snap.ts";
+import { roundTo, type Snap } from "../plan/snap.ts";
 import { feet, here, lengthLabel, run, snapped, snapShapes } from "./shared.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
 import { newWall, wallGhost } from "./wall.ts";
@@ -26,6 +27,19 @@ export function rectangle(a: P2, b: P2): P2[] {
     [x1, y1],
     [x0, y1],
   ];
+}
+
+/**
+ * A regular shape by the distance from its middle to its sides, counter-clockwise. One side is at
+ * the bottom, unless it's turned by half a side. Its corners are never rounded: a hip roof only
+ * comes to one point over an exact shape.
+ */
+export function regular(middle: P2, inner: number, sides: number, turned = false): P2[] {
+  const r = inner / Math.cos(Math.PI / sides);
+  return Array.from({ length: sides }, (_, i): P2 => {
+    const a = -Math.PI / 2 + ((2 * i - 1 + (turned ? 1 : 0)) * Math.PI) / sides;
+    return [middle[0] + r * Math.cos(a), middle[1] + r * Math.sin(a)];
+  });
 }
 
 const mid = (a: P2, b: P2): P2 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -72,6 +86,27 @@ export function roomTool(session: Session): Tool {
       ? walls.map(() => 0)
       : walls.map((w) => inset(level, w));
 
+  const isRegular = () => session.ui.drawing().sides !== 4;
+  /** The width between opposite sides that the pointer gives, on the step. */
+  const widthTo = (from: P2, s: Snap) => {
+    const across = 2 * Math.hypot(s.point[0] - from[0], s.point[1] - from[1]);
+    return s.kind === "free" ? across : roundTo(across, session.store.current().settings.drawSnap);
+  };
+  /** The walls of a regular shape, whose width is measured like any other room's [WALL-11]. */
+  const shapeWalls = (level: Level, middle: P2, width: number) => {
+    const { sides: n, turned } = session.ui.drawing();
+    const outside = wallsOf(level, regular(middle, width / 2, n, turned));
+    if (outside.every((w) => w.kind === "exterior")) return outside;
+    const inside = width / 2 + inset(level, outside[0] as NewWall);
+    return wallsOf(level, regular(middle, inside, n, turned));
+  };
+  const addShape = (width: number) => {
+    const h = here(session);
+    const from = start;
+    begin(undefined);
+    if (!h || !from || width < 12) return;
+    run(session, addWalls, { ...h.at, walls: shapeWalls(h.level, from, width), label: "Add room" });
+  };
   const add = (to: P2) => {
     const h = here(session);
     const from = start;
@@ -87,10 +122,15 @@ export function roomTool(session: Session): Tool {
 
   return {
     id: "room",
-    prompt: () =>
-      first()
+    prompt: () => {
+      if (isRegular())
+        return first()
+          ? "Click to set the width, or type it. X: turn by half a side"
+          : "Drag from the middle of the room outward, or click the middle. X: turn by half a side";
+      return first()
         ? "Click the opposite corner, or type the width and depth"
-        : "Drag from corner to corner of a room, or click both. Shift: no snapping",
+        : "Drag from corner to corner of a room, or click both. Shift: no snapping";
+    },
     onHover: (p) => setTip(() => point(p)),
     onDown(p) {
       fresh = !start;
@@ -101,9 +141,14 @@ export function roomTool(session: Session): Tool {
       const s = point(p);
       setTip(() => s);
       if (click && fresh) return; // the first of two clicks
-      if (s) add(s.point);
+      if (s && isRegular() && start) addShape(widthTo(start, s));
+      else if (s) add(s.point);
     },
     onKey(e) {
+      if ((e.key === "x" || e.key === "X") && isRegular()) {
+        session.ui.setDrawing({ turned: !session.ui.drawing().turned });
+        return true;
+      }
       if (e.key !== "Escape" || !start) return false;
       begin(undefined);
       return true;
@@ -113,13 +158,19 @@ export function roomTool(session: Session): Tool {
       setTip(undefined);
     },
     entry: () =>
-      start
-        ? [
-            { label: "Width", unit: "feet" },
-            { label: "Depth", unit: "feet" },
-          ]
-        : undefined,
+      start && isRegular()
+        ? [{ label: "Width", unit: "feet" }]
+        : start
+          ? [
+              { label: "Width", unit: "feet" },
+              { label: "Depth", unit: "feet" },
+            ]
+          : undefined,
     onEntry([width, depth]) {
+      if (isRegular()) {
+        if (width !== undefined) addShape(width);
+        return;
+      }
       const h = here(session);
       const from = start;
       const to = tip()?.point;
@@ -137,6 +188,15 @@ export function roomTool(session: Session): Tool {
     shapes() {
       const [a, t, h] = [first(), tip(), here(session)];
       if (!t || !h) return [];
+      if (isRegular()) {
+        const width = a ? widthTo(a, t) : 0;
+        if (!a || width < 12) return snapShapes(t);
+        return [
+          ...shapeWalls(h.level, a, width).map(wallGhost),
+          { kind: "label", at: a, text: feet(width) },
+          ...snapShapes(t),
+        ];
+      }
       if (!a || Math.abs(a[0] - t.point[0]) < 1 || Math.abs(a[1] - t.point[1]) < 1)
         return snapShapes(t);
       const corners = rectangle(a, t.point) as [P2, P2, P2, P2];

@@ -20,6 +20,31 @@ export function ToolOptions() {
     <Show when={ui.tool() === "wall" || ui.tool() === "room"}>
       {/* biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset */}
       <div class="tool-options" role="group" aria-label="Tool options">
+        <Show when={ui.tool() === "room"}>
+          <label class="place-pick" title="A regular shape goes from its middle outward">
+            <span>Shape</span>
+            <select
+              aria-label="Shape"
+              onChange={(e) => ui.setDrawing({ sides: Number(e.currentTarget.value) as 4 | 6 | 8 })}
+            >
+              <For
+                each={
+                  [
+                    [4, "Rectangle"],
+                    [6, "6 equal sides"],
+                    [8, "8 equal sides"],
+                  ] as const
+                }
+              >
+                {([sides, name]) => (
+                  <option value={String(sides)} selected={sides === ui.drawing().sides}>
+                    {name}
+                  </option>
+                )}
+              </For>
+            </select>
+          </label>
+        </Show>
         <label class="place-pick" title="Automatic: exterior walls outdoors, interior ones inside">
           <span>Draw</span>
           <select

@@ -32,6 +32,10 @@ export interface Drawing {
   kind: DrawKind;
   /** The part of the wall that's drawn: "auto" is the face of exterior walls [WALL-14]. */
   line: "auto" | "face" | "center";
+  /** The room tool's shape: a rectangle, or a regular one with this many sides [WALL-15]. */
+  sides: 4 | 6 | 8;
+  /** Turned by half a side. */
+  turned: boolean;
 }
 
 export type ViewName = "plan" | "front" | "back" | "left" | "right" | "iso" | "top" | "bottom";
@@ -140,7 +144,12 @@ export interface UiState {
 
 export function createUiState(): UiState {
   const [tool, setTool] = createSignal<ToolId>("select");
-  const [drawing, setDrawing] = createSignal<Drawing>({ kind: "auto", line: "auto" });
+  const [drawing, setDrawing] = createSignal<Drawing>({
+    kind: "auto",
+    line: "auto",
+    sides: 4,
+    turned: false,
+  });
   const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);
   const [lightTheme, setLightTheme] = createSignal(false);

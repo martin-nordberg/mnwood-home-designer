@@ -23,3 +23,13 @@ test("walls are drawn by clicking and typing [WALL-01]", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.locator(".status-tool")).toHaveText("Select");
 });
+
+test("the room tool drags rectangles and regular shapes [WALL-01, WALL-15]", async ({ page }) => {
+  const plan = await openPlan(page);
+  await page.keyboard.press("o");
+  await plan.drag([0, 0], [24, 20]);
+  await expect(page.locator(".plan-wall")).toHaveCount(4);
+  await page.getByLabel("Shape").selectOption({ label: "8 equal sides" });
+  await plan.drag([32, 10], [36, 10]);
+  await expect(page.locator(".plan-wall")).toHaveCount(12);
+});
