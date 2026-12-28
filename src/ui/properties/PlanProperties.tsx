@@ -4,6 +4,7 @@ import { createSignal, For, Show, useContext } from "solid-js";
 import { renameItem } from "../../app/actions.ts";
 import type { SelItem } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
+import { changeDim } from "../../commands/dims.ts";
 import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWall.ts";
 import { flipOpening, type OpeningChange, updateOpening } from "../../commands/openings.ts";
 import { updateRoom } from "../../commands/roomEdits.ts";
@@ -22,9 +23,10 @@ import {
   WALL_KINDS,
   WINDOW_TYPES,
 } from "../../model/types.ts";
+import { labelKey } from "../../plan/labels.ts";
 import { FLIPS } from "../../tools/openingDrag.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
-import { Choice, Row, Section, TextField, useEdit } from "./fields.tsx";
+import { Check, Choice, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
 
 type Of<K extends SelItem["kind"]> = Extract<SelItem, { kind: K }>;
@@ -125,6 +127,15 @@ export function RoomProperties(props: { item: Of<"room"> }) {
               </Row>
             )}
           </Show>
+          <Row label="Label">
+            <Check
+              label="Show in the plan"
+              checked={!level()?.dims.changes[labelKey(props.item.id)]?.hidden}
+              onChange={(on) =>
+                edit.run(changeDim, { ...at(), keys: [labelKey(props.item.id)], hidden: !on })
+              }
+            />
+          </Row>
         </Section>
       )}
     </Show>

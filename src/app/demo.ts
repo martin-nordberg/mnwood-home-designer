@@ -1,5 +1,6 @@
 /** A small two-story house with a garage, opened by `?demo=house`, to try the views with. */
 
+import { tidyNodes } from "../commands/walls.ts";
 import { usualSize } from "../data/openings.ts";
 import { newDesign, newLevel } from "../model/factory.ts";
 import type {
@@ -33,6 +34,7 @@ function level(name: string, lines: Line[], rooms: [string, RoomUse, number, num
       floorOffset: 0,
       openToBelow: false,
     };
+  tidyNodes(l);
   return l;
 }
 

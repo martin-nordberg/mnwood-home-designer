@@ -89,3 +89,21 @@ test("doors and windows go into walls, slide and flip [OPEN-01 to OPEN-04]", asy
   await expect(page.getByRole("button", { name: /^Hinged door/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Fixed window/ })).toHaveCount(1);
 });
+
+test("dimensions show, move, hide and come back [DIM-01, DIM-02]", async ({ page }) => {
+  await openPlan(page, "&demo=house");
+  const overall = page.locator(".plan-dim", { hasText: "40' 7\"" });
+  await expect(overall).toHaveCount(1);
+  const box = await overall.boundingBox();
+  if (!box) throw new Error("no dimension");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator(".plan-selected")).toHaveCount(1);
+  await page.keyboard.press("Delete");
+  await expect(overall).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "View" }).click();
+  await page.getByRole("menuitem", { name: "Restore dimensions" }).click();
+  await expect(overall).toHaveCount(1);
+  await page.getByRole("menuitem", { name: "View" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Full dimension strings" }).click();
+  await expect(page.locator(".plan-dim")).not.toHaveCount(2);
+});

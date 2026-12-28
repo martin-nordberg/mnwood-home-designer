@@ -38,6 +38,8 @@ export interface DesignSettings {
   drawSnap: number;
   adjustSnap: number;
   dimTextSize: number;
+  /** Dimensions along the outer walls to each opening and partition [DIM-06]. */
+  fullDims: boolean;
 }
 
 export interface Variant {
@@ -78,6 +80,19 @@ export interface Level {
   walls: Record<WallId, Wall>;
   rooms: Record<RoomId, Room>;
   openings: Record<OpeningId, Opening>;
+  dims: DimStore;
+}
+
+/** What the user changed about dimensions. The rest is worked out again each time [DIM-02]. */
+export interface DimStore {
+  changes: Record<string, DimChange>;
+}
+
+/** Moved from its usual place, or hidden. Room labels are stored the same way. */
+export interface DimChange {
+  dx?: number;
+  dy?: number;
+  hidden?: boolean;
 }
 
 export interface WallNode {

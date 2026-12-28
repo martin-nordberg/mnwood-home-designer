@@ -44,6 +44,13 @@ const opening = v.object({
   swing: v.picklist(["left", "right"]),
 });
 
+const dims = v.object({
+  changes: v.record(
+    v.pipe(v.string(), v.maxLength(200)),
+    v.object({ dx: v.optional(num), dy: v.optional(num), hidden: v.optional(v.boolean()) }),
+  ),
+});
+
 const level = v.pipe(
   v.object({
     name: v.string(),
@@ -53,6 +60,7 @@ const level = v.pipe(
     walls: v.record(id, wall),
     rooms: v.record(id, room),
     openings: v.optional(v.record(id, opening), {}),
+    dims: v.optional(dims, { changes: {} }),
   }),
   v.check(
     (l) => Object.values(l.walls).every((w) => l.nodes[w.a] && l.nodes[w.b]),
@@ -118,6 +126,7 @@ const design = v.pipe(
       drawSnap: positive,
       adjustSnap: positive,
       dimTextSize: v.pipe(num, v.minValue(6), v.maxValue(48)),
+      fullDims: v.optional(v.boolean(), false),
     }),
     variants: v.record(id, variant),
     variantOrder: v.pipe(v.array(id), v.minLength(1)),

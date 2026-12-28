@@ -11,9 +11,11 @@ import {
   updateBuilding,
   updateLevel,
 } from "../../commands/structure.ts";
-import { formatLength } from "../../model/format.ts";
+import { type FloorArea, levelArea } from "../../derive/dimensions.ts";
+import { roomAreas } from "../../derive/levelGraph.ts";
+import { formatArea, formatLength } from "../../model/format.ts";
 import { floorHeights } from "../../model/levels.ts";
-import { BUILDING_KINDS, type BuildingId, type LevelId } from "../../model/types.ts";
+import { BUILDING_KINDS, type BuildingId, type Level, type LevelId } from "../../model/types.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { BUILDING_NAMES } from "./labels.ts";
@@ -82,6 +84,18 @@ function DesignProperties() {
             multiline
             value={design().meta.notes}
             onCommit={(notes) => edit.run(setMeta, { notes })}
+          />
+        </Row>
+      </Section>
+      <Section title="Dimensions">
+        <Row label="Text size" hint="Of all dimensions and labels">
+          <NumberField
+            label="Text size"
+            value={design().settings.dimTextSize}
+            min={6}
+            max={48}
+            unit="px"
+            onCommit={(dimTextSize) => edit.run(setSettings, { dimTextSize })}
           />
         </Row>
       </Section>
@@ -169,9 +183,26 @@ function BuildingProperties(props: { id: BuildingId }) {
           <Row label="Levels">
             <span class="prop-readonly">{building().levelOrder.length}</span>
           </Row>
+          <AreaRows levels={Object.values(building().levels)} />
         </Section>
       )}
     </Show>
+  );
+}
+
+/** Floor area of one level, or of a whole building [DIM-05]. */
+function AreaRows(props: { levels: Level[] }) {
+  const areas = () => props.levels.map((l) => levelArea(l, roomAreas(l)));
+  const total = (key: keyof FloorArea) => formatArea(areas().reduce((sum, a) => sum + a[key], 0));
+  return (
+    <>
+      <Row label="Rooms" hint="The clear floor area inside the walls">
+        <span class="prop-readonly">{total("rooms")}</span>
+      </Row>
+      <Row label="With walls" hint="The area to the outside faces of the walls">
+        <span class="prop-readonly">{total("outside")}</span>
+      </Row>
+    </>
   );
 }
 
@@ -220,6 +251,7 @@ function LevelProperties(props: { building: BuildingId; id: LevelId }) {
           <Row label="Floor height" hint="Above the first floor">
             <span class="prop-readonly">{floor()}</span>
           </Row>
+          <AreaRows levels={[l()]} />
         </Section>
       )}
     </Show>

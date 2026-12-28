@@ -65,7 +65,8 @@ export function handleAt(handles: readonly Handle[], p: ToolPointer): number {
   });
 }
 
-export interface OpeningDrag {
+/** Something being dragged. */
+export interface Moving {
   move(p: ToolPointer): void;
 }
 
@@ -78,7 +79,7 @@ export function slideOpening(
   base: Level,
   id: OpeningId,
   from: P2,
-): OpeningDrag | undefined {
+): Moving | undefined {
   const o = base.openings[id];
   const w = o && openingAxes(base, o);
   if (!o || !w) return undefined;
@@ -107,7 +108,7 @@ export function resizeOpening(
   base: Level,
   id: OpeningId,
   k: -1 | 1,
-): OpeningDrag | undefined {
+): Moving | undefined {
   const o = base.openings[id];
   const w = o && openingAxes(base, o);
   if (!o || !w) return undefined;

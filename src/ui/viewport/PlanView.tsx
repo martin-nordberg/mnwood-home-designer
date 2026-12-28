@@ -7,6 +7,7 @@ import { PlanDrawing, type PlanPlace } from "../../plan/PlanDrawing.tsx";
 import { itemPath, type PlanItem } from "../../plan/pick.ts";
 import { createKeeper, levelPrimitives } from "../../plan/primitives.ts";
 import { type Projection, project } from "../../render/projection.ts";
+import { visibleDims } from "../../tools/shared.ts";
 import { ToolShapes } from "./ToolShapes.tsx";
 
 /** Where the building's zero is in the viewport. */
@@ -15,18 +16,30 @@ export function planPlace(proj: Projection): PlanPlace {
 }
 
 export function PlanView(props: { proj: Projection }) {
-  const { place, selection, ui, prefs, tools } = useContext(SessionContext);
+  const session = useContext(SessionContext);
+  const { store, place, selection, ui, prefs, tools } = session;
   const keep = createKeeper();
   const at = () => planPlace(props.proj);
+  const textSize = () => store.model().settings.dimTextSize;
+  /** In steps, so that zooming doesn't work out the labels again at every turn of the wheel. */
+  const text = createMemo(() => {
+    const size = textSize() / at().scale;
+    return 2 ** (Math.ceil(Math.log2(size) * 4) / 4);
+  });
   const prims = createMemo(() => {
     const level = place().level;
-    return keep(level ? levelPrimitives(level) : []);
+    const { fullDims } = store.model().settings;
+    return keep(
+      level
+        ? levelPrimitives(level, { text: text(), dims: ui.dimensionsVisible(), full: fullDims })
+        : [],
+    );
   });
   /** The item's outline, if it's on the level shown. */
   const outline = (s: SelItem | undefined) => {
     const { level, levelId, buildingId } = place();
     if (!level || !s || !("id" in s) || s.level !== levelId || s.building !== buildingId) return "";
-    return itemPath(level, s as PlanItem);
+    return itemPath(level, s as PlanItem, s.kind === "dim" ? visibleDims(session, level) : []);
   };
   const grid = () => {
     const { x, y, scale } = at();
@@ -52,7 +65,7 @@ export function PlanView(props: { proj: Projection }) {
       class={["plan-view", { [style()]: style() !== "theme", measuring: measuring() }]}
       style={grid()}
     >
-      <PlanDrawing prims={prims()} place={at()}>
+      <PlanDrawing prims={prims()} place={at()} textSize={textSize()}>
         <Show when={outline(ui.hover())}>{(d) => <path class="plan-hover" d={d()} />}</Show>
         <For each={selection.items()}>{(s) => <path class="plan-selected" d={outline(s)} />}</For>
         <ToolShapes shapes={shapes()} scale={at().scale} />

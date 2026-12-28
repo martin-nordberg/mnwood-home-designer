@@ -13,14 +13,15 @@ import { levelGraph } from "../derive/levelGraph.ts";
 import { acrossRoom } from "../derive/roomSides.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, Wall, WallId } from "../model/types.ts";
-import type { PlanItem } from "../plan/pick.ts";
+import { labelAt, type PlanItem } from "../plan/pick.ts";
 import { roundTo, stepFor } from "../plan/snap.ts";
+import { moveDim, moveLabel } from "./dimDrag.ts";
 import { gapShapes } from "./opening.ts";
 import {
   FLIPS,
   flip,
   handleAt,
-  type OpeningDrag,
+  type Moving,
   openingHandles,
   resizeOpening,
   slideOpening,
@@ -80,8 +81,8 @@ export function selectTool(session: Session): Tool {
   let drag: WallDrag | undefined;
   const [dragging, setDragging] = createSignal(false, { ownedWrite: true });
   let pressed: { item?: PlanItem; p: P2; handle: number } | undefined;
-  /** A door or window on the move. */
-  let sliding: OpeningDrag | undefined;
+  /** A door, window, dimension or label on the move. */
+  let sliding: Moving | undefined;
 
   /** The only thing selected, if it's a door or window on this level. */
   const chosen = () => {
@@ -132,6 +133,13 @@ export function selectTool(session: Session): Tool {
         else if (item?.kind === "opening") {
           sliding = slideOpening(session, h.at, h.level, item.id, pressed.p);
           selection.set([{ kind: "opening", ...h.at, id: item.id }]);
+        } else if (item?.kind === "dim") {
+          sliding = moveDim(session, h.at, h.level, item.id, pressed.p);
+          selection.set([{ kind: "dim", ...h.at, id: item.id }]);
+        } else if (item?.kind === "room") {
+          const text = store.current().settings.dimTextSize * p.perPx;
+          const room = labelAt(h.level, pressed.p, text, session.ui.dimensionsVisible());
+          if (room) sliding = moveLabel(session, h.at, h.level, room, pressed.p);
         }
         if (sliding) {
           setDragging(true);
@@ -204,6 +212,7 @@ export function selectTool(session: Session): Tool {
     },
     shapes() {
       const c = chosen();
+      if (dragging() && sliding && !c) return [];
       if (c && (!dragging() || sliding))
         return dragging() ? gapShapes(c.level, c.o) : openingHandles(c.level, c.o);
       const d = dragging() ? drag : undefined;

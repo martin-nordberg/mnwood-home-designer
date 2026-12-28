@@ -58,6 +58,8 @@ export const MENUS: MenuDef[] = [
       "view.planStyle.white",
       "#Show",
       "view.dimensions",
+      "view.fullDimensions",
+      "view.restoreDimensions",
       "view.lightTheme",
       "view.panel.tree",
       "view.panel.properties",

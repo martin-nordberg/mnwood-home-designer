@@ -15,7 +15,8 @@ export interface PlanPlace {
   scale: number;
 }
 
-const TEXT_PX = 13;
+/** The usual size of its texts. */
+export const TEXT_PX = 13;
 
 /** The drawing itself, in inches of the building. Text takes the size set around it. */
 export function PlanShapes(props: { prims: readonly Prim[] }) {
@@ -40,6 +41,8 @@ export function PlanShapes(props: { prims: readonly Prim[] }) {
 export function PlanDrawing(props: {
   prims: readonly Prim[];
   place: PlanPlace;
+  /** CSS pixels. */
+  textSize?: number;
   /** Drawn on top, in the plan's inches with its Y turned over. */
   children?: JSX.Element;
 }) {
@@ -47,7 +50,7 @@ export function PlanDrawing(props: {
     <svg class="plan" role="img" aria-label="Floor plan">
       <g
         transform={`translate(${props.place.x} ${props.place.y}) scale(${props.place.scale})`}
-        font-size={String(TEXT_PX / props.place.scale)}
+        font-size={String((props.textSize ?? TEXT_PX) / props.place.scale)}
       >
         <PlanShapes prims={props.prims} />
         {props.children}
@@ -64,7 +67,16 @@ function Shape(props: { prim: Prim }) {
       <Show when={path()}>{(p) => <path class={`plan-${p().style}`} d={p().d} />}</Show>
       <Show when={text()}>
         {(t) => (
-          <text class={`plan-${t().style}`} x={t().x} y={-t().y} dy={`${(t().line ?? 0) + 0.35}em`}>
+          <text
+            class={`plan-${t().style}`}
+            x={t().x}
+            y={-t().y}
+            dy={`${(t().line ?? 0) + 0.35}em`}
+            style={
+              t().scale === undefined || t().scale === 1 ? undefined : `font-size:${t().scale}em`
+            }
+            transform={t().angle ? `rotate(${-(t().angle ?? 0)} ${t().x} ${-t().y})` : undefined}
+          >
             {t().text}
           </text>
         )}

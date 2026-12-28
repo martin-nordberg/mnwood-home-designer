@@ -3,14 +3,19 @@
  * tolerance makes thin things easy to hit with a pen.
  */
 
+import type { Dim } from "../derive/dimensions.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openingOutline } from "../derive/openings.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import type { Level, OpeningId, RoomId, WallId } from "../model/types.ts";
+import { dimMiddle, labelBox, labelKey, roomLabel } from "./labels.ts";
 import { pathData, polygonOps } from "./primitives.ts";
 
 export type PlanItem =
-  { kind: "opening"; id: OpeningId } | { kind: "wall"; id: WallId } | { kind: "room"; id: RoomId };
+  | { kind: "opening"; id: OpeningId }
+  | { kind: "wall"; id: WallId }
+  | { kind: "room"; id: RoomId }
+  | { kind: "dim"; id: string };
 
 /** From a point to a line between two others. */
 export function distanceTo(p: P2, a: P2, b: P2): number {
@@ -65,7 +70,29 @@ export function roomAt(level: Level, p: P2): RoomId | undefined {
   return undefined;
 }
 
-export function pickPlan(level: Level, p: P2, tolerance: number): PlanItem | undefined {
+export interface PickOptions {
+  /** The dimensions that show. */
+  dims?: readonly Dim[];
+}
+
+export function pickPlan(
+  level: Level,
+  p: P2,
+  tolerance: number,
+  { dims = [] }: PickOptions = {},
+): PlanItem | undefined {
+  const dim = dims.find((d) => {
+    // The text stands above the line, or left of an upright one.
+    const [x, y] = dimMiddle(d);
+    const up = d.side === "left" || d.side === "right";
+    const text: P2 = up ? [x - tolerance * 2, y] : [x, y + tolerance * 2];
+    return (
+      distanceTo(p, d.a, d.b) < tolerance ||
+      (Math.abs(p[0] - text[0]) < tolerance * (up ? 2 : 6) &&
+        Math.abs(p[1] - text[1]) < tolerance * (up ? 6 : 2))
+    );
+  });
+  if (dim) return { kind: "dim", id: dim.key };
   const opening = openingAt(level, p, tolerance);
   if (opening) return { kind: "opening", id: opening };
   const wall = wallAt(level, p, tolerance);
@@ -75,7 +102,16 @@ export function pickPlan(level: Level, p: P2, tolerance: number): PlanItem | und
 }
 
 /** An item's outline, to highlight it. */
-export function itemPath(level: Level, item: PlanItem): string {
+export function itemPath(level: Level, item: PlanItem, dims: readonly Dim[] = []): string {
+  if (item.kind === "dim") {
+    const d = dims.find((x) => x.key === item.id);
+    return d
+      ? pathData([
+          ["M", ...d.a],
+          ["L", ...d.b],
+        ])
+      : "";
+  }
   if (item.kind === "room") {
     const area = roomAreas(level).get(item.id);
     return area ? pathData([area.polygon, ...area.holes].flatMap(polygonOps)) : "";
@@ -89,4 +125,17 @@ export function itemPath(level: Level, item: PlanItem): string {
       .segments.filter((s) => s.wall === item.id)
       .flatMap((s) => polygonOps(s.polygon.length ? s.polygon : [s.from, s.to])),
   );
+}
+
+/** The room whose label is under the pointer. `text` is the text size in inches. */
+export function labelAt(level: Level, p: P2, text: number, sizes: boolean): RoomId | undefined {
+  const graph = levelGraph(level);
+  for (const [id, area] of roomAreas(level)) {
+    const room = level.rooms[id];
+    const l = room && roomLabel(graph, room, area, text, sizes, level.dims.changes[labelKey(id)]);
+    if (!l) continue;
+    const { width, height } = labelBox(l, text);
+    if (Math.abs(p[0] - l.at[0]) < width / 2 && Math.abs(p[1] - l.at[1]) < height / 2) return id;
+  }
+  return undefined;
 }

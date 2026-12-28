@@ -8,6 +8,7 @@ import { levelGraph } from "../../src/derive/levelGraph.ts";
 import { newDesign } from "../../src/model/factory.ts";
 import type { Design, Level } from "../../src/model/types.ts";
 import { pickPlan } from "../../src/plan/pick.ts";
+import { visibleDims } from "../../src/tools/shared.ts";
 import type { ToolPointer } from "../../src/tools/tool.ts";
 
 type XY = [number, number];
@@ -28,7 +29,7 @@ export function drive(design: Design = newDesign()) {
     alt: false,
     fine: false,
     type: "mouse",
-    hit: () => pickPlan(level(), [x * 12, y * 12], 2.5),
+    hit: () => pickPlan(level(), [x * 12, y * 12], 2.5, { dims: visibleDims(session, level()) }),
     ...more,
   });
   const page = { x: 0, y: 0 };

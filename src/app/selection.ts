@@ -13,7 +13,9 @@ export type SelItem =
   | { kind: "level"; building: BuildingId; level: LevelId }
   | { kind: "room"; building: BuildingId; level: LevelId; id: RoomId }
   | { kind: "wall"; building: BuildingId; level: LevelId; id: WallId }
-  | { kind: "opening"; building: BuildingId; level: LevelId; id: OpeningId };
+  | { kind: "opening"; building: BuildingId; level: LevelId; id: OpeningId }
+  /** A dimension the program made, by its key. */
+  | { kind: "dim"; building: BuildingId; level: LevelId; id: string };
 
 export const selKey = (s: SelItem): string =>
   [s.kind, "building" in s && s.building, "level" in s && s.level, "id" in s && s.id]
@@ -26,6 +28,7 @@ function exists(v: Variant, s: SelItem): boolean {
   if (s.kind === "building") return !!building;
   const level = building?.levels[s.level];
   if (s.kind === "level") return !!level;
+  if (s.kind === "dim") return !!level && !level.dims.changes[s.id]?.hidden;
   const group = { room: level?.rooms, wall: level?.walls, opening: level?.openings }[s.kind];
   return !!group?.[s.id];
 }

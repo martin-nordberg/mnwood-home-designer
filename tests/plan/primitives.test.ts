@@ -33,7 +33,12 @@ describe("plan primitives [VIEW-01]", () => {
     const site = benchSite();
     const keep = createKeeper();
     const draw = (s: typeof site) =>
-      keep(s.flatMap((b) => [...levelPrimitives(b.level, `${b.id}/`), ...b.items]));
+      keep(
+        s.flatMap((b) => [
+          ...levelPrimitives(b.level, { prefix: `${b.id}/`, dims: false }),
+          ...b.items,
+        ]),
+      );
     const before = draw(site);
     expect(draw(site).every((p, i) => p === before[i])).toBe(true);
     const old = new Set(before);

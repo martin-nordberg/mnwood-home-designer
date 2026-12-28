@@ -7,10 +7,12 @@
  * their old objects, so only what changed is drawn again.
  */
 
+import { type Dim, levelDims } from "../derive/dimensions.ts";
 import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import type { P2, Segment } from "../derive/wallGraph.ts";
-import { formatArea } from "../model/format.ts";
+import { formatAbout } from "../model/format.ts";
 import type { Level, WallKind } from "../model/types.ts";
+import { dimLines, dimMiddle, roomLabel } from "./labels.ts";
 import { openingShapes } from "./openingShapes.ts";
 
 export type PathOp =
@@ -20,7 +22,7 @@ export type PathOp =
   | readonly ["Z"];
 
 /** From the back to the front. */
-export const PLAN_LAYERS = ["floors", "items", "walls", "openings", "names"] as const;
+export const PLAN_LAYERS = ["floors", "items", "walls", "openings", "dims", "names"] as const;
 export type PlanLayer = (typeof PLAN_LAYERS)[number];
 
 export type PlanStyle =
@@ -35,7 +37,9 @@ export type PlanStyle =
   | "dashed"
   | "clear"
   | "name"
-  | "area";
+  | "size"
+  | "area"
+  | "dim";
 
 export type Prim = {
   /** Unique in the drawing: the item's own ID, and a part name if it has several. */
@@ -51,6 +55,10 @@ export type Prim = {
       readonly text: string;
       /** Lines above or below the point. */
       readonly line?: number;
+      /** Of the usual text size. */
+      readonly scale?: number;
+      /** Degrees counter-clockwise. */
+      readonly angle?: number;
     }
 );
 
@@ -92,11 +100,31 @@ export function createKeeper() {
 function samePrim(a: Prim, b: Prim): boolean {
   if (a.style !== b.style || a.layer !== b.layer) return false;
   if (a.kind === "path") return b.kind === "path" && a.d === b.d;
-  return b.kind === "text" && a.x === b.x && a.y === b.y && a.text === b.text && a.line === b.line;
+  return (
+    b.kind === "text" &&
+    a.x === b.x &&
+    a.y === b.y &&
+    a.text === b.text &&
+    a.line === b.line &&
+    a.scale === b.scale &&
+    a.angle === b.angle
+  );
 }
 
-/** A level's walls, floors and room names. `prefix` keeps the IDs of several levels apart. */
-export function levelPrimitives(level: Level, prefix = ""): Prim[] {
+export interface PlanOptions {
+  /** Keeps the IDs of several levels apart. */
+  prefix?: string;
+  /** The text size in inches of the building, to see what fits. */
+  text?: number;
+  /** Dimensions, and the sizes in room labels. */
+  dims?: boolean;
+  /** Also the strings to each opening and partition [DIM-06]. */
+  full?: boolean;
+}
+
+/** A level's floors, walls, openings, dimensions and room labels. */
+export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[] {
+  const { prefix = "", text = 13, dims = true, full = false } = options;
   const graph = levelGraph(level);
   const out: Prim[] = [];
   const ids = new Map([...roomAreas(level)].map(([id, a]) => [a, id]));
@@ -113,20 +141,34 @@ export function levelPrimitives(level: Level, prefix = ""): Prim[] {
       d: pathData(rings.flatMap(polygonOps)),
     });
     if (!room) continue;
-    const { x, y } = room.seed;
-    const text = (part: "name" | "area", words: string, line: number) =>
+    const label = roomLabel(graph, room, area, text, dims, level.dims.changes[`room:${known}`]);
+    if (!label) continue;
+    const { at, lines, scale, upright, leader } = label;
+    if (leader)
+      out.push({
+        id: `${id}:leader`,
+        layer: "dims",
+        style: "thin",
+        kind: "path",
+        d: pathData([
+          ["M", ...leader[0]],
+          ["L", ...leader[1]],
+        ]),
+      });
+    lines.forEach(([part, words], n) => {
       out.push({
         id: `${id}:${part}`,
         layer: "names",
         style: part,
         kind: "text",
-        x,
-        y,
+        x: at[0],
+        y: at[1],
         text: words,
-        line,
+        line: (n - (lines.length - 1) / 2) * 1.2,
+        scale,
+        ...(upright ? { angle: 90 } : {}),
       });
-    text("name", room.name, -0.6);
-    text("area", formatArea(area.area), 0.6);
+    });
   }
   const parts = new Map<string, number>();
   for (const s of graph.segments) {
@@ -153,7 +195,38 @@ export function levelPrimitives(level: Level, prefix = ""): Prim[] {
         kind: "path",
         d: pathData(ops),
       });
+  if (dims)
+    for (const d of levelDims(level, full)) out.push(...dimPrimitives(d, text / 13, prefix));
   return out;
+}
+
+function dimPrimitives(d: Dim, unit: number, prefix: string): Prim[] {
+  const { line, ext } = dimLines(d, unit);
+  const path = (list: [P2, P2][]) =>
+    pathData(
+      list.flatMap(([a, b]): PathOp[] => [
+        ["M", ...a],
+        ["L", ...b],
+      ]),
+    );
+  const id = `${prefix}dim:${d.key}`;
+  const [x, y] = dimMiddle(d);
+  const upright = d.side === "left" || d.side === "right";
+  return [
+    { id: `${id}:ext`, layer: "dims", style: "thin", kind: "path", d: path(ext) },
+    { id, layer: "dims", style: "line", kind: "path", d: path(line) },
+    {
+      id: `${id}:text`,
+      layer: "dims",
+      style: "dim",
+      kind: "text",
+      x,
+      y,
+      text: formatAbout(d.value),
+      line: -0.75,
+      ...(upright ? { angle: 90 } : {}),
+    },
+  ];
 }
 
 /** Glazed walls have a post at least this often (inches). */

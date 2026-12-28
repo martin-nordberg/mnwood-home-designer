@@ -57,7 +57,12 @@ function PlanTrial() {
   let redrawn = 0;
   let before: Prim[] = [];
   const prims = createMemo(() => {
-    const next = keep(site().flatMap((b) => [...levelPrimitives(b.level, `${b.id}/`), ...b.items]));
+    const next = keep(
+      site().flatMap((b) => [
+        ...levelPrimitives(b.level, { prefix: `${b.id}/`, dims: false }),
+        ...b.items,
+      ]),
+    );
     const old = new Set(before);
     redrawn = next.filter((p) => !old.has(p)).length;
     before = next;

@@ -5,12 +5,14 @@
  */
 
 import { type Accessor, createSignal } from "solid-js";
+import { changeDim, restoreDims } from "../commands/dims.ts";
 import { updateRoom } from "../commands/roomEdits.ts";
 import {
   addBuilding,
   addLevel,
   deleteBuilding,
   deleteLevel,
+  setSettings,
   updateBuilding,
   updateLevel,
 } from "../commands/structure.ts";
@@ -120,6 +122,16 @@ const DEFS: Def[] = [
   { id: "view.layout.side", label: "Two views", hint: "Two views: plan and 3-D" },
   { id: "view.layout.quad", label: "Four views" },
   { id: "view.dimensions", label: "Dimensions" },
+  {
+    id: "view.fullDimensions",
+    label: "Full dimension strings",
+    hint: "Along the outer walls, to each opening and partition",
+  },
+  {
+    id: "view.restoreDimensions",
+    label: "Restore dimensions",
+    hint: "Put back the dimensions and room labels you moved or deleted on this level",
+  },
   { id: "view.lightTheme", label: "Light theme", hint: "Switch between the dark and light themes" },
   { id: "view.planStyle.theme", label: "Like the theme" },
   { id: "view.planStyle.blueprint", label: "Blueprint" },
@@ -271,6 +283,13 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   });
   bind("edit.delete", {
     run: () => {
+      const dims = selection.items().filter((s) => s.kind === "dim");
+      const [dim] = dims;
+      if (dim) {
+        const { building, level } = dim;
+        const keys = dims.filter((d) => d.level === level).map((d) => d.id);
+        return report(store.dispatch(changeDim, { building, level, keys, hidden: true }));
+      }
       const standing = selection
         .items()
         .flatMap((s) => (s.kind === "wall" || s.kind === "opening" ? [s] : []));
@@ -288,7 +307,7 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
         report(store.dispatch(deleteLevel, { building: s.building, id: s.level }));
     },
     enabled: () =>
-      !!structural() || selection.items().some((s) => s.kind === "wall" || s.kind === "opening"),
+      !!structural() || selection.items().some((s) => ["wall", "opening", "dim"].includes(s.kind)),
   });
   bind("edit.preferences", {
     // Loaded on demand: the form is UI, and this module also runs in unit tests.
@@ -339,6 +358,18 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
         }),
       checked: () => prefs.prefs().planStyle === style,
     });
+  bind("view.fullDimensions", {
+    run: () =>
+      report(store.dispatch(setSettings, { fullDims: !store.current().settings.fullDims })),
+    checked: () => store.model().settings.fullDims,
+  });
+  bind("view.restoreDimensions", {
+    run: () => {
+      const { buildingId: building, levelId: level } = place();
+      if (building && level) report(store.dispatch(restoreDims, { building, level }));
+    },
+    enabled: () => Object.keys(place().level?.dims.changes ?? {}).length > 0,
+  });
   bind("view.dimensions", {
     run: () => ui.setDimensionsVisible(!ui.dimensionsVisible()),
     checked: ui.dimensionsVisible,

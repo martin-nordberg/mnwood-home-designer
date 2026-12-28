@@ -217,7 +217,11 @@ export function settle(level: Level, before: Level, ctx: CommandCtx): void {
   faceOutside(level);
   const rooms = matchRooms(before, plain(level), ctx);
   // Only what changed is written, so that undo stays small.
-  for (const id of Object.keys(level.rooms)) if (!rooms[id]) delete level.rooms[id];
+  for (const id of Object.keys(level.rooms)) {
+    if (rooms[id]) continue;
+    delete level.rooms[id];
+    delete level.dims.changes[`room:${id}`];
+  }
   for (const [id, r] of Object.entries(rooms)) if (before.rooms[id] !== r) level.rooms[id] = r;
 }
 

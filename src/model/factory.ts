@@ -18,6 +18,7 @@ export function newLevel(name: string, options: Partial<Level> = {}): Level {
     walls: {},
     rooms: {},
     openings: {},
+    dims: { changes: {} },
     ...options,
   };
 }
@@ -52,7 +53,7 @@ export function newDesign(title = "Untitled", now = new Date(), ids: Ids = newId
   return {
     id: ids(),
     meta: { title, notes: "", created: at, modified: at },
-    settings: { drawSnap: 6, adjustSnap: 1, dimTextSize: 13 },
+    settings: { drawSnap: 6, adjustSnap: 1, dimTextSize: 13, fullDims: false },
     variants: { [variant]: newVariant("Variant 1", ids) },
     variantOrder: [variant],
   };

@@ -3,6 +3,7 @@
 import type { Session } from "../app/session.ts";
 import type { Command } from "../commands/command.ts";
 import type { At } from "../commands/walls.ts";
+import { type Dim, levelDims } from "../derive/dimensions.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
 import type { Level } from "../model/types.ts";
@@ -85,3 +86,7 @@ export const angleOf = (a: P2, b: P2) => {
   const d = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
   return (Math.round(d * 10) / 10 + 360) % 360;
 };
+
+/** The dimensions on screen. */
+export const visibleDims = (session: Session, level: Level): readonly Dim[] =>
+  session.ui.dimensionsVisible() ? levelDims(level, session.store.current().settings.fullDims) : [];

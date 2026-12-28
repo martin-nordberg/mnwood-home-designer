@@ -121,8 +121,21 @@
   user-select: none;
 }
 
-.plan .plan-area {
-  opacity: 0.75;
+.plan .plan-area,
+.plan .plan-size {
+  opacity: 0.8;
+}
+
+.plan .plan-dim {
+  paint-order: stroke;
+  stroke: var(--plan-paper);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan [data-layer="dims"] path {
+  stroke: var(--plan-line);
+  stroke-width: 1px;
 }
 
 .plan-view .plan {
