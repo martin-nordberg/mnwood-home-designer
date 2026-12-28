@@ -20,6 +20,8 @@ import { Toolbar } from "./toolbar/Toolbar.tsx";
 import { DesignTree } from "./tree/DesignTree.tsx";
 import { isTyping } from "./typing.ts";
 import { ContextMenu } from "./viewport/ContextMenu.tsx";
+import { PieMenu } from "./viewport/PieMenu.tsx";
+import { Viewports } from "./viewport/Viewports.tsx";
 
 /** The window title: a dot while there are unsaved changes. */
 export const windowTitle = (title: string, dirty: boolean) =>
@@ -85,7 +87,9 @@ export function Workbench() {
         center={
           <div class="drawing">
             <PlaceBar />
-            <div class="drawing-area" />
+            <div class="drawing-area">
+              <Viewports />
+            </div>
           </div>
         }
         right={<PropertiesPane />}
@@ -94,6 +98,7 @@ export function Workbench() {
         status={<StatusBar />}
       />
       <ContextMenu />
+      <PieMenu />
       <DialogHost />
       <Toasts />
     </ActionsContext>

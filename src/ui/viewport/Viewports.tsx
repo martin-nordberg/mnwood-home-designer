@@ -1,0 +1,370 @@
+// Copied from Emmenwood Designer, src/ui/viewport/Viewports.tsx at 9e81b76, and changed.
+/**
+ * The drawing area: one canvas with one, two or four viewports. Each viewport's view cube picks
+ * its view (right click for its menu). The active one, last pressed or pointed at, takes the
+ * View menu and keys.
+ */
+
+import { createEffect, createSignal, For, onSettled, Show, useContext } from "solid-js";
+import { type Box3, type Mesh, Vector3 } from "three";
+import { VIEWS } from "../../app/actions.ts";
+import { ActionsContext } from "../../app/context.ts";
+import { type SelItem, selKey } from "../../app/selection.ts";
+import { SessionContext } from "../../app/session.ts";
+import type { ContextItem } from "../../app/ui.ts";
+import { attachNavigation } from "../../input/navigation.ts";
+import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
+import { floorHeights } from "../../model/levels.ts";
+import { Massing } from "../../render/massing.ts";
+import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
+import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
+import { VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
+import { ViewCube } from "./ViewCube.tsx";
+
+type PickableView = Exclude<ViewKind, "free">;
+
+interface ViewInfo {
+  id: number;
+  kind: ViewKind;
+  rect: Viewport["rect"];
+  perspective: boolean;
+}
+
+export function Viewports() {
+  const session = useContext(SessionContext);
+  const { prefs, ui, selection, place } = session;
+  const actions = useContext(ActionsContext);
+  const [views, setViews] = createSignal<ViewInfo[]>([]);
+  const [active, setActive] = createSignal(0);
+  const [projections, setProjections] = createSignal<Projection[]>([], { ownedWrite: true });
+  const [live, setLive] = createSignal<{ r: Renderer; massing: Massing } | undefined>(undefined, {
+    ownedWrite: true,
+  });
+  let container: HTMLDivElement | undefined;
+  let canvas: HTMLCanvasElement | undefined;
+
+  const jitterFor = (pointerType: string) =>
+    pointerType === "pen" ? prefs.current().jitter.pen : prefs.current().jitter.mouse;
+
+  onSettled(() => {
+    if (!container || !canvas) return;
+    const r = new Renderer(canvas, container, { layout: prefs.current().layout.viewports });
+    const massing = new Massing();
+    massing.sync(place().variant);
+    r.world.add(massing.group);
+    const orEmpty = (box: Box3) => (box.isEmpty() ? EMPTY_BOUNDS.clone() : box);
+    // Measured once per variant: every frame's camera asks for it.
+    let boundsFor: unknown;
+    let bounds = EMPTY_BOUNDS.clone();
+    r.bounds = () => {
+      if (boundsFor !== place().variant) {
+        boundsFor = place().variant;
+        massing.sync(place().variant);
+        bounds = orEmpty(massing.bounds());
+      }
+      return bounds.clone();
+    };
+    /** Around the selected things, or everything. */
+    const selectionBox = () => {
+      const items = selection.items();
+      const inside = (w: Extract<SelItem, { kind: "wall" }>) =>
+        items.some((s) => {
+          if (s.kind === "site") return false;
+          if (s.building !== w.building) return false;
+          if (s.kind === "building") return true;
+          return (
+            s.level === w.level && (s.kind === "level" || (s.kind === "wall" && s.id === w.id))
+          );
+        });
+      const box = massing.bounds((o) => inside(o.userData.item));
+      return box.isEmpty() ? r.bounds() : box;
+    };
+    const pick = (x: number, y: number): SelItem | undefined => {
+      const vp = r.viewportAt(x, y);
+      if (!vp) return undefined;
+      const level = vp.kind === "plan" ? place() : undefined;
+      const meshes: Mesh[] = [];
+      massing.group.traverse((o) => {
+        const item = o.userData.item as Extract<SelItem, { kind: "wall" }> | undefined;
+        if (!item) return;
+        if (!level || (item.level === level.levelId && item.building === level.buildingId))
+          meshes.push(o as Mesh);
+      });
+      return r.raycast(x, y, meshes)?.hits[0]?.object.userData.item;
+    };
+
+    const offViews = r.onViewsChange((vps) =>
+      setViews(
+        vps.map((v) => ({
+          id: v.id,
+          kind: v.kind,
+          rect: { ...v.rect },
+          perspective: inPerspective(v),
+        })),
+      ),
+    );
+    let stale = true;
+    const offStale = r.onCameraChange(() => {
+      stale = true;
+    });
+    const offFrame = r.onBeforeRender(() => {
+      if (!stale) return;
+      stale = false;
+      // A viewport whose camera didn't move keeps its projection, so what's drawn over it isn't
+      // laid out again while another view orbits.
+      const before = projections();
+      setProjections(
+        r.getViewports().map((vp) => {
+          const next = snapshot(r, vp);
+          const old = before[vp.id];
+          return old && sameProjection(old, next) ? old : next;
+        }),
+      );
+    });
+    const offViewport = r.onViewport((vp) =>
+      massing.showOnly(
+        vp.kind === "plan" ? place().buildingId : undefined,
+        vp.kind === "plan" ? place().levelId : undefined,
+      ),
+    );
+    r.zoomToFit();
+
+    const toPage = (x: number, y: number) => {
+      const box = r.canvas.getBoundingClientRect();
+      return { x: box.left + x, y: box.top + y };
+    };
+    const choose = (item: SelItem | undefined) => {
+      if (item?.kind === "wall") ui.choose(item.building, item.level);
+    };
+    const detach = attachNavigation<SelItem>(
+      {
+        canvas: r.canvas,
+        viewportAt: (x, y) => r.viewportAt(x, y),
+        pan: (vp, dx, dy) => r.pan(vp, dx, dy),
+        zoom: (vp, f, a) => r.zoom(vp, f, a),
+        orbit: (vp, yaw, pitch) => r.orbit(vp, yaw, pitch, selectionBox().getCenter(new Vector3())),
+        changeDistance: (vp, factor) => {
+          if (!inPerspective(vp)) return false;
+          r.setDistance(vp, vp.distance * factor);
+          return true;
+        },
+        renderContinuously: (ms) => r.renderContinuously(ms),
+        pick,
+      },
+      {
+        onActiveViewport: (vp) => setActive(vp.id),
+        onPointer: (p) => ui.setCursor(cursorAt(r, p.x, p.y)),
+        onHover: (hit) => ui.setHover(hit),
+        onSelect: (hit, _x, _y, e) => {
+          if (ui.tool() !== "select") return;
+          if (e.shiftKey || e.ctrlKey || e.metaKey) return hit && selection.toggle(hit);
+          selection.set(hit ? [hit] : []);
+          choose(hit);
+        },
+        onContextMenu: (hit, x, y) => {
+          if (hit && !selection.has(hit)) {
+            selection.set([hit]);
+            choose(hit);
+          }
+          ui.openContextMenu({ ...toPage(x, y), target: hit });
+        },
+        onPieOpen: (x, y) => {
+          ui.closeContextMenu();
+          ui.setPie({ ...toPage(x, y), sector: undefined });
+        },
+        onPieMove: (x, y) => {
+          const pie = ui.pie();
+          if (!pie) return;
+          const at = toPage(x, y);
+          const sector = pieSector(at.x - pie.x, at.y - pie.y);
+          if (sector !== pie.sector) ui.setPie({ ...pie, sector });
+        },
+        onPieClose: () => {
+          const item = PIE_ITEMS[ui.pie()?.sector ?? -1];
+          ui.setPie(undefined);
+          if (item) actions.get(item.action).run();
+        },
+      },
+      {
+        jitter: jitterFor,
+        // A pen hovering with a side switch down reports no pressure.
+        dragScale: (e) =>
+          e.pointerType === "pen" && e.pressure > 0 && prefs.current().pressureFine
+            ? pressureScale(e.pressure)
+            : 1,
+      },
+    );
+    const offRequests = ui.viewRequests.on((req) => {
+      const vp = r.getViewports()[active()] ?? r.getViewports()[0];
+      if (!vp) return;
+      if (req.kind === "view") r.setView(vp, req.view);
+      else if (req.kind === "fit") r.zoomToFit();
+      else if (req.kind === "fitSelection") r.fitBox(selectionBox());
+      else if (req.kind === "perspective") r.setPerspective(vp, req.on);
+      else if (inPerspective(vp)) r.stepDistance(vp, req.step);
+    });
+
+    setLive({ r, massing });
+    if (new URLSearchParams(location.search).has("e2e"))
+      (window as unknown as { __mnhd: unknown }).__mnhd = { renderer: r, session };
+    return () => {
+      offRequests();
+      detach();
+      offViewport();
+      offFrame();
+      offStale();
+      offViews();
+      ui.setCursor(undefined);
+      setLive(undefined);
+      massing.dispose();
+      r.dispose();
+    };
+  });
+
+  /** The point under the pointer on the current level's floor, in the building's coordinates. */
+  const cursorAt = (r: Renderer, x: number, y: number): [number, number] | undefined => {
+    const vp = r.viewportAt(x, y);
+    const { building, levelId } = place();
+    if (!vp || !building || !levelId) return undefined;
+    const p = r.worldAt(vp, x, y);
+    const d = r.rayDir(vp, x, y);
+    if (Math.abs(d.z) < 0.05) return undefined; // an elevation: edge-on to the floor
+    const floor = building.place.floorZ + (floorHeights(building).get(levelId) ?? 0);
+    p.addScaledVector(d, (floor - p.z) / d.z);
+    p.x -= building.place.x;
+    p.y -= building.place.y;
+    p.applyAxisAngle(new Vector3(0, 0, 1), (-building.place.angle * Math.PI) / 180);
+    return [p.x, p.y];
+  };
+
+  createEffect(
+    () => ({ live: live(), at: place() }),
+    ({ live: l, at }) => {
+      l?.massing.sync(at.variant);
+      l?.r.requestRender();
+    },
+  );
+  createEffect(
+    () => {
+      const hover = ui.hover();
+      return {
+        live: live(),
+        selected: new Set(selection.items().map(selKey)),
+        hovered: hover && selKey(hover),
+        light: ui.lightTheme(),
+      };
+    },
+    ({ live: l, selected, hovered }) => {
+      if (!l) return;
+      const css = getComputedStyle(document.documentElement);
+      const color = (name: string) => css.getPropertyValue(name).trim();
+      l.r.setColors({
+        background: color("--background"),
+        gap: color("--border"),
+        grid: color("--border-soft"),
+      });
+      l.massing.highlight(
+        { selected: (i) => selected.has(selKey(i)), hovered: (i) => hovered === selKey(i) },
+        color("--accent"),
+      );
+    },
+  );
+  createEffect(
+    () => ({ layout: prefs.prefs().layout.viewports, l: live() }),
+    ({ layout, l }) => {
+      if (!l || l.r.getLayout() === layout) return;
+      l.r.setLayout(layout);
+      setActive(0);
+    },
+  );
+  // The active view, for the View menu's perspective items.
+  createEffect(
+    () => views()[active()],
+    (v) => ui.setActiveView(v && { index: v.id, kind: v.kind, perspective: v.perspective }),
+  );
+
+  const pickView = (id: number, kind: PickableView) => {
+    const r = live()?.r;
+    const vp = r?.getViewports()[id];
+    if (vp) r?.setView(vp, kind);
+    setActive(id);
+  };
+
+  /** The view cube's menu: every view, for its own viewport. */
+  const viewMenu = (id: number): ContextItem[] => {
+    const r = live()?.r;
+    const vp = r?.getViewports()[id];
+    if (!r || !vp) return [];
+    const persp = inPerspective(vp);
+    return [
+      ...VIEWS.map(([view, label, shortcut]) => ({
+        label,
+        shortcut,
+        run: () => pickView(id, view),
+      })),
+      { label: "From above", run: () => pickView(id, "top") },
+      "-",
+      {
+        label: "Perspective",
+        shortcut: "P",
+        checked: persp,
+        run: () => r.setPerspective(vp, !persp),
+      },
+      ...(persp
+        ? [
+            { heading: "Viewing distance" },
+            ...VIEW_DISTANCES.map((d) => ({
+              label: d.label,
+              checked: Math.abs(vp.distance - d.value) < 1e-6,
+              radio: true,
+              run: () => r.setDistance(vp, d.value),
+            })),
+          ]
+        : []),
+    ];
+  };
+
+  const label = (kind: ViewKind) =>
+    kind === "plan"
+      ? (place().level?.name ?? "Plan")
+      : kind === "free"
+        ? "3-D"
+        : kind === "top"
+          ? "From above"
+          : (VIEWS.find(([v]) => v === kind)?.[1] ?? "Underside");
+
+  return (
+    <div class="viewports" ref={(el) => (container = el)}>
+      <canvas ref={(el) => (canvas = el)} class="viewport-canvas" aria-label="Views" />
+      <For each={views()} keyed={(v) => v.id}>
+        {(v) => (
+          <div
+            class={["viewport-frame", { active: v().id === active() && views().length > 1 }]}
+            style={{
+              left: `${v().rect.x}px`,
+              top: `${v().rect.y}px`,
+              width: `${v().rect.width}px`,
+              height: `${v().rect.height}px`,
+            }}
+            data-view={v().kind}
+          >
+            <span class="viewport-label">{label(v().kind)}</span>
+            <Show when={projections()[v().id]}>
+              {(proj) => (
+                <ViewCube
+                  proj={proj()}
+                  jitter={jitterFor}
+                  onPick={(kind) => pickView(v().id, kind)}
+                  onMenu={(x, y) => {
+                    setActive(v().id);
+                    ui.openContextMenu({ x, y, items: viewMenu(v().id) });
+                  }}
+                />
+              )}
+            </Show>
+          </div>
+        )}
+      </For>
+    </div>
+  );
+}

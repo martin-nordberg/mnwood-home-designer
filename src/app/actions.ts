@@ -58,7 +58,7 @@ export interface ActionRegistry {
 }
 
 /** The same letters as Emmenwood Designer where the views correspond [INPUT-04]. */
-const VIEWS: [ViewName, string, string?][] = [
+export const VIEWS: [Exclude<ViewName, "top" | "bottom">, string, string?][] = [
   ["plan", "Plan", "T"],
   ["front", "Front", "F"],
   ["back", "Back", "B"],

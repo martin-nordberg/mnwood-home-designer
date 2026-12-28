@@ -10,17 +10,21 @@ import "./ui/chrome.css";
 import "./ui/properties/properties.css";
 import "./ui/tree/tree.css";
 import "./ui/status/status.css";
+import "./ui/viewport/viewport.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");
-const trial = new URLSearchParams(location.search).get("trial");
+const params = new URLSearchParams(location.search);
+const trial = params.get("trial");
 if (trial) {
   // Phase 0's test pages. They go once their results are built into the app.
   void import("./trials/index.ts").then((t) => t.startTrial(trial, root));
 } else {
   const prefs = createPrefsStore(await loadPrefs());
   showTheme(prefs.current().theme); // before anything is drawn
-  const session = createSession(prefs);
+  const demo =
+    params.get("demo") === "house" ? (await import("./app/demo.ts")).demoHouse() : undefined;
+  const session = createSession(prefs, demo);
   render(() => <App session={session} />, root);
   startPwa();
 }
