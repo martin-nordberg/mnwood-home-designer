@@ -5,6 +5,7 @@
  */
 
 import { type Accessor, createSignal } from "solid-js";
+import { updateRoom } from "../commands/roomEdits.ts";
 import {
   addBuilding,
   addLevel,
@@ -19,6 +20,7 @@ import {
   duplicateVariant,
   renameVariant,
 } from "../commands/variants.ts";
+import { deleteWalls } from "../commands/walls.ts";
 import { newId } from "../model/ids.ts";
 import type { Building, BuildingKind } from "../model/types.ts";
 import { selKey } from "./selection.ts";
@@ -252,25 +254,36 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
     const s = selection.one();
     return s?.kind === "building" || s?.kind === "level" ? s : undefined;
   };
+  const nameable = () => {
+    const s = selection.one();
+    return s?.kind === "room" ? s : structural();
+  };
   bind("edit.rename", {
     run: () => {
-      const s = structural();
+      const s = nameable();
       if (!s) return;
       prefs.update((p) => {
         p.layout.leftOpen = true;
       });
       ui.setRenaming(selKey(s));
     },
-    enabled: () => !!structural(),
+    enabled: () => !!nameable(),
   });
   bind("edit.delete", {
     run: () => {
+      const walls = selection.items().filter((s) => s.kind === "wall");
+      const [first] = walls;
+      if (first) {
+        const { building, level } = first;
+        const ids = walls.filter((w) => w.level === level).map((w) => w.id);
+        return report(store.dispatch(deleteWalls, { building, level, ids }));
+      }
       const s = structural();
       if (s?.kind === "building") report(store.dispatch(deleteBuilding, { id: s.building }));
       if (s?.kind === "level")
         report(store.dispatch(deleteLevel, { building: s.building, id: s.level }));
     },
-    enabled: () => !!structural(),
+    enabled: () => !!structural() || selection.items().some((s) => s.kind === "wall"),
   });
   bind("edit.preferences", {
     // Loaded on demand: the form is UI, and this module also runs in unit tests.
@@ -445,12 +458,18 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
 /** Rename a building or level, from the tree or the properties. */
 export function renameItem(
   session: Session,
-  item: { building: string; level?: string },
+  item: { building: string; level?: string; kind?: string; id?: string },
   name: string,
 ): void {
   const text = name.trim();
   if (!text) return;
   const { store, ui } = session;
+  const { building, level, id } = item;
+  if (item.kind === "room" && level && id) {
+    const r = store.dispatch(updateRoom, { building, level, id, name: text });
+    if (!r.ok) ui.notify(r.error, "error");
+    return;
+  }
   const r = item.level
     ? store.dispatch(updateLevel, { building: item.building, id: item.level, name: text })
     : store.dispatch(updateBuilding, { id: item.building, name: text });

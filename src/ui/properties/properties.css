@@ -121,3 +121,15 @@ textarea.prop-text {
   font-size: 0.72rem;
   text-align: center;
 }
+
+/* Which wall moves when a size is typed. */
+.side-button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}

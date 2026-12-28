@@ -33,3 +33,21 @@ test("the room tool drags rectangles and regular shapes [WALL-01, WALL-15]", asy
   await plan.drag([32, 10], [36, 10]);
   await expect(page.locator(".plan-wall")).toHaveCount(12);
 });
+
+test("walls move with their neighbors, and rooms take typed sizes [WALL-04, WALL-11]", async ({
+  page,
+}) => {
+  const plan = await openPlan(page, "&demo=house");
+  await plan.drag([16, 20], [18, 20]);
+  await expect(page.getByLabel("Length", { exact: true })).toHaveValue("28'");
+  await plan.click(20, 5);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Hall");
+  const width = page.getByLabel("Width", { exact: true });
+  await expect(width).toHaveValue("5' 7 1/2\"");
+  await width.fill("8");
+  await width.press("Enter");
+  await expect(width).toHaveValue("8'");
+  await width.blur(); // in the box, Ctrl+Z undoes typing
+  await page.keyboard.press("Control+z");
+  await expect(width).toHaveValue("5' 7 1/2\"");
+});

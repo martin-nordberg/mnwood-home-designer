@@ -169,3 +169,7 @@
   stroke-width: 4px;
   vector-effect: non-scaling-stroke;
 }
+
+.plan-view.measuring [data-layer="names"] {
+  opacity: 0.25;
+}

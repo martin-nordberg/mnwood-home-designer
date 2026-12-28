@@ -2,6 +2,7 @@
 
 import { Match, Show, Switch, useContext } from "solid-js";
 import { renameItem } from "../../app/actions.ts";
+import type { SelItem } from "../../app/selection.ts";
 import { type Session, SessionContext } from "../../app/session.ts";
 import {
   setMeta,
@@ -16,6 +17,7 @@ import { BUILDING_KINDS, type BuildingId, type LevelId } from "../../model/types
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { BUILDING_NAMES } from "./labels.ts";
+import { RoomProperties, WallProperties } from "./PlanProperties.tsx";
 
 export function PropertiesPane() {
   const { selection } = useContext(SessionContext);
@@ -28,7 +30,7 @@ export function PropertiesPane() {
     return s && "building" in s ? s.building : undefined;
   };
   const level = () => {
-    const s = selection.one();
+    const s = one("level");
     return s && "level" in s ? s : undefined;
   };
   return (
@@ -43,6 +45,12 @@ export function PropertiesPane() {
           <SiteProperties />
         </Match>
         <Match when={building()}>{(id) => <BuildingProperties id={id()} />}</Match>
+        <Match when={one("room")}>
+          {(s) => <RoomProperties item={s() as Extract<SelItem, { kind: "room" }>} />}
+        </Match>
+        <Match when={one("wall")}>
+          {(s) => <WallProperties item={s() as Extract<SelItem, { kind: "wall" }>} />}
+        </Match>
         <Match when={level()}>
           {(s) => <LevelProperties building={s().building} id={s().level} />}
         </Match>

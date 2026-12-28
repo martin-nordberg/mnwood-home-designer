@@ -56,7 +56,7 @@ export interface NewWall {
 }
 
 /** Adds a wall where there isn't one yet: stretches that already have a wall keep it. */
-function addLine(level: Level, line: NewWall, ctx: CommandCtx): void {
+export function addLine(level: Level, line: NewWall, ctx: CommandCtx): void {
   const total = Math.hypot(line.b[0] - line.a[0], line.b[1] - line.a[1]);
   if (total < SAME) return;
   let open: [number, number][] = [[0, total]];
@@ -156,9 +156,24 @@ function faceOutside(level: Level): void {
   }
 }
 
+/** A wall that came to lie on another keeps only the stretches where there's no other wall. */
+function joinOverlaps(level: Level, ctx: CommandCtx): boolean {
+  const { overlapping } = levelGraph(plain(level));
+  for (const id of overlapping) {
+    const w = level.walls[id];
+    if (!w) continue;
+    const [a, b] = wallEnds(level, w);
+    const { kind, line, thickness } = w;
+    delete level.walls[id];
+    addLine(level, { a, b, kind, line, thickness }, ctx);
+  }
+  return overlapping.length > 0;
+}
+
 /** Every wall command ends with this. `before` is the level as it was. */
 export function settle(level: Level, before: Level, ctx: CommandCtx): void {
   tidyNodes(level);
+  if (joinOverlaps(level, ctx)) tidyNodes(level);
   faceOutside(level);
   const rooms = matchRooms(before, plain(level), ctx);
   // Only what changed is written, so that undo stays small.

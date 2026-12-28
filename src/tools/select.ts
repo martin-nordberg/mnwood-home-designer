@@ -1,23 +1,164 @@
-/** The select tool: click to select, Shift- or Ctrl-click to add. */
+/**
+ * The select tool: click to select, Shift- or Ctrl-click to add, and drag a wall sideways to move
+ * it [WALL-04]. The clear space on both sides shows while it moves.
+ */
 
+import { createSignal } from "solid-js";
 import type { SelItem } from "../app/selection.ts";
 import type { Session } from "../app/session.ts";
-import { here } from "./shared.ts";
-import type { Tool } from "./tool.ts";
+import { moveWall } from "../commands/moveWall.ts";
+import { type At, against, wallEnds } from "../commands/walls.ts";
+import { levelGraph } from "../derive/levelGraph.ts";
+import { acrossRoom } from "../derive/roomSides.ts";
+import type { P2 } from "../derive/wallGraph.ts";
+import type { Level, Wall, WallId } from "../model/types.ts";
+import { roundTo, stepFor } from "../plan/snap.ts";
+import { here, lengthLabel, segment } from "./shared.ts";
+import type { Shape, Tool, ToolPointer } from "./tool.ts";
+
+interface WallDrag {
+  at: At;
+  id: WallId;
+  /** The level when the drag began, which every preview starts from. */
+  base: Level;
+  from: P2;
+  /** The wall's left, which counts as forward. */
+  n: P2;
+  alone: boolean;
+  by: number;
+}
+
+/** The free space on each side of a wall, measured square to it. */
+export function clearances(level: Level, id: WallId, near: P2): Shape[] {
+  const graph = levelGraph(level);
+  const out: Shape[] = [];
+  let nearest: (typeof graph.segments)[number] | undefined;
+  let least = Number.POSITIVE_INFINITY;
+  for (const s of graph.segments) {
+    if (s.wall !== id) continue;
+    const { along, length } = against(near, s.from, s.to);
+    const d = Math.max(0, -along, along - length);
+    if (d < least) {
+      least = d;
+      nearest = s;
+    }
+  }
+  if (!nearest) return out;
+  const { from, to, leftFace, rightFace, leftRoom, rightRoom } = nearest;
+  const { along, length, u } = against(near, from, to);
+  const t = Math.min(length * 0.95, Math.max(length * 0.05, along));
+  for (const [face, room, k] of [
+    [leftFace, leftRoom, 1],
+    [rightFace, rightRoom, -1],
+  ] as const) {
+    const area = graph.rooms[room];
+    if (!area) continue;
+    const n: P2 = [-u[1] * k, u[0] * k];
+    const off = (face[0][0] - from[0]) * n[0] + (face[0][1] - from[1]) * n[1];
+    const start: P2 = [from[0] + u[0] * t + n[0] * off, from[1] + u[1] * t + n[1] * off];
+    const end = acrossRoom(area, start, n);
+    if (end)
+      out.push({ kind: "path", d: segment(start, end), style: "measure" }, lengthLabel(start, end));
+  }
+  return out;
+}
 
 export function selectTool(session: Session): Tool {
-  const { selection } = session;
+  const { selection, store } = session;
+  let drag: WallDrag | undefined;
+  const [dragging, setDragging] = createSignal(false, { ownedWrite: true });
+  let pressed: { id: WallId; p: P2 } | undefined;
+
+  const preview = (d: WallDrag, by: number) => {
+    d.by = by;
+    store.preview(moveWall, { ...d.at, id: d.id, by, alone: d.alone });
+  };
+  const finish = () => {
+    setDragging(false);
+    drag = undefined;
+    pressed = undefined;
+  };
   return {
     id: "select",
-    prompt: () => "",
+    prompt: () => (dragging() ? "Ctrl: only this wall. Shift: no snapping. Esc: put it back" : ""),
     highlights: true,
+    onDown(p) {
+      const hit = p.hit();
+      pressed = hit?.kind === "wall" ? { id: hit.id, p: p.p } : undefined;
+    },
+    onDrag(p) {
+      const h = here(session);
+      if (!drag && pressed && h) {
+        const wall = h.level.walls[pressed.id];
+        if (!wall) return;
+        const [a, b] = wallEnds(h.level, wall);
+        const { u } = against(b, a, b);
+        selection.set([{ kind: "wall", ...h.at, id: pressed.id }]);
+        drag = {
+          at: h.at,
+          id: pressed.id,
+          base: h.level,
+          from: pressed.p,
+          n: [-u[1], u[0]],
+          alone: false,
+          by: 0,
+        };
+        setDragging(true);
+        store.beginPreview();
+      }
+      if (!drag) return;
+      drag.alone = p.ctrl;
+      preview(drag, moved(drag, p));
+    },
     onUp(p, click) {
-      if (!click) return;
-      const [h, hit] = [here(session), p.hit()];
-      const item = h && hit ? ({ ...hit, ...h.at } as SelItem) : undefined;
-      if (p.shift || p.ctrl) {
-        if (item) selection.toggle(item);
-      } else selection.set(item ? [item] : []);
+      if (drag) store.commit();
+      else if (click) {
+        const [h, hit] = [here(session), p.hit()];
+        const item = h && hit ? ({ ...hit, ...h.at } as SelItem) : undefined;
+        if (p.shift || p.ctrl) {
+          if (item) selection.toggle(item);
+        } else selection.set(item ? [item] : []);
+      }
+      finish();
+    },
+    onKey(e) {
+      if (e.key !== "Escape" || !drag) return false;
+      store.cancel();
+      finish();
+      return true;
+    },
+    onCancel() {
+      if (drag) store.cancel();
+      finish();
+    },
+    entry: () => (drag ? [{ label: "Move by", unit: "inches" }] : undefined),
+    onEntry([by]) {
+      if (drag && by !== undefined) {
+        preview(drag, drag.by < 0 ? -by : by);
+        store.commit();
+      }
+      finish();
+    },
+    shapes() {
+      const d = dragging() ? drag : undefined;
+      const level = d ? here(session)?.level : undefined;
+      if (!d || !level?.walls[d.id]) return [];
+      return clearances(level, d.id, [d.from[0] + d.n[0] * d.by, d.from[1] + d.n[1] * d.by]);
     },
   };
+
+  /** How far the wall goes: in line with another wall's end, or on the step. */
+  function moved(d: WallDrag, p: ToolPointer): number {
+    const by = (p.p[0] - d.from[0]) * d.n[0] + (p.p[1] - d.from[1]) * d.n[1];
+    if (p.shift) return by;
+    const wall = d.base.walls[d.id] as Wall;
+    const [a] = wallEnds(d.base, wall);
+    let best: number | undefined;
+    for (const x of Object.values(d.base.nodes)) {
+      const at = (x.x - a[0]) * d.n[0] + (x.y - a[1]) * d.n[1];
+      if (Math.abs(at) < 0.01 || Math.abs(at - by) > 6 * p.perPx) continue;
+      if (best === undefined || Math.abs(at - by) < Math.abs(best - by)) best = at;
+    }
+    return best ?? roundTo(by, stepFor(store.current().settings.adjustSnap, p.fine));
+  }
 }

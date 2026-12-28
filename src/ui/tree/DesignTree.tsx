@@ -64,7 +64,11 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
     >
       <For each={rooms()}>
         {(id) => (
-          <Row item={{ kind: "room", ...at(), id }} name={level()?.rooms[id]?.name || "Room"} />
+          <Row
+            item={{ kind: "room", ...at(), id }}
+            name={level()?.rooms[id]?.name || "Room"}
+            rename
+          />
         )}
       </For>
       <For each={walls()}>

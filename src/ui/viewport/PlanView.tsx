@@ -43,13 +43,19 @@ export function PlanView(props: { proj: Projection }) {
       "background-position": `${x}px ${y}px`,
     };
   };
+  const shapes = () => tools.tool().shapes?.() ?? [];
+  /** Sizes are showing, so the names step back. */
+  const measuring = () => shapes().some((s) => s.kind === "label");
   const style = () => prefs.prefs().planStyle;
   return (
-    <div class={["plan-view", { [style()]: style() !== "theme" }]} style={grid()}>
+    <div
+      class={["plan-view", { [style()]: style() !== "theme", measuring: measuring() }]}
+      style={grid()}
+    >
       <PlanDrawing prims={prims()} place={at()}>
         <Show when={outline(ui.hover())}>{(d) => <path class="plan-hover" d={d()} />}</Show>
         <For each={selection.items()}>{(s) => <path class="plan-selected" d={outline(s)} />}</For>
-        <ToolShapes shapes={tools.tool().shapes?.() ?? []} scale={at().scale} />
+        <ToolShapes shapes={shapes()} scale={at().scale} />
       </PlanDrawing>
     </div>
   );

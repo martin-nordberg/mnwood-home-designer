@@ -1,0 +1,217 @@
+/** Properties of what stands in the plan: rooms and walls [UI-06, WALL-11]. */
+
+import { createSignal, Show, useContext } from "solid-js";
+import { renameItem } from "../../app/actions.ts";
+import type { SelItem } from "../../app/selection.ts";
+import { SessionContext } from "../../app/session.ts";
+import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWall.ts";
+import { updateRoom } from "../../commands/roomEdits.ts";
+import { updateWall, wallEnds } from "../../commands/walls.ts";
+import { levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
+import { roomSides } from "../../derive/roomSides.ts";
+import { WALL_DEFAULTS } from "../../model/factory.ts";
+import { formatArea } from "../../model/format.ts";
+import { ROOM_USES, WALL_KINDS } from "../../model/types.ts";
+import { MeasureInput } from "../measure/MeasureInput.tsx";
+import { Choice, Row, Section, TextField, useEdit } from "./fields.tsx";
+import { ROOM_NAMES, WALL_NAMES } from "./labels.ts";
+
+type Of<K extends SelItem["kind"]> = Extract<SelItem, { kind: K }>;
+
+/** The level an item is on, and the item's place for commands. */
+function useLevel(item: () => { building: string; level: string }) {
+  const { place } = useContext(SessionContext);
+  return {
+    at: () => ({ building: item().building, level: item().level }),
+    level: () => place().variant.buildings[item().building]?.levels[item().level],
+  };
+}
+
+/** Which wall moves when a size is typed (R-1). */
+function SideButton(props: { arrow: string; wall: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      class="side-button"
+      title={`Moves the ${props.wall} wall. Click for the other one`}
+      aria-label={`Moves the ${props.wall} wall`}
+      onClick={props.onClick}
+    >
+      {props.arrow}
+    </button>
+  );
+}
+
+export function RoomProperties(props: { item: Of<"room"> }) {
+  const session = useContext(SessionContext);
+  const edit = useEdit();
+  const { at, level } = useLevel(() => props.item);
+  const room = () => level()?.rooms[props.item.id];
+  const area = () => {
+    const l = level();
+    return l && roomAreas(l).get(props.item.id);
+  };
+  const sides = () => {
+    const [l, a] = [level(), area()];
+    return l && a && roomSides(levelGraph(l), a);
+  };
+  const [wide, setWide] = createSignal<RoomSide>("right");
+  const [deep, setDeep] = createSignal<RoomSide>("back");
+  const sized = (side: RoomSide) => {
+    const args = (size: number) => ({ ...at(), id: props.item.id, side, size });
+    return {
+      onPreview: (v: number) => edit.preview(resizeRoom, args(v)),
+      onCommit: (v: number) => edit.run(resizeRoom, args(v)),
+      onCancel: edit.cancel,
+    };
+  };
+  return (
+    <Show when={room()}>
+      {(r) => (
+        <Section title="Room">
+          <Row label="Name">
+            <TextField
+              label="Name"
+              value={r().name}
+              onCommit={(name) => renameItem(session, props.item, name)}
+            />
+          </Row>
+          <Row label="Use">
+            <Choice
+              label="Use"
+              value={r().use}
+              options={ROOM_USES.map((value) => ({ value, label: ROOM_NAMES[value] }))}
+              onChange={(use) => edit.run(updateRoom, { ...at(), id: props.item.id, use })}
+            />
+          </Row>
+          <Show when={sides()}>
+            {(s) => (
+              <>
+                <Row label="Width" hint="The clear space inside the walls">
+                  <MeasureInput label="Width" kind="room" value={s().width} {...sized(wide())} />
+                  <SideButton
+                    arrow={wide() === "right" ? "→" : "←"}
+                    wall={wide()}
+                    onClick={() => setWide(wide() === "right" ? "left" : "right")}
+                  />
+                </Row>
+                <Row label="Depth" hint="The clear space inside the walls">
+                  <MeasureInput label="Depth" kind="room" value={s().depth} {...sized(deep())} />
+                  <SideButton
+                    arrow={deep() === "back" ? "↑" : "↓"}
+                    wall={deep()}
+                    onClick={() => setDeep(deep() === "back" ? "front" : "back")}
+                  />
+                </Row>
+              </>
+            )}
+          </Show>
+          <Show when={area()}>
+            {(a) => (
+              <Row label="Area">
+                <span class="prop-readonly">{formatArea(a().area)}</span>
+              </Row>
+            )}
+          </Show>
+        </Section>
+      )}
+    </Show>
+  );
+}
+
+export function WallProperties(props: { item: Of<"wall"> }) {
+  const edit = useEdit();
+  const { at, level } = useLevel(() => props.item);
+  const wall = () => level()?.walls[props.item.id];
+  const ends = () => {
+    const [l, w] = [level(), wall()];
+    return l && w ? wallEnds(l, w) : undefined;
+  };
+  const length = () => {
+    const e = ends();
+    return e ? Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) : 0;
+  };
+  /** The right or upper end moves, unless the arrow says otherwise. */
+  const [far, setFar] = createSignal(true);
+  const along = () => {
+    const [a, b] = ends() ?? [
+      [0, 0],
+      [0, 0],
+    ];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const flat = Math.abs(dx) >= Math.abs(dy);
+    const forward = flat ? dx > 0 : dy > 0;
+    return { flat, end: forward === far() ? ("b" as const) : ("a" as const) };
+  };
+  const lengthArgs = (v: number) => ({
+    ...at(),
+    id: props.item.id,
+    length: v,
+    end: along().end,
+  });
+  const change = (c: { thickness?: number; height?: number }) => ({
+    ...at(),
+    ids: [props.item.id],
+    ...c,
+  });
+  return (
+    <Show when={wall()}>
+      {(w) => (
+        <Section title="Wall">
+          <Row label="Kind">
+            <Choice
+              label="Kind"
+              value={w().kind}
+              options={WALL_KINDS.map((value) => ({
+                value,
+                label: value === "interior" ? "Interior wall" : WALL_NAMES[value],
+              }))}
+              onChange={(kind) => edit.run(updateWall, { ...at(), ids: [props.item.id], kind })}
+            />
+          </Row>
+          <Row label="Length" hint="As drawn: from corner to corner">
+            <MeasureInput
+              label="Length"
+              kind="room"
+              value={length()}
+              onPreview={(v) => edit.preview(setWallLength, lengthArgs(v))}
+              onCommit={(v) => edit.run(setWallLength, lengthArgs(v))}
+              onCancel={edit.cancel}
+            />
+            <SideButton
+              arrow={along().flat ? (far() ? "→" : "←") : far() ? "↑" : "↓"}
+              wall={along().flat ? (far() ? "right" : "left") : far() ? "back" : "front"}
+              onClick={() => setFar(!far())}
+            />
+          </Row>
+          <Show when={w().kind !== "divider"}>
+            <Row label="Thickness">
+              <MeasureInput
+                label="Thickness"
+                kind="thickness"
+                value={wallThickness(w())}
+                onPreview={(thickness) => edit.preview(updateWall, change({ thickness }))}
+                onCommit={(thickness) => edit.run(updateWall, change({ thickness }))}
+                onCancel={edit.cancel}
+              />
+            </Row>
+          </Show>
+          <Show when={WALL_DEFAULTS[w().kind].height}>
+            {(usual) => (
+              <Row label="Height">
+                <MeasureInput
+                  label="Height"
+                  kind="height"
+                  value={w().height ?? usual()}
+                  onPreview={(height) => edit.preview(updateWall, change({ height }))}
+                  onCommit={(height) => edit.run(updateWall, change({ height }))}
+                  onCancel={edit.cancel}
+                />
+              </Row>
+            )}
+          </Show>
+        </Section>
+      )}
+    </Show>
+  );
+}
