@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.2: design decisions agreed; ready to start |
-| **Implements** | `docs/requirements.md` v0.5, following `docs/design.md` |
+| **Status** | Draft v0.3: regular shapes added to Phase 1 |
+| **Implements** | `docs/requirements.md` v0.6, following `docs/design.md` |
 | **Last updated** | 2026-12-28 |
 
 ## 1. Approach
@@ -79,6 +79,7 @@ Small commits straight to `main` [DEV-05]. Tags `phase-0` to `phase-4`, then `v1
 | 1A.2 | Snapping: nodes, walls, alignment, angles, grid; Shift to switch off; pen pressure | WALL-06, UNIT-05 | M |
 | 1B.1 | Wall tool: click or drag, live lengths, typed length and angle, face or center, wall kinds | WALL-01, WALL-03, WALL-14 | M |
 | 1B.2 | Room tool: rectangle to four walls, reusing existing ones | WALL-01, DP-02 | M |
+| 1B.2a | Regular shapes with 6 or 8 sides in the room tool; a test that a hip roof over each comes to one point | WALL-15 | S |
 | 1B.3 | Tidy nodes and match rooms after each change; split and merge | WALL-13, DP-03 | M |
 | 1B.4 | Move walls with neighbors, tees and openings; typed room sizes; Ctrl for one wall | WALL-04, WALL-11 | L |
 | 1B.5 | Dividers, also as a room tool option; half walls and railings; glazed walls | WALL-07, WALL-08, WALL-12 | M |

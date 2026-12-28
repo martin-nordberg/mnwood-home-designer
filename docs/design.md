@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.2: all review decisions (R-1 to R-12) recorded |
-| **Implements** | `docs/requirements.md` v0.5 (requirement IDs are cited in brackets, e.g. [WALL-04]) |
+| **Status** | Draft v0.3: regular shapes added; all review decisions (R-1 to R-12) recorded |
+| **Implements** | `docs/requirements.md` v0.6 (requirement IDs are cited in brackets, e.g. [WALL-04]) |
 | **Plan** | `docs/implementation-plan.md` |
 | **Last updated** | 2026-12-28 |
 
@@ -627,6 +627,11 @@ An assets-only Worker at `home-designer.emmenwood.com`, with the same security h
 
   In walk mode, W A S D walk instead. Esc leaves it.
 - **Wall and room tools** [WALL-01]: click for each corner or drag one wall, and Enter or a click on the first corner finishes. The room tool drags a rectangle and reuses walls it lands on. The toolbar sets what it draws: exterior walls, interior walls or **dividers** (R-4). A divider rectangle in the middle of an upstairs room, marked open to below, makes a gallery.
+- **Regular shapes** [WALL-15] are an option of the room tool, beside the rectangle: **6 or 8 sides**.
+  - You drag from the **middle** outward, or click the middle and type the width. The width is between opposite sides. As everywhere, it's measured to the outside faces of exterior walls and to the clear space inside interior ones [WALL-11].
+  - One side starts parallel to the grid, and a key turns the shape by half a side. For a hexagon that's the same as a quarter turn. For an octagon it puts a corner, not a side, at the front.
+  - The middle and the width snap, but the corners **never do**. They're worked out from the middle and stored unrounded. Rounded to 6″ or 1″, the roof faces would miss each other at the peak (in the Phase 0 trial, by about 6″ for whole feet and 1″ for whole inches).
+  - The result is ordinary walls, and nothing remembers that they were a regular shape. Dragging one wall makes the shape irregular, as it would any other room.
 - **Tools** use the copied tool interface: small state machines with a prompt, hover, drag, keys and typed entry. While drawing walls, digits set the length, **Tab** switches between length and angle, **X** switches between face and center [WALL-14], and Shift turns snapping off [WALL-06].
 - **Snapping order**: node > wall end > on a wall > lined up with another wall > 90° and 45° > grid.
 - The tree, properties pane, menus, pie menus and reference card follow Emmenwood Designer with new contents [UI-01, UI-03, UI-06, UI-07, INPUT-01 to INPUT-03].

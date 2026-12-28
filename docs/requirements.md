@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.5: design decisions reflected; no open questions remain |
+| **Status** | Draft v0.6: regular shapes in the room tool; no open questions remain |
 | **Source** | `docs/concept.md`, answers to the v0.1 and v0.2 questions, the requirements of Emmenwood Designer (`mnwood-designer/docs/requirements.md`), plus common practice in home-design software |
 | **Last updated** | 2026-12-28 |
 
@@ -13,6 +13,10 @@
   - Source: **[C]** = stated in the concept doc, **[A]** = decided in your answers, **[E]** = carried over from Emmenwood Designer, **[D]** = suggested here. Strike or re-prioritize [D] items as you like.
 - Most sections end with a **Decisions** table recording the questions asked and your answers.
 - `docs/concept.md` stays unchanged as the original record. Where the two differ, **this document governs** and says "supersedes concept".
+
+### Changes from v0.5
+
+- The room tool can draw **regular shapes** with 6 or 8 sides, for turrets and gazebos (WALL-15). The roof trial in Phase 0 showed the need: an octagon drawn by eye isn't quite regular, and its roof faces then don't meet at one point.
 
 ### Changes from v0.4
 
@@ -297,6 +301,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **WALL-12** [M][A] **Glazed walls**, mostly glass between posts, for a conservatory or four-season room.
 - **WALL-13** [M][A] When a wall **splits a room**, the larger part keeps the name and finishes, and the smaller gets a new name and the same finishes. When rooms **merge**, the larger one's name and finishes win.
 - **WALL-14** [M][A] The wall tool draws the **outside face** of exterior walls and the **center** of interior ones. A key switches between them while drawing.
+- **WALL-15** [M][A] The room tool can draw a **regular shape** with 6 or 8 equal sides, sized by its width between opposite sides, so that a hip roof over it comes to one point.
 
 ### Decisions: walls and rooms
 
@@ -614,7 +619,7 @@ Typical US values, used until you change them. You made no corrections in round 
 | Phase | Theme | Contents |
 |---|---|---|
 | **0: Foundation** | A familiar shell | App shell, files, undo, viewports and pen input (with pie menus and pressure) copied from Emmenwood Designer. A document model with site, buildings, levels and variants. Prove the riskiest geometry: **irregular hip roofs**, roofs meeting roofs, and wall joins at odd angles. Design documents and decision records |
-| **1: Floor plan** | Draw a one-story home | Walls, rooms, dividers, doors, windows, room sizes and areas, size rectangles, image tracing, manual dimensions and notes, copy and mirror, copy and paste between designs, printing. A basic 3-D view in the clean look |
+| **1: Floor plan** | Draw a one-story home | Walls, rooms, regular shapes, dividers, doors, windows, room sizes and areas, size rectangles, image tracing, manual dimensions and notes, copy and mirror, copy and paste between designs, printing. A basic 3-D view in the clean look |
 | **2: Whole house** | Make it a house | Levels, stairs, ceiling shapes, open to below, full roofs with dormers, chimneys, gambrel, mansard and glass roofs, bay windows, exterior elevations, dollhouse view, saved views and section plane, **basic walk-through** |
 | **3: Interiors** | Make it yours | Paint, color schemes, floor finishes, trim profiles, wall and ceiling treatments, standard and custom cabinets, fixtures and equipment, interior elevations, kitchen triangle, room and color list, suites, first reality hints |
 | **4: Site and finish** | Make it a place | Outbuildings, ground heights, north arrow, driveways, landscaping, porches and decks, exterior finishes and trim, style presets, shaded look with sunlight, sketch look, flow with public and private rooms, variants, remaining hints |
