@@ -106,6 +106,8 @@ export class Renderer {
   protected readonly raycaster = new Raycaster();
   protected viewports: Viewport[] = [];
   protected shared: Frame = { center: new Vector3(), unitsPerPx: 1 };
+  /** The plan's own frame, in the coordinates of the building being edited. */
+  protected plan: Frame = { center: new Vector3(240, 180, 0), unitsPerPx: 1 };
   protected layout: Layout = "single";
   private readonly background = new Color("#0f1a2b");
   private readonly gap = new Color("#24385a");
@@ -127,6 +129,8 @@ export class Renderer {
   private readonly viewportListeners = new Set<(vp: Viewport) => void>();
   /** Model bounds for zoom to fit and the iso pivot. */
   bounds: () => Box3 = () => EMPTY_BOUNDS.clone();
+  /** What a plan fits: the level being edited, in its building's coordinates. */
+  planBounds: () => Box3 = () => EMPTY_BOUNDS.clone();
   onStats?: (s: FrameStats) => void;
 
   constructor(
@@ -271,6 +275,7 @@ export class Renderer {
   }
 
   frameOf(vp: Viewport): Frame {
+    if (vp.kind === "plan") return this.plan;
     return isStandard(vp.kind) ? this.shared : vp.own;
   }
 
@@ -279,10 +284,13 @@ export class Renderer {
   }
 
   protected setFrame(vp: Viewport, frame: Frame): void {
-    if (isStandard(vp.kind)) {
+    if (vp.kind === "plan") {
+      this.plan = frame;
+      this.cameraChanged(this.viewports.filter((v) => v.kind === "plan"));
+    } else if (isStandard(vp.kind)) {
       // The standard views share one frame.
       this.shared = frame;
-      this.cameraChanged(this.viewports.filter((v) => isStandard(v.kind)));
+      this.cameraChanged(this.viewports.filter((v) => isStandard(v.kind) && v.kind !== "plan"));
     } else {
       vp.own = frame;
       this.cameraChanged([vp]);
@@ -311,7 +319,9 @@ export class Renderer {
     pivot: Vector3 = this.bounds().getCenter(new Vector3()),
   ): void {
     if (vp.kind !== "free") {
-      if (isStandard(vp.kind))
+      if (vp.kind === "plan")
+        vp.own = fitFrame(this.bounds(), this.basisOf(vp), vp.rect.width, vp.rect.height);
+      else if (isStandard(vp.kind))
         vp.own = { center: this.shared.center.clone(), unitsPerPx: this.shared.unitsPerPx };
       vp.kind = "free";
       this.viewsChanged();
@@ -360,10 +370,14 @@ export class Renderer {
   fitPad: (vp: Viewport) => number = () => 0;
 
   /** Fit `box` in every viewport: one shared frame for the standard views. */
-  fitBox(box: Box3): void {
+  fitBox(box: Box3, planBox: Box3 = this.planBounds()): void {
     if (box.isEmpty()) return;
     let upp = 0;
     for (const vp of this.viewports) {
+      if (vp.kind === "plan") {
+        this.fitPlan(vp, planBox);
+        continue;
+      }
       const pad = isStandard(vp.kind) ? this.fitPad(vp) : 0;
       // The pad goes on every side (the standard views share one center, so the model can't
       // shift up and left in all of them), but the model keeps most of the viewport.
@@ -377,6 +391,20 @@ export class Renderer {
       else vp.own = f;
     }
     if (upp > 0) this.shared = { center: box.getCenter(new Vector3()), unitsPerPx: upp };
+    this.cameraChanged();
+  }
+
+  private fitPlan(vp: Viewport, box: Box3): void {
+    const pad = 2 * this.fitPad(vp);
+    const { width, height } = vp.rect;
+    const w = Math.max(width * 0.6, width - pad);
+    const h = Math.max(height * 0.6, height - pad);
+    this.plan = fitFrame(box, viewBasis("plan"), w, h);
+  }
+
+  /** Fit only the plans, after another building was chosen. */
+  fitPlans(): void {
+    for (const vp of this.viewports) if (vp.kind === "plan") this.fitPlan(vp, this.planBounds());
     this.cameraChanged();
   }
 
@@ -446,6 +474,7 @@ export class Renderer {
   /** The current view state, for tests and saved views. */
   viewState(): {
     shared: { center: number[]; unitsPerPx: number };
+    plan: { center: number[]; unitsPerPx: number };
     views: {
       kind: ViewKind;
       rect: Rect;
@@ -457,6 +486,7 @@ export class Renderer {
   } {
     return {
       shared: { center: this.shared.center.toArray(), unitsPerPx: this.shared.unitsPerPx },
+      plan: { center: this.plan.center.toArray(), unitsPerPx: this.plan.unitsPerPx },
       views: this.viewports.map((v) => ({
         kind: v.kind,
         rect: { ...v.rect },
@@ -570,6 +600,7 @@ export class Renderer {
       this.renderer.setScissor(x, yGl, width, height);
       this.renderer.setClearColor(this.background);
       this.renderer.clear();
+      if (vp.kind === "plan") continue; // drawn as SVG over it
       this.enterViewport(vp);
       this.renderer.render(this.scene, vp.camera);
     }

@@ -6,19 +6,22 @@
  */
 
 import { createEffect, createSignal, For, onSettled, Show, useContext } from "solid-js";
-import { type Box3, type Mesh, Vector3 } from "three";
+import { Box3, type Mesh, Vector3 } from "three";
 import { VIEWS } from "../../app/actions.ts";
 import { ActionsContext } from "../../app/context.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import type { ContextItem } from "../../app/ui.ts";
+import { levelGraph } from "../../derive/levelGraph.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
+import { pickPlan } from "../../plan/pick.ts";
 import { Massing } from "../../render/massing.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
+import { PlanView } from "./PlanView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
 
 type PickableView = Exclude<ViewKind, "free">;
@@ -29,6 +32,11 @@ interface ViewInfo {
   rect: Viewport["rect"];
   perspective: boolean;
 }
+
+/** How near a click has to be to a wall, in CSS px [INPUT-02]. */
+const PICK_PX = 5;
+/** Room round a plan for its dimensions, in CSS px. */
+const PLAN_MARGIN = 70;
 
 export function Viewports() {
   const session = useContext(SessionContext);
@@ -64,6 +72,14 @@ export function Viewports() {
       }
       return bounds.clone();
     };
+    r.planBounds = () => {
+      const box = new Box3();
+      const level = place().level;
+      for (const s of level ? levelGraph(level).segments : [])
+        for (const [x, y] of [s.from, s.to, ...s.polygon]) box.expandByPoint(new Vector3(x, y, 0));
+      return orEmpty(box);
+    };
+    r.fitPad = (vp) => (vp.kind === "plan" ? PLAN_MARGIN : 0);
     /** Around the selected things, or everything. */
     const selectionBox = () => {
       const items = selection.items();
@@ -82,13 +98,16 @@ export function Viewports() {
     const pick = (x: number, y: number): SelItem | undefined => {
       const vp = r.viewportAt(x, y);
       if (!vp) return undefined;
-      const level = vp.kind === "plan" ? place() : undefined;
+      if (vp.kind === "plan") {
+        const { level, levelId, buildingId } = place();
+        if (!level || !levelId || !buildingId) return undefined;
+        const p = r.worldAt(vp, x, y);
+        const item = pickPlan(level, [p.x, p.y], PICK_PX * r.frameOf(vp).unitsPerPx);
+        return item && { ...item, building: buildingId, level: levelId };
+      }
       const meshes: Mesh[] = [];
       massing.group.traverse((o) => {
-        const item = o.userData.item as Extract<SelItem, { kind: "wall" }> | undefined;
-        if (!item) return;
-        if (!level || (item.level === level.levelId && item.building === level.buildingId))
-          meshes.push(o as Mesh);
+        if (o.userData.item) meshes.push(o as Mesh);
       });
       return r.raycast(x, y, meshes)?.hits[0]?.object.userData.item;
     };
@@ -121,12 +140,6 @@ export function Viewports() {
         }),
       );
     });
-    const offViewport = r.onViewport((vp) =>
-      massing.showOnly(
-        vp.kind === "plan" ? place().buildingId : undefined,
-        vp.kind === "plan" ? place().levelId : undefined,
-      ),
-    );
     r.zoomToFit();
 
     const toPage = (x: number, y: number) => {
@@ -134,7 +147,7 @@ export function Viewports() {
       return { x: box.left + x, y: box.top + y };
     };
     const choose = (item: SelItem | undefined) => {
-      if (item?.kind === "wall") ui.choose(item.building, item.level);
+      if (item && "level" in item) ui.choose(item.building, item.level);
     };
     const detach = attachNavigation<SelItem>(
       {
@@ -210,7 +223,6 @@ export function Viewports() {
     return () => {
       offRequests();
       detach();
-      offViewport();
       offFrame();
       offStale();
       offViews();
@@ -227,6 +239,7 @@ export function Viewports() {
     const { building, levelId } = place();
     if (!vp || !building || !levelId) return undefined;
     const p = r.worldAt(vp, x, y);
+    if (vp.kind === "plan") return [p.x, p.y];
     const d = r.rayDir(vp, x, y);
     if (Math.abs(d.z) < 0.05) return undefined; // an elevation: edge-on to the floor
     const floor = building.place.floorZ + (floorHeights(building).get(levelId) ?? 0);
@@ -243,6 +256,11 @@ export function Viewports() {
       l?.massing.sync(at.variant);
       l?.r.requestRender();
     },
+  );
+  // Another building has its own coordinates, so its plan starts in the middle.
+  createEffect(
+    () => ({ l: live(), id: place().buildingId }),
+    ({ l }) => l?.r.fitPlans(),
   );
   createEffect(
     () => {
@@ -348,6 +366,9 @@ export function Viewports() {
             }}
             data-view={v().kind}
           >
+            <Show when={v().kind === "plan" && projections()[v().id]}>
+              {(proj) => <PlanView proj={proj()} />}
+            </Show>
             <span class="viewport-label">{label(v().kind)}</span>
             <Show when={projections()[v().id]}>
               {(proj) => (

@@ -7,9 +7,13 @@
   --plan-interior: #c3d4ea;
   --plan-line: #9fb8d8;
   --plan-text: #e8f0fb;
+  --plan-grid: #24406d;
+  --plan-grid-fine: #193056;
+  --plan-accent: #ffc857;
 }
 
 :root[data-theme="light"],
+.plan-view.white,
 .plan.paper {
   --plan-paper: #ffffff;
   --plan-floor: #f6f4ee;
@@ -17,6 +21,45 @@
   --plan-interior: #4b5c74;
   --plan-line: #5d6e86;
   --plan-text: #22324a;
+  --plan-grid: #dfe3e8;
+  --plan-grid-fine: #f0f2f4;
+  --plan-accent: #c25a00;
+}
+
+/* Chosen while the theme is light. */
+:root[data-theme="light"] .plan-view.blueprint {
+  --plan-paper: #14294a;
+  --plan-floor: #1a3258;
+  --plan-wall: #e8f0fb;
+  --plan-interior: #c3d4ea;
+  --plan-line: #9fb8d8;
+  --plan-text: #e8f0fb;
+  --plan-grid: #24406d;
+  --plan-grid-fine: #193056;
+  --plan-accent: #ffc857;
+}
+
+.plan-view {
+  position: absolute;
+  inset: -1px; /* over the frame's border */
+  background-color: var(--plan-paper);
+}
+
+.plan-view .plan-floor {
+  fill-opacity: 0.6;
+}
+
+.plan .plan-hover {
+  stroke: var(--plan-accent);
+  stroke-width: 1.5px;
+}
+
+.plan .plan-selected {
+  fill: var(--plan-accent);
+  fill-opacity: 0.25;
+  fill-rule: evenodd;
+  stroke: var(--plan-accent);
+  stroke-width: 2px;
 }
 
 .plan {
@@ -47,10 +90,14 @@
 
 .plan .plan-wall {
   fill: var(--plan-wall);
+  stroke: var(--plan-wall); /* closes the hairlines between pieces */
+  stroke-width: 0.8px;
 }
 
 .plan .plan-interior {
   fill: var(--plan-interior);
+  stroke: var(--plan-interior);
+  stroke-width: 0.8px;
 }
 
 .plan .plan-clear {
@@ -76,4 +123,8 @@
 
 .plan .plan-area {
   opacity: 0.75;
+}
+
+.plan-view .plan {
+  background: none;
 }

@@ -3,6 +3,7 @@
  * Line widths and text sizes stay the same on screen at every zoom.
  */
 
+import type { JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
 import { PLAN_LAYERS, type Prim } from "./primitives.ts";
 
@@ -36,7 +37,12 @@ export function PlanShapes(props: { prims: readonly Prim[] }) {
   );
 }
 
-export function PlanDrawing(props: { prims: readonly Prim[]; place: PlanPlace }) {
+export function PlanDrawing(props: {
+  prims: readonly Prim[];
+  place: PlanPlace;
+  /** Drawn on top, in the plan's inches with its Y turned over. */
+  children?: JSX.Element;
+}) {
   return (
     <svg class="plan" role="img" aria-label="Floor plan">
       <g
@@ -44,6 +50,7 @@ export function PlanDrawing(props: { prims: readonly Prim[]; place: PlanPlace })
         font-size={String(TEXT_PX / props.place.scale)}
       >
         <PlanShapes prims={props.prims} />
+        {props.children}
       </g>
     </svg>
   );

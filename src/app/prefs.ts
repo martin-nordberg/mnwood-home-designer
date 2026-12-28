@@ -10,6 +10,9 @@ import { idbGet, idbPut } from "../persistence/idb.ts";
 /** Both themes, or whichever the computer uses. */
 export type ThemeChoice = "dark" | "light" | "system";
 
+/** The plan follows the theme, unless it's set to one style [UI-09]. */
+export type PlanStyleChoice = "theme" | "blueprint" | "white";
+
 export type ViewportLayout = "single" | "side" | "quad";
 
 export interface Prefs {
@@ -25,6 +28,7 @@ export interface Prefs {
     viewports: ViewportLayout;
   };
   theme: ThemeChoice;
+  planStyle: PlanStyleChoice;
   /** Click-vs-drag threshold in CSS px. */
   jitter: { pen: number; mouse: number };
   /** Scale drags by pen pressure. */
@@ -43,6 +47,7 @@ export const DEFAULT_PREFS: Prefs = {
     viewports: "single",
   },
   theme: "dark",
+  planStyle: "theme",
   jitter: { pen: 4, mouse: 2 },
   pressureFine: false,
 };

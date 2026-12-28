@@ -119,6 +119,9 @@ const DEFS: Def[] = [
   { id: "view.layout.quad", label: "Four views" },
   { id: "view.dimensions", label: "Dimensions" },
   { id: "view.lightTheme", label: "Light theme", hint: "Switch between the dark and light themes" },
+  { id: "view.planStyle.theme", label: "Like the theme" },
+  { id: "view.planStyle.blueprint", label: "Blueprint" },
+  { id: "view.planStyle.white", label: "Dark lines on white" },
   { id: "view.panel.tree", label: "Tree" },
   { id: "view.panel.properties", label: "Properties pane" },
   { id: "view.panel.problems", label: "Problems drawer" },
@@ -309,6 +312,14 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
           p.layout.viewports = layout;
         }),
       checked: () => prefs.prefs().layout.viewports === layout,
+    });
+  for (const style of ["theme", "blueprint", "white"] as const)
+    bind(`view.planStyle.${style}`, {
+      run: () =>
+        prefs.update((p) => {
+          p.planStyle = style;
+        }),
+      checked: () => prefs.prefs().planStyle === style,
     });
   bind("view.dimensions", {
     run: () => ui.setDimensionsVisible(!ui.dimensionsVisible()),

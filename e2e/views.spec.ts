@@ -5,6 +5,7 @@ interface Hook {
   renderer: {
     viewState(): {
       shared: { center: number[]; unitsPerPx: number };
+      plan: { center: number[]; unitsPerPx: number };
       views: {
         kind: string;
         q: number[];
@@ -54,7 +55,7 @@ async function drag(
 
 /** The screen point of a place in the plan, in feet. */
 async function planPoint(page: Page, x: number, y: number) {
-  const s = (await state(page)).shared;
+  const s = (await state(page)).plan;
   const box = await canvas(page).boundingBox();
   if (!box) throw new Error("no canvas");
   const [cx = 0, cy = 0] = s.center;
@@ -86,17 +87,17 @@ test("the middle button pans, zooms and orbits; the wheel zooms at the pointer [
   const a = await state(page);
   await drag(page, "middle", [100, 0]);
   const b = await state(page);
-  expect(b.shared.center[0]).toBeCloseTo((a.shared.center[0] ?? 0) - 100 * a.shared.unitsPerPx, 3);
+  expect(b.plan.center[0]).toBeCloseTo((a.plan.center[0] ?? 0) - 100 * a.plan.unitsPerPx, 3);
   await drag(page, "middle", [0, 100], ["Control"]);
   const c = await state(page);
-  expect(c.shared.unitsPerPx).toBeLessThan(b.shared.unitsPerPx);
+  expect(c.plan.unitsPerPx).toBeLessThan(b.plan.unitsPerPx);
 
   const corner = await planPoint(page, 20, 14);
   await page.mouse.move(corner.x, corner.y);
   await page.mouse.wheel(0, 300);
   await expect
-    .poll(async () => (await state(page)).shared.unitsPerPx)
-    .toBeGreaterThan(c.shared.unitsPerPx);
+    .poll(async () => (await state(page)).plan.unitsPerPx)
+    .toBeGreaterThan(c.plan.unitsPerPx);
   const after = await planPoint(page, 20, 14);
   expect(Math.hypot(after.x - corner.x, after.y - corner.y)).toBeLessThan(0.5);
 
@@ -137,11 +138,13 @@ test("clicking picks walls of the level shown, and the menu opens on them [INPUT
     .toMatchObject([{ kind: "wall", id: "w6" }]);
   const room = await planPoint(page, 32, 6);
   await page.mouse.click(room.x, room.y);
-  await expect.poll(async () => (await state(page)).selected).toEqual([]);
+  await expect
+    .poll(async () => (await state(page)).selected)
+    .toMatchObject([{ kind: "room", id: "r4" }]);
   // This wall stands only on the second floor.
   const upper = await planPoint(page, 32, 18);
   await page.mouse.click(upper.x, upper.y);
-  await expect.poll(async () => (await state(page)).selected).toEqual([]);
+  await expect.poll(async () => (await state(page)).selected).toMatchObject([{ kind: "room" }]);
   await page.keyboard.press("PageUp");
   await expect.poll(async () => (await state(page)).level).toBe("second");
   await page.mouse.click(upper.x, upper.y, { button: "right" });
@@ -170,7 +173,7 @@ test("the view cube picks views, and has a menu [VIEW-04]", async ({ page }) => 
 
 test("a right drag opens the pie; a flick chooses [INPUT-03]", async ({ page }) => {
   await drag(page, "middle", [100, 0]);
-  const moved = (await state(page)).shared.center[0] ?? 0;
+  const moved = (await state(page)).plan.center[0] ?? 0;
   const box = await canvas(page).boundingBox();
   if (!box) throw new Error("no canvas");
   const [x, y] = [box.x + 300, box.y + 300];
@@ -182,7 +185,7 @@ test("a right drag opens the pie; a flick chooses [INPUT-03]", async ({ page }) 
   await page.mouse.up({ button: "right" });
   await expect(pie).toHaveCount(0);
   await expect(page.getByRole("menu", { name: "Context menu" })).toHaveCount(0);
-  expect((await state(page)).shared.center[0]).not.toBeCloseTo(moved, 1);
+  expect((await state(page)).plan.center[0]).not.toBeCloseTo(moved, 1);
 });
 
 /** Pen events, which Playwright's mouse can't send. */
@@ -233,13 +236,13 @@ test("light pen pressure makes zooming finer, once turned on [INPUT-03]", async 
   if (!box) throw new Error("no canvas");
   const [x, y] = [box.x + 200, box.y + 200];
   const zoom = async () => {
-    const before = (await state(page)).shared.unitsPerPx;
+    const before = (await state(page)).plan.unitsPerPx;
     const held = { button: "middle", buttons: 4, modifiers: 2, force: 0.1 } as const;
     await send("mouseMoved", x, y);
     await send("mousePressed", x, y, held);
     for (let i = 1; i <= 5; i++) await send("mouseMoved", x, y + i * 10, held);
     await send("mouseReleased", x, y + 50, { button: "middle", modifiers: 2 });
-    return Math.log(before / (await state(page)).shared.unitsPerPx);
+    return Math.log(before / (await state(page)).plan.unitsPerPx);
   };
   const plain = await zoom();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();

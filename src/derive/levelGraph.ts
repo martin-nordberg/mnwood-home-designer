@@ -1,8 +1,15 @@
 /** A level's wall graph, remembered for as long as its walls don't change (design §7.1). */
 
 import { WALL_DEFAULTS } from "../model/factory.ts";
-import type { Level, Wall } from "../model/types.ts";
-import { type GraphWall, type WallGraph, wallGraph } from "./wallGraph.ts";
+import type { Level, RoomId, Wall } from "../model/types.ts";
+import {
+  type GraphWall,
+  inPolygon,
+  type P2,
+  type RoomArea,
+  type WallGraph,
+  wallGraph,
+} from "./wallGraph.ts";
 
 export const wallThickness = (w: Wall) => w.thickness ?? WALL_DEFAULTS[w.kind].thickness;
 
@@ -25,4 +32,27 @@ export function levelGraph(level: Level): WallGraph {
   const graph = wallGraph({ nodes: level.nodes, walls });
   known.set(level.walls, { nodes: level.nodes, graph });
   return graph;
+}
+
+/** Inside the area, and not in one of its holes. */
+export const inArea = (p: P2, a: RoomArea) =>
+  inPolygon(p, a.polygon) && !a.holes.some((h) => inPolygon(p, h));
+
+const named = new WeakMap<Level["rooms"], { graph: WallGraph; areas: Map<RoomId, RoomArea> }>();
+
+/** Each room's area, found by its seed. Rooms whose walls don't close have none. */
+export function roomAreas(level: Level): Map<RoomId, RoomArea> {
+  const graph = levelGraph(level);
+  const hit = named.get(level.rooms);
+  if (hit?.graph === graph) return hit.areas;
+  const areas = new Map<RoomId, RoomArea>();
+  const taken = new Set<RoomArea>();
+  for (const [id, r] of Object.entries(level.rooms)) {
+    const area = graph.rooms.find((a) => inArea([r.seed.x, r.seed.y], a));
+    if (!area || taken.has(area)) continue;
+    taken.add(area);
+    areas.set(id, area);
+  }
+  named.set(level.rooms, { graph, areas });
+  return areas;
 }

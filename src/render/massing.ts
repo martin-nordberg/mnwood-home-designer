@@ -21,7 +21,7 @@ import type { SelItem } from "../app/selection.ts";
 import { levelGraph } from "../derive/levelGraph.ts";
 import { WALL_DEFAULTS } from "../model/factory.ts";
 import { floorHeights } from "../model/levels.ts";
-import type { Building, BuildingId, Level, LevelId, Variant, Wall } from "../model/types.ts";
+import type { Building, Level, Variant, Wall } from "../model/types.ts";
 
 type WallItem = Extract<SelItem, { kind: "wall" }>;
 
@@ -54,13 +54,6 @@ export class Massing {
     }
     this.group.updateMatrixWorld(true);
     this.paint();
-  }
-
-  /** A plan shows one level; other views show everything. */
-  showOnly(building: BuildingId | undefined, level: LevelId | undefined): void {
-    for (const [id, { group }] of this.buildings)
-      for (const g of group.children)
-        g.visible = level === undefined || (id === building && g.userData.level === level);
   }
 
   highlight(state: Massing["state"], accent: string): void {

@@ -7,8 +7,8 @@
  * their old objects, so only what changed is drawn again.
  */
 
-import { levelGraph } from "../derive/levelGraph.ts";
-import { inPolygon, type P2 } from "../derive/wallGraph.ts";
+import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
+import type { P2 } from "../derive/wallGraph.ts";
 import { formatArea } from "../model/format.ts";
 import type { Level } from "../model/types.ts";
 
@@ -86,10 +86,11 @@ function samePrim(a: Prim, b: Prim): boolean {
 export function levelPrimitives(level: Level, prefix = ""): Prim[] {
   const graph = levelGraph(level);
   const out: Prim[] = [];
-  const named = Object.entries(level.rooms);
+  const ids = new Map([...roomAreas(level)].map(([id, a]) => [a, id]));
   for (const [i, area] of graph.rooms.entries()) {
-    const room = named.find(([, r]) => inPolygon([r.seed.x, r.seed.y], area.polygon));
-    const id = `${prefix}room:${room?.[0] ?? `#${i}`}`;
+    const known = ids.get(area);
+    const room = known === undefined ? undefined : level.rooms[known];
+    const id = `${prefix}room:${known ?? `#${i}`}`;
     const rings = [area.polygon, ...area.holes];
     out.push({
       id,
@@ -99,7 +100,7 @@ export function levelPrimitives(level: Level, prefix = ""): Prim[] {
       d: pathData(rings.flatMap(polygonOps)),
     });
     if (!room) continue;
-    const { x, y } = room[1].seed;
+    const { x, y } = room.seed;
     const text = (part: "name" | "area", words: string, line: number) =>
       out.push({
         id: `${id}:${part}`,
@@ -111,7 +112,7 @@ export function levelPrimitives(level: Level, prefix = ""): Prim[] {
         text: words,
         line,
       });
-    text("name", room[1].name, -0.6);
+    text("name", room.name, -0.6);
     text("area", formatArea(area.area), 0.6);
   }
   const parts = new Map<string, number>();
