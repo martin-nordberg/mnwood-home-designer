@@ -26,7 +26,8 @@ function EntryBox(props: { state: EntryState }) {
     const first = inputs[0];
     if (!first) return;
     first.focus();
-    first.setSelectionRange(first.value.length, first.value.length);
+    if (props.state.replace) first.select();
+    else first.setSelectionRange(first.value.length, first.value.length);
   });
   return (
     <div

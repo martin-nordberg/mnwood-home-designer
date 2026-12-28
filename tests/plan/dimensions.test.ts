@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { demoHouse } from "../../src/app/demo.ts";
 import { changeDim, restoreDims } from "../../src/commands/dims.ts";
+import { setDim } from "../../src/commands/setDim.ts";
 import { levelArea, levelDims, roomSize } from "../../src/derive/dimensions.ts";
 import { roomAreas } from "../../src/derive/levelGraph.ts";
 import { labelKey, roomLabel } from "../../src/plan/labels.ts";
@@ -85,6 +86,44 @@ describe("dimensions [DIM-01, DIM-02]", () => {
     if (!area) throw new Error("no room");
     expect(roomSize(d.graph(), area)).toEqual({ width: 226, depth: 178, max: true });
     expect(texts(d)).toContain("18' 10\" × 14' 10\" max");
+  });
+});
+
+describe("typing into a dimension [DIM-03]", () => {
+  test("clicking a selected one opens the entry, and the right or back wall moves", () => {
+    const d = drive(demoHouse());
+    const y = (levelDims(d.level(), false)[0]?.a[1] as number) / 12;
+    d.click([20, y]);
+    expect(d.session.tools.entry()).toBeUndefined();
+    d.click([20, y]);
+    expect(d.session.tools.entry()?.texts).toEqual(["40' 7\""]);
+    expect(d.enter("44")).toBe(true);
+    expect(levelDims(d.level(), false)[0]?.value).toBeCloseTo(44 * 12, 9);
+    expect(d.level().nodes["n0,0"]?.x).toBe(0);
+    // Typing goes straight to the entry too.
+    expect(d.key("4")).toBe(true);
+    d.enter("41");
+    expect(levelDims(d.level(), false)[0]?.value).toBeCloseTo(41 * 12, 9);
+    expect(d.areas()).toHaveLength(5);
+  });
+
+  test("in a string, the window or partition at its far end moves, or the near one", () => {
+    const d = drive(demoHouse());
+    const set = (key: string, value: number, end: "a" | "b" = "b") => {
+      const r = d.session.store.dispatch(setDim, { ...at(d), key, value, end, full: true });
+      return r.ok && levelDims(d.level(), true).find((x) => x.key === key)?.value;
+    };
+    const keys = (row: string) =>
+      levelDims(d.level(), true).flatMap((x) => (x.key.startsWith(row) ? [x.key] : []));
+    const [first, second] = keys("openings:front") as [string, string];
+    expect(set(first, 72)).toBe(72);
+    expect(d.level().openings.o2?.at).toBe(72 - 3.5);
+    expect(set(second, 60, "a")).toBe(60);
+    const [, hall] = keys("walls:front") as [string, string];
+    expect(set(hall, 120)).toBe(120);
+    expect(d.level().nodes["n24,0"]?.x).toBe(26 * 12);
+    // More than there is room for.
+    expect(set(hall, 900)).toBe(false);
   });
 });
 

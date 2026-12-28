@@ -98,6 +98,11 @@ test("dimensions show, move, hide and come back [DIM-01, DIM-02]", async ({ page
   if (!box) throw new Error("no dimension");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.locator(".plan-selected")).toHaveCount(1);
+  await page.keyboard.type("42");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".plan-dim", { hasText: "42'" })).toHaveCount(1);
+  await page.locator("body").press("Control+z");
+  await expect(overall).toHaveCount(1);
   await page.keyboard.press("Delete");
   await expect(overall).toHaveCount(0);
   await page.getByRole("menuitem", { name: "View" }).click();

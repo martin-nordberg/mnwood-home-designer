@@ -38,7 +38,7 @@ interface Slides {
   n: P2;
 }
 
-const direction = (l: Level, w: Wall): P2 => {
+export const direction = (l: Level, w: Wall): P2 => {
   const [a, b] = wallEnds(l, w);
   return against(b, a, b).u;
 };
@@ -134,7 +134,7 @@ function reach(level: Level, id: WallId, s: Slides, d: number): number {
 }
 
 /** Shifts a wall to its left, looking from a to b. Returns how far it went. */
-function shift(
+export function shift(
   level: Draft<Level>,
   id: WallId,
   d: number,
@@ -166,7 +166,7 @@ function shift(
   return by;
 }
 
-const NO_ROOM = { error: "The walls around it leave no room for that." };
+export const NO_ROOM = { error: "The walls around it leave no room for that." };
 
 export const moveWall = defineCommand<
   At & { id: WallId; by: number; alone?: boolean; exact?: boolean }

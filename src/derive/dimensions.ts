@@ -34,7 +34,12 @@ const ROW = 24;
 
 const along = (side: Side) => (side === "front" || side === "back" ? 0 : 1);
 /** Away from the house. */
-const outward: Record<Side, P2> = { front: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0] };
+export const sideNormal: Record<Side, P2> = {
+  front: [0, -1],
+  back: [0, 1],
+  left: [-1, 0],
+  right: [1, 0],
+};
 
 interface Stop {
   /** Along the side. */
@@ -64,7 +69,7 @@ function work(level: Level, full: boolean): Dim[] {
   const out: Dim[] = [];
   for (const side of full ? SIDES : (["front", "left"] as const)) {
     const k = along(side);
-    const o = outward[side];
+    const o = sideNormal[side];
     const reach = (p: P2) => p[0] * o[0] + p[1] * o[1];
     /** Of the points farthest along, the one nearest to this side. */
     const extreme = (s: 1 | -1): Stop => {
@@ -138,7 +143,7 @@ const name = (e: DimEnd) => (e.kind === "face" ? e.side : e.id);
 const facesLeft = (u: P2, o: P2) => -u[1] * o[0] + u[0] * o[1] > 0;
 
 /** Walls whose outdoor side faces this way. */
-function outerWalls(graph: WallGraph, o: P2): Set<WallId> {
+export function outerWalls(graph: WallGraph, o: P2): Set<WallId> {
   const out = new Set<WallId>();
   for (const s of graph.segments) {
     const l = Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]);

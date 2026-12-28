@@ -8,10 +8,12 @@ import { changeDim } from "../../commands/dims.ts";
 import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWall.ts";
 import { flipOpening, type OpeningChange, updateOpening } from "../../commands/openings.ts";
 import { updateRoom } from "../../commands/roomEdits.ts";
+import { setDim } from "../../commands/setDim.ts";
 import { updateWall, wallEnds } from "../../commands/walls.ts";
 import { WALL_DEFAULTS } from "../../data/defaults.ts";
 import { HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
 import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
+import { levelDims } from "../../derive/dimensions.ts";
 import { levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
 import { formatArea } from "../../model/format.ts";
@@ -41,13 +43,13 @@ function useLevel(item: () => { building: string; level: string }) {
 }
 
 /** Which wall moves when a size is typed (R-1). */
-function SideButton(props: { arrow: string; wall: string; onClick: () => void }) {
+function SideButton(props: { arrow: string; moves: string; onClick: () => void }) {
   return (
     <button
       type="button"
       class="side-button"
-      title={`Moves the ${props.wall} wall. Click for the other one`}
-      aria-label={`Moves the ${props.wall} wall`}
+      title={`Moves ${props.moves}. Click for the other one`}
+      aria-label={`Moves ${props.moves}`}
       onClick={props.onClick}
     >
       {props.arrow}
@@ -105,7 +107,7 @@ export function RoomProperties(props: { item: Of<"room"> }) {
                   <MeasureInput label="Width" kind="room" value={s().width} {...sized(wide())} />
                   <SideButton
                     arrow={wide() === "right" ? "→" : "←"}
-                    wall={wide()}
+                    moves={`the ${wide()} wall`}
                     onClick={() => setWide(wide() === "right" ? "left" : "right")}
                   />
                 </Row>
@@ -113,7 +115,7 @@ export function RoomProperties(props: { item: Of<"room"> }) {
                   <MeasureInput label="Depth" kind="room" value={s().depth} {...sized(deep())} />
                   <SideButton
                     arrow={deep() === "back" ? "↑" : "↓"}
-                    wall={deep()}
+                    moves={`the ${deep()} wall`}
                     onClick={() => setDeep(deep() === "back" ? "front" : "back")}
                   />
                 </Row>
@@ -203,7 +205,7 @@ export function WallProperties(props: { item: Of<"wall"> }) {
             />
             <SideButton
               arrow={along().flat ? (far() ? "→" : "←") : far() ? "↑" : "↓"}
-              wall={along().flat ? (far() ? "right" : "left") : far() ? "back" : "front"}
+              moves={`the ${along().flat ? (far() ? "right" : "left") : far() ? "back" : "front"} wall`}
               onClick={() => setFar(!far())}
             />
           </Row>
@@ -308,6 +310,50 @@ export function OpeningProperties(props: { item: Of<"opening"> }) {
               </For>
             </Row>
           </Show>
+        </Section>
+      )}
+    </Show>
+  );
+}
+
+export function DimProperties(props: { item: Of<"dim"> }) {
+  const session = useContext(SessionContext);
+  const { store } = session;
+  const edit = useEdit();
+  const { at, level } = useLevel(() => props.item);
+  const full = () => store.model().settings.fullDims;
+  const dim = () => {
+    const l = level();
+    return l && levelDims(l, full()).find((d) => d.key === props.item.id);
+  };
+  const [end, setEnd] = createSignal<"a" | "b">("b");
+  const flat = () => dim()?.side === "front" || dim()?.side === "back";
+  const args = (value: number) => ({
+    ...at(),
+    key: props.item.id,
+    value,
+    end: end(),
+    full: full(),
+  });
+  return (
+    <Show when={dim()}>
+      {(d) => (
+        <Section title="Dimension">
+          <Row label="Size" hint="Changes the design: what's at one end moves">
+            <MeasureInput
+              label="Size"
+              kind="room"
+              value={d().value}
+              onPreview={(v) => edit.preview(setDim, args(v))}
+              onCommit={(v) => edit.run(setDim, args(v))}
+              onCancel={edit.cancel}
+            />
+            <SideButton
+              arrow={flat() ? (end() === "b" ? "→" : "←") : end() === "b" ? "↑" : "↓"}
+              moves={`what's at its ${flat() ? (end() === "b" ? "right" : "left") : end() === "b" ? "back" : "front"} end`}
+              onClick={() => setEnd(end() === "b" ? "a" : "b")}
+            />
+          </Row>
         </Section>
       )}
     </Show>

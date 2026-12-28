@@ -8,6 +8,7 @@ import { createSignal } from "solid-js";
 import type { SelItem } from "../app/selection.ts";
 import type { Session } from "../app/session.ts";
 import { moveWall } from "../commands/moveWall.ts";
+import { setDim } from "../commands/setDim.ts";
 import { type At, against, wallEnds } from "../commands/walls.ts";
 import { levelGraph } from "../derive/levelGraph.ts";
 import { acrossRoom } from "../derive/roomSides.ts";
@@ -26,7 +27,7 @@ import {
   resizeOpening,
   slideOpening,
 } from "./openingDrag.ts";
-import { here, lengthLabel, segment } from "./shared.ts";
+import { feet, here, lengthLabel, run, segment, visibleDims } from "./shared.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
 
 interface WallDrag {
@@ -94,6 +95,15 @@ export function selectTool(session: Session): Tool {
         : undefined;
     return h && s?.kind === "opening" && o ? { ...h, id: s.id, o } : undefined;
   };
+  /** The only thing selected, if it's a dimension that shows. */
+  const chosenDim = () => {
+    const h = here(session);
+    const s = selection.one();
+    if (!h || s?.kind !== "dim" || s.level !== h.at.level || s.building !== h.at.building)
+      return undefined;
+    const dim = visibleDims(session, h.level).find((d) => d.key === s.id);
+    return dim && { at: h.at, dim };
+  };
   const handles = () => {
     const c = chosen();
     return c ? openingHandles(c.level, c.o) : [];
@@ -118,7 +128,9 @@ export function selectTool(session: Session): Tool {
           : "Ctrl: only this wall. Shift: no snapping. Esc: put it back"
         : chosen()
           ? "Drag it along the wall, or a jamb to resize it. X: flip"
-          : "",
+          : chosenDim()
+            ? "Type a new size, or click it again. Drag it to move it. Delete hides it"
+            : "",
     highlights: true,
     onDown(p) {
       pressed = { item: p.hit(), p: p.p, handle: handleAt(handles(), p) };
@@ -178,6 +190,11 @@ export function selectTool(session: Session): Tool {
       else if (click) {
         const [h, hit] = [here(session), p.hit()];
         const item = h && hit ? ({ ...hit, ...h.at } as SelItem) : undefined;
+        const again = chosenDim();
+        if (again && item?.kind === "dim" && item.id === again.dim.key && !p.shift && !p.ctrl) {
+          finish();
+          return session.tools.ask([feet(again.dim.value)]);
+        }
         if (p.shift || p.ctrl) {
           if (item) selection.toggle(item);
         } else selection.set(item ? [item] : []);
@@ -202,8 +219,18 @@ export function selectTool(session: Session): Tool {
       if (drag || sliding) store.cancel();
       finish();
     },
-    entry: () => (drag ? [{ label: "Move by", unit: "inches" }] : undefined),
+    entry: () =>
+      drag
+        ? [{ label: "Move by", unit: "inches" }]
+        : chosenDim()
+          ? [{ label: "Size", unit: "feet" }]
+          : undefined,
     onEntry([by]) {
+      const d = drag ? undefined : chosenDim();
+      if (d && by !== undefined) {
+        const { fullDims: full } = store.current().settings;
+        run(session, setDim, { ...d.at, key: d.dim.key, value: by, full });
+      }
       if (drag && by !== undefined) {
         preview(drag, drag.by < 0 ? -by : by);
         store.commit();

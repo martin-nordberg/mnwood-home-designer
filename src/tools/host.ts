@@ -18,6 +18,8 @@ export interface EntryState {
   y: number;
   /** The text of each box; the first starts with the key that opened it. */
   texts: string[];
+  /** The first text is a value to replace, not the start of one. */
+  replace?: boolean;
   error?: string;
 }
 
@@ -64,6 +66,8 @@ export interface ToolHost {
   cancel(): void;
   /** The tool's first look at a key. True when it was used. */
   key(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">): boolean;
+  /** Opens the exact entry with these texts, where the pointer is. */
+  ask(texts: string[]): void;
   submitEntry(texts: string[]): boolean;
   closeEntry(): void;
 }
@@ -130,6 +134,10 @@ export function createToolHost(session: Session): ToolHost {
         return true;
       }
       return plain && !!current.onKey?.(e);
+    },
+    ask(texts) {
+      const fields = current.entry?.();
+      if (fields) show({ fields, ...page, texts, replace: true });
     },
     submitEntry(texts) {
       if (!state) return false;
