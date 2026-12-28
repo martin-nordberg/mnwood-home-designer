@@ -133,3 +133,22 @@ describe("roofs that can't be", () => {
     expect(r).toMatchObject({ ok: false, message: "The overhang is too large for this outline." });
   });
 });
+
+describe("an octagon", () => {
+  /** How far below the peak each roof face ends. */
+  const gaps = (outline: P2[]) => {
+    const r = buildRoof({ outline, edges: styleEdges(outline, "hip"), bearing: 108 });
+    if (!r.ok) throw new Error(r.message);
+    const { faces, top } = r.roof;
+    expect(faces).toHaveLength(8);
+    return faces.map((f) => top - Math.max(...f.loops.flat().map((p) => p[2])));
+  };
+  test("that's regular comes to one point [ROOF-01]", () => {
+    for (const gap of gaps(OUTLINES.octagon as P2[])) expect(gap).toBeLessThan(0.005);
+  });
+  test("that isn't regular ends some faces below the peak", () => {
+    const uneven = gaps(OUTLINES["uneven octagon"] as P2[]);
+    expect(uneven.filter((g) => g < 0.005)).toHaveLength(4);
+    expect(uneven.filter((g) => g > 2)).toHaveLength(4);
+  });
+});

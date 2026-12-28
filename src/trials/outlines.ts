@@ -2,6 +2,9 @@
 
 import type { P2 } from "../geometry/roofs/solve.ts";
 
+/** Cut off each corner of a 28 ft square to make a regular octagon. */
+const CUT = 28 / (2 + Math.SQRT2);
+
 const FEET: Record<string, [number, number][]> = {
   rectangle: [
     [0, 0],
@@ -161,6 +164,16 @@ const FEET: Record<string, [number, number][]> = {
     [0, 28],
   ],
   octagon: [
+    [CUT, 0],
+    [28 - CUT, 0],
+    [28, CUT],
+    [28, 28 - CUT],
+    [28 - CUT, 28],
+    [CUT, 28],
+    [0, 28 - CUT],
+    [0, CUT],
+  ],
+  "uneven octagon": [
     [8, 0],
     [20, 0],
     [28, 8],
