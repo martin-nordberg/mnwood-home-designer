@@ -1,0 +1,11 @@
+/** Phase 0's test pages, opened with `?trial=<name>`. */
+
+const TRIALS: Record<string, (root: HTMLElement) => unknown> = {
+  roofs: async (root) => (await import("./roofTrial.ts")).roofTrial(root),
+};
+
+export function startTrial(name: string, root: HTMLElement) {
+  const start = TRIALS[name];
+  if (start) return start(root);
+  root.textContent = `There is no trial called "${name}". Try: ${Object.keys(TRIALS).join(", ")}.`;
+}

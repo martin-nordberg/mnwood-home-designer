@@ -1,0 +1,48 @@
+.trial {
+  color-scheme: light;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  height: 100vh;
+  font:
+    14px / 1.4 system-ui,
+    sans-serif;
+  color: #24292e;
+  background: #f7f7f5;
+}
+.trial aside {
+  padding: 14px;
+  overflow-y: auto;
+  border-right: 1px solid #c9ccd0;
+}
+.trial h1 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.trial h2 {
+  margin: 16px 0 4px;
+  font-size: 14px;
+}
+.trial label {
+  display: grid;
+  grid-template-columns: 110px 1fr 52px;
+  gap: 8px;
+  align-items: center;
+  margin: 5px 0;
+}
+.trial .view {
+  min-width: 0;
+  overflow: hidden;
+}
+.trial svg {
+  width: 100%;
+  height: 240px;
+  background: #fff;
+  border: 1px solid #c9ccd0;
+}
+.trial .message {
+  min-height: 40px;
+  margin: 8px 0;
+}
+.trial .message.bad {
+  color: #b3261e;
+}
