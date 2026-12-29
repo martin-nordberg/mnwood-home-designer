@@ -1,5 +1,5 @@
 // Copied from Emmenwood Designer, src/ui/viewport/ContextMenu.tsx at 9e81b76, and changed.
-/** The viewport context menu: right click, or press and hold with the pen. */
+/** The viewport context menu: right click, or the pen's lower switch. */
 
 import { For, Match, onSettled, Show, Switch, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";

@@ -5,6 +5,7 @@ import { createPrefsStore, loadPrefs } from "./app/prefs.ts";
 import { startPwa } from "./app/pwa.ts";
 import { createSession } from "./app/session.ts";
 import { showTheme } from "./app/theme.ts";
+import { ignorePenHold } from "./input/pointer.ts";
 import "./app/theme.css";
 import "./ui/shell/shell.css";
 import "./ui/chrome.css";
@@ -28,5 +29,6 @@ if (trial) {
     params.get("demo") === "house" ? (await import("./app/demo.ts")).demoHouse() : undefined;
   const session = createSession(prefs, demo);
   render(() => <App session={session} />, root);
+  ignorePenHold(window);
   startPwa();
 }

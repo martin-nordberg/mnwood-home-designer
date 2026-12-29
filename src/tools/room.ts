@@ -173,6 +173,7 @@ export function roomTool(session: Session): Tool {
       begin(undefined);
       return true;
     },
+    busy: () => !!start,
     onCancel() {
       begin(undefined);
       setTip(undefined);

@@ -1,7 +1,7 @@
 /**
  * The tree [UI-03]: the site, then each building with its levels, their rooms and walls. Click
  * selects, and also makes a building or level the one being edited. Shift- or Ctrl-click adds.
- * Double-click or F2 renames. Right click, or a pen held still, opens the menu.
+ * Double-click or F2 renames. Right click opens the menu.
  */
 
 import type { JSX } from "@solidjs/web";

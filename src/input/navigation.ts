@@ -11,6 +11,14 @@
  *   right click            context menu
  *   right drag             pie menu: flick toward a tool and release
  *
+ * Panning and zooming also work while the left button or pen tip is down, so a drawing can start
+ * and end in close-up. Ctrl can be pressed and released on the way. Orbiting doesn't: a drawing
+ * would lose its plan.
+ *
+ * A second button of the same pointer doesn't send pointerdown or pointerup: it shows only in the
+ * `buttons` of a pointermove. A pen driver may also send its switch as a mouse of its own. Both
+ * ways work.
+ *
  * The Wacom Intuos pen sends the same events: tip = left, side switches = middle / right. With
  * pressure on (INPUT-20), a light pen touch makes the zoom and distance drags finer.
  */
@@ -28,6 +36,8 @@ export interface NavHost<H> {
   /** Multiply a perspective view's viewing distance; undefined or false for other views. */
   changeDistance?(vp: Viewport, factor: number): boolean;
   renderContinuously(ms: number): void;
+  /** Keeps hold of the place at a canvas point: says where it is after the view has changed. */
+  follow?(vp: Viewport, x: number, y: number): () => { x: number; y: number };
   pick?(x: number, y: number): H | undefined;
   setHovered?(hit: H | undefined): void;
   setSelected?(hit: H | undefined): void;
@@ -51,8 +61,10 @@ export interface NavigationCallbacks<H> {
   /** Left button (pen tip) pressed over a viewport. */
   onLeftDown?(x: number, y: number, e: PointerEvent): void;
   /** Movement while pressed, after the jitter threshold (every event, not per frame). */
-  onLeftDrag?(x: number, y: number, e: PointerEvent): void;
-  /** Left button released; click = it never passed the jitter threshold (and wasn't a hold). */
+  onLeftDrag?(x: number, y: number, e: PointerEvent, navigating: boolean): void;
+  /** The view moved under a pointer that isn't pressing. */
+  onNavigate?(x: number, y: number, e: PointerEvent): void;
+  /** Left button released, for a click at the place that was pressed; click = it never passed the jitter threshold. */
   onLeftUp?(x: number, y: number, e: PointerEvent, click: boolean): void;
   /** The browser took the pointer away mid-press. */
   onLeftCancel?(): void;
@@ -78,6 +90,8 @@ export interface NavigationOptions {
    * pressure is turned on. Live, as preferences change.
    */
   dragScale?: (e: PointerEvent) => number;
+  /** False while something is being drawn, also between clicks. */
+  mayOrbit?: () => boolean;
 }
 
 const DEFAULTS: NavigationOptions = { jitterPen: 4, jitterMouse: 2 };
@@ -97,6 +111,7 @@ export function attachNavigation<H>(
 
   let gesture:
     | {
+        id: number;
         kind: Gesture;
         vp: Viewport;
         lastX: number;
@@ -108,13 +123,10 @@ export function attachNavigation<H>(
     const r = canvas.getBoundingClientRect();
     return { x: x - r.left, y: y - r.top };
   };
-  // A pen tip held still opens the context menu.
+  /** The left press: its pointer, its viewport, and where its place has gone. */
+  let left: { id: number; vp: Viewport; at?: () => { x: number; y: number } } | undefined;
   const presses = createPressTracker({
     jitter: opts.jitter ?? ((type) => (type === "pen" ? opts.jitterPen : opts.jitterMouse)),
-    onHold: (cx, cy) => {
-      const p = local0(cx, cy);
-      callbacks.onContextMenu?.(host.pick?.(p.x, p.y), p.x, p.y);
-    },
   });
   // A right press: a drag becomes a pie; otherwise the context menu, once it's released (the
   // browser's contextmenu event comes at the press on Linux, at the release on Windows).
@@ -159,30 +171,69 @@ export function attachNavigation<H>(
     }
   };
 
+  const anchorIn = (vp: Viewport, p: { x: number; y: number }) => ({
+    x: p.x - vp.rect.x - vp.rect.width / 2,
+    y: p.y - vp.rect.y - vp.rect.height / 2,
+  });
+
+  /** What a middle-drag does with these keys. Orbiting is chosen at its start only. */
+  const dragKind = (e: PointerEvent): Gesture =>
+    e.ctrlKey ? (e.shiftKey ? "distance" : "zoom") : "pan";
+
+  const startGesture = (e: PointerEvent, vp: Viewport) => {
+    const orbit = e.altKey && !left && opts.mayOrbit?.() !== false;
+    if (e.altKey) altUsed = true;
+    gesture = {
+      id: e.pointerId,
+      kind: orbit ? "orbit" : dragKind(e),
+      vp,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      anchor: anchorIn(vp, local(e)),
+    };
+    host.renderContinuously(250);
+  };
+
+  /** The view moved: what's being drawn goes on from where the pointer is now. */
+  const navigated = (e: PointerEvent, p: { x: number; y: number }) => {
+    const press = presses.current();
+    if (!press) return callbacks.onNavigate?.(p.x, p.y, e);
+    if (left?.at) {
+      const at = left.at();
+      const r = canvas.getBoundingClientRect();
+      presses.moveOrigin(at.x + r.left, at.y + r.top);
+    }
+    const now = presses.move(e);
+    if (now?.moved) callbacks.onLeftDrag?.(p.x, p.y, e, true);
+  };
+
+  const finishLeft = (e: PointerEvent) => {
+    left = undefined;
+    const press = presses.up();
+    if (!press) return;
+    const click = !press.moved;
+    // A click counts where it was pressed: a trembling pen may lift beside a thin wall.
+    const p = click ? local0(press.x, press.y) : local(e);
+    callbacks.onLeftUp?.(p.x, p.y, e, click);
+    if (click && (host.setSelected || callbacks.onSelect)) {
+      const hit = host.pick?.(p.x, p.y);
+      host.setSelected?.(hit);
+      callbacks.onSelect?.(hit, p.x, p.y, e);
+    }
+  };
+
   const onPointerDown = (e: PointerEvent) => {
     const p = local(e);
-    const vp = host.viewportAt(p.x, p.y);
+    const vp = left?.vp ?? host.viewportAt(p.x, p.y);
     if (!vp) return;
     setActive(vp);
     if (e.button === 1) {
       e.preventDefault(); // no autoscroll (Windows) or paste (Linux)
-      const kind: Gesture = e.altKey
-        ? "orbit"
-        : e.ctrlKey && e.shiftKey
-          ? "distance"
-          : e.ctrlKey
-            ? "zoom"
-            : "pan";
-      if (e.altKey) altUsed = true;
-      const anchor = {
-        x: p.x - vp.rect.x - vp.rect.width / 2,
-        y: p.y - vp.rect.y - vp.rect.height / 2,
-      };
-      gesture = { kind, vp, lastX: e.clientX, lastY: e.clientY, anchor };
+      startGesture(e, vp);
       canvas.setPointerCapture(e.pointerId);
-      host.renderContinuously(250);
     } else if (e.button === 0) {
       presses.down(e);
+      left = { id: e.pointerId, vp, at: host.follow?.(vp, p.x, p.y) };
       canvas.setPointerCapture(e.pointerId);
       callbacks.onLeftDown?.(p.x, p.y, e);
     } else if (e.button === 2 && callbacks.onPieOpen) {
@@ -194,8 +245,16 @@ export function attachNavigation<H>(
   };
 
   const onPointerMove = (e: PointerEvent) => {
-    report(e);
+    lastMove = e;
+    // Buttons that went down or up while another one is held.
+    if (left?.id === e.pointerId && !(e.buttons & 1)) finishLeft(e);
+    if (gesture?.id === e.pointerId && !(e.buttons & 4)) gesture = undefined;
+    else if (!gesture && left?.id === e.pointerId && e.buttons & 4) startGesture(e, left.vp);
     if (gesture) {
+      if (gesture.kind !== "orbit" && gesture.kind !== dragKind(e)) {
+        gesture.kind = dragKind(e);
+        gesture.anchor = anchorIn(gesture.vp, local0(gesture.lastX, gesture.lastY));
+      }
       const dx = e.clientX - gesture.lastX;
       const dy = e.clientY - gesture.lastY;
       gesture.lastX = e.clientX;
@@ -210,8 +269,11 @@ export function attachNavigation<H>(
         host.zoom(gesture.vp, Math.exp(-dy * fine * ZOOM_PER_PX), gesture.anchor);
       else host.orbit(gesture.vp, -dx * ORBIT_RADIANS_PER_PX, dy * ORBIT_RADIANS_PER_PX);
       host.renderContinuously(250);
+      if (dx || dy) navigated(e, local(e));
+      report(e);
       return;
     }
+    report(e);
     if (right && e.pointerId === right.id) {
       const p = local(e);
       const jitter = (opts.jitter ?? ((t) => (t === "pen" ? opts.jitterPen : opts.jitterMouse)))(
@@ -225,12 +287,11 @@ export function attachNavigation<H>(
       return;
     }
     const press = presses.move(e);
-    if (press?.moved && !press.held) {
+    if (press?.moved) {
       const p = local(e);
-      callbacks.onLeftDrag?.(p.x, p.y, e);
+      callbacks.onLeftDrag?.(p.x, p.y, e, false);
     }
     // Hover pick, at most once per frame; works for a hovering pen (no buttons).
-    lastMove = e;
     if (!hoverQueued) {
       hoverQueued = true;
       requestAnimationFrame(() => {
@@ -257,28 +318,21 @@ export function attachNavigation<H>(
         skipMenu = true;
         callbacks.onContextMenu?.(host.pick?.(r.menu.x, r.menu.y), r.menu.x, r.menu.y);
       }
-    } else if (gesture && e.button === 1) {
-      gesture = undefined;
-    } else if (e.button === 0) {
-      const press = presses.up(e);
-      if (press) {
-        const p = local(e);
-        const click = !press.moved && !press.held;
-        callbacks.onLeftUp?.(p.x, p.y, e, click);
-        if (click && (host.setSelected || callbacks.onSelect)) {
-          // Where it was pressed: a trembling pen may lift beside a thin wall.
-          const at = local0(press.x, press.y);
-          const hit = host.pick?.(at.x, at.y);
-          host.setSelected?.(hit);
-          callbacks.onSelect?.(hit, at.x, at.y, e);
-        }
-      }
     }
+    // All of this pointer's buttons are up now, whichever was the last.
+    if (gesture?.id === e.pointerId) gesture = undefined;
+    if (left?.id === e.pointerId) finishLeft(e);
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
     report(e);
   };
 
-  const onPointerCancel = () => {
+  const onPointerCancel = (e: PointerEvent) => {
+    // Another pointer's end, such as a pen switch's own mouse, isn't the drawing's.
+    if (left && left.id !== e.pointerId) {
+      if (gesture?.id === e.pointerId) gesture = undefined;
+      return;
+    }
+    left = undefined;
     if (right?.pie) callbacks.onPieClose?.(Number.NaN, Number.NaN);
     right = undefined;
     gesture = undefined;
@@ -288,15 +342,12 @@ export function attachNavigation<H>(
 
   const onWheel = (e: WheelEvent) => {
     const p = local(e);
-    const vp = host.viewportAt(p.x, p.y);
+    const vp = left?.vp ?? host.viewportAt(p.x, p.y);
     if (!vp) return;
     e.preventDefault();
     setActive(vp);
-    const anchor = {
-      x: p.x - vp.rect.x - vp.rect.width / 2,
-      y: p.y - vp.rect.y - vp.rect.height / 2,
-    };
-    host.zoom(vp, Math.exp(e.deltaY * WHEEL_ZOOM), anchor); // scroll down = zoom out
+    host.zoom(vp, Math.exp(e.deltaY * WHEEL_ZOOM), anchorIn(vp, p)); // scroll down = zoom out
+    if (lastMove) navigated(lastMove, p);
   };
 
   const onContextMenu = (e: MouseEvent) => {

@@ -59,6 +59,8 @@ export interface Tool {
   onUp?(p: ToolPointer, click: boolean): void;
   /** Returns true when the key was used. Escape comes here first. */
   onKey?(e: Pick<KeyboardEvent, "key">): boolean;
+  /** Something is being drawn that goes on after the button is released, until another click. */
+  busy?(): boolean;
   /** Abandon what's in progress (a tool switch, a lost pointer). */
   onCancel?(): void;
   /** While this returns fields, typing a number opens the exact-entry box. */

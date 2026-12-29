@@ -193,15 +193,24 @@ export function Viewports() {
     const choose = (item: SelItem | undefined) => {
       if (item && "level" in item) ui.choose(item.building, item.level);
     };
+    let ctrl = false;
     /** The pointer as the plan's tools see it; none over other views. */
-    const toolPointer = (x: number, y: number, e: PointerEvent, vp = r.viewportAt(x, y)) => {
+    const toolPointer = (
+      x: number,
+      y: number,
+      e: PointerEvent,
+      vp = r.viewportAt(x, y),
+      navigating = false,
+    ) => {
+      // While panning and zooming, Ctrl is for that and not for the tool.
+      if (!navigating) ctrl = e.ctrlKey || e.metaKey;
       if (vp?.kind !== "plan") return undefined;
       const at = r.worldAt(vp, x, y);
       const out: ToolPointer = {
         p: [at.x, at.y],
         perPx: r.frameOf(vp).unitsPerPx,
         shift: e.shiftKey,
-        ctrl: e.ctrlKey || e.metaKey,
+        ctrl,
         alt: e.altKey,
         fine:
           prefs.current().pressureFine &&
@@ -217,8 +226,8 @@ export function Viewports() {
       return out;
     };
     const page = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
-    /** Where a tool's press began, and in which plan. */
-    let press: { x: number; y: number; vp: Viewport } | undefined;
+    /** The plan that a tool's press began in. */
+    let press: Viewport | undefined;
     const detach = attachNavigation<SelItem>(
       {
         canvas: r.canvas,
@@ -232,6 +241,10 @@ export function Viewports() {
           return true;
         },
         renderContinuously: (ms) => r.renderContinuously(ms),
+        follow: (vp, x, y) => {
+          const at = r.worldAt(vp, x, y);
+          return () => r.toScreen(vp, at);
+        },
         pick,
       },
       {
@@ -247,18 +260,21 @@ export function Viewports() {
         },
         onLeftDown: (x, y, e) => {
           const p = toolPointer(x, y, e);
-          press = p && { x, y, vp: r.viewportAt(x, y) as Viewport };
+          press = p && r.viewportAt(x, y);
           if (p) tools.down(p);
         },
-        onLeftDrag: (x, y, e) => {
-          const p = press && toolPointer(x, y, e, press.vp);
+        onLeftDrag: (x, y, e, navigating) => {
+          const p = press && toolPointer(x, y, e, press, navigating);
           if (p) tools.drag(p, page(e));
+        },
+        // Between two clicks, what's being drawn keeps up with the view.
+        onNavigate: (x, y, e) => {
+          const p = toolPointer(x, y, e, undefined, true);
+          if (p) tools.hover(p, page(e));
         },
         onLeftUp: (x, y, e, click) => {
           if (!press) return;
-          // A click counts where it was pressed: a trembling pen may lift beside a thin wall.
-          const at = click ? press : { x, y };
-          const p = toolPointer(at.x, at.y, e, press.vp);
+          const p = toolPointer(x, y, e, press);
           press = undefined;
           if (p) tools.up(p, click);
         },
@@ -273,7 +289,7 @@ export function Viewports() {
           choose(hit);
         },
         onContextMenu: (hit, x, y) => {
-          press = undefined; // a pen held still: its release is nothing more
+          press = undefined; // the menu ends what was pressed
           tools.release();
           if (hit && !selection.has(hit)) {
             selection.set([hit]);
@@ -300,6 +316,7 @@ export function Viewports() {
       },
       {
         jitter: jitterFor,
+        mayOrbit: () => !tools.busy(),
         // A pen hovering with a side switch down reports no pressure.
         dragScale: (e) =>
           e.pointerType === "pen" && e.pressure > 0 && prefs.current().pressureFine
@@ -545,7 +562,6 @@ export function Viewports() {
               {(proj) => (
                 <ViewCube
                   proj={proj()}
-                  jitter={jitterFor}
                   onPick={(kind) => pickView(v().id, kind)}
                   onMenu={(x, y) => {
                     setActive(v().id);

@@ -233,8 +233,8 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 
 ## 7. Mouse and pen input (INPUT)
 
-- **INPUT-01** [M][C][E] The same bindings: left to select and draw, middle-drag to pan, Ctrl+middle to zoom, Alt+middle to orbit, wheel to zoom, right click for a context menu.
-- **INPUT-02** [M][E] Everything works with the pen alone: hover highlighting, jitter tolerance, press-and-hold for the menu, and large targets.
+- **INPUT-01** [M][C][E] The same bindings: left to select and draw, middle-drag to pan, Ctrl+middle to zoom, Alt+middle to orbit, wheel to zoom, right click for a context menu. Panning and zooming also work **while drawing or dragging**, without letting go, and Ctrl switches between them on the way. Orbiting doesn't.
+- **INPUT-02** [M][E] Everything works with the pen alone: hover highlighting, jitter tolerance, the lower switch for the menu, and large targets. Holding the pen still does nothing.
 - **INPUT-03** [M][E][A] Pie menus, pressure for fine control, and an ExpressKey map.
 - **INPUT-04** [M][E] Single-key view shortcuts, with the same letters where the views correspond: T plan, F front, B back, L left, R right, I iso, Z zoom to fit. **Page Up / Page Down** change level [D].
 

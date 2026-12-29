@@ -141,6 +141,7 @@ export function wallTool(session: Session): Tool {
       start([]);
       return true;
     },
+    busy: () => line.length > 0,
     onCancel() {
       dragging = false;
       start([]);

@@ -153,6 +153,7 @@ export function placeTool(session: Session): Tool {
       if (last) look(last);
       return true;
     },
+    busy: () => true, // from start to end it holds a copy
     onCancel() {
       now = undefined;
       setGhost(undefined);

@@ -43,6 +43,7 @@ export function scaleImageTool(session: Session): Tool {
       set([]);
       return true;
     },
+    busy: () => now.length > 0,
     onCancel: () => set([]),
     entry: () => (now.length === 2 ? [{ label: "Real length", unit: "feet" }] : undefined),
     onEntry([length]) {

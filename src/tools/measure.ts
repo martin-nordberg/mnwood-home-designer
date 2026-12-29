@@ -98,6 +98,7 @@ export function measureTool(session: Session): Tool {
       m.clear();
       return true;
     },
+    busy: () => m.current().length === 1,
     onCancel: m.clear,
     shapes() {
       const [a, b] = m.ends();
@@ -162,6 +163,7 @@ export function dimensionTool(session: Session): Tool {
       clear();
       return true;
     },
+    busy: () => m.current().length > 0,
     onCancel: clear,
     shapes(): Shape[] {
       const [a, b] = m.ends();

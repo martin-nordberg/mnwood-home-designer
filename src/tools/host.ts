@@ -60,6 +60,8 @@ export interface ToolHost {
   down(p: ToolPointer): void;
   drag(p: ToolPointer, page: { x: number; y: number }): void;
   up(p: ToolPointer, click: boolean): void;
+  /** Something is being drawn or dragged, also between two clicks. */
+  busy(): boolean;
   /** The press turned into something else, such as the menu. */
   release(): void;
   /** Drop what's in progress. */
@@ -122,6 +124,7 @@ export function createToolHost(session: Session): ToolHost {
       // An open entry box keeps the drag going until Enter.
       if (!state) current.onUp?.(p, click);
     },
+    busy: () => pressed || !!current.busy?.(),
     release() {
       pressed = false;
     },

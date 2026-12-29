@@ -213,7 +213,7 @@ async function pen(page: Page) {
     });
 }
 
-test("a pen tip that trembles still clicks, and held still it opens the menu [INPUT-02]", async ({
+test("a pen tip that trembles still clicks, and held still it does nothing [INPUT-02]", async ({
   page,
 }) => {
   const send = await pen(page);
@@ -224,10 +224,36 @@ test("a pen tip that trembles still clicks, and held still it opens the menu [IN
   await send("mouseMoved", x + 2, y + 2, left);
   await send("mouseReleased", x + 2, y + 2, { button: "left" });
   await expect.poll(async () => (await state(page)).selected).toMatchObject([{ id: "w6" }]);
-  await send("mousePressed", x, y, left);
-  await expect(page.getByRole("menu", { name: "Context menu" })).toBeVisible();
-  await send("mouseReleased", x, y, { button: "left" });
-  await expect(page.getByRole("menu", { name: "Context menu" })).toBeVisible();
+  const menu = page.getByRole("menu", { name: "Context menu" });
+  const cube = await page.locator(".view-cube").boundingBox();
+  if (!cube) throw new Error("no cube");
+  for (const [px, py] of [
+    [x, y],
+    [cube.x + 5, cube.y + 5],
+  ] as const) {
+    await send("mouseMoved", px, py);
+    await send("mousePressed", px, py, left);
+    await page.waitForTimeout(800);
+    // What Windows adds to a held pen.
+    await page.evaluate(
+      ([cx, cy]) =>
+        document.elementFromPoint(cx, cy)?.dispatchEvent(
+          new PointerEvent("contextmenu", {
+            pointerType: "pen",
+            clientX: cx,
+            clientY: cy,
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
+      [px, py] as const,
+    );
+    await send("mouseReleased", px, py, { button: "left" });
+    await expect(menu).toHaveCount(0);
+  }
+  // A right click still opens it.
+  await page.mouse.click(x, y, { button: "right" });
+  await expect(menu).toBeVisible();
 });
 
 test("light pen pressure makes zooming finer, once turned on [INPUT-03]", async ({ page }) => {
