@@ -35,8 +35,8 @@ export type DrawKind = "auto" | WallKind;
 /** What the wall and room tools draw. */
 export interface Drawing {
   kind: DrawKind;
-  /** The part of the wall that's drawn: "auto" is the face of exterior walls [WALL-14]. */
-  line: "auto" | "face" | "center";
+  /** The part of the wall that's drawn: "auto" is the outside of exterior walls [WALL-14]. */
+  line: "auto" | "face" | "center" | "inside";
   /** The room tool's shape: a rectangle, or a regular one with this many sides [WALL-15]. */
   sides: 4 | 6 | 8;
   /** Turned by half a side. */

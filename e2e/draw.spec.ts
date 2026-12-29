@@ -192,3 +192,16 @@ test("size rectangles come in common sizes [FIX-07]", async ({ page }) => {
   await page.getByLabel("Color").selectOption("rose");
   await expect(page.locator(".plan-item-rose")).toHaveCount(1);
 });
+
+test("a room beside another lines up with it, also by its inside corners [WALL-06, WALL-14]", async ({
+  page,
+}) => {
+  const plan = await openPlan(page);
+  await page.keyboard.press("o");
+  await plan.drag([0, 0], [14, 12]);
+  await page.getByLabel("Drawn by").selectOption("inside");
+  // From the first room's outside face, along the insides of its other walls.
+  await plan.drag([14, 7 / 12], [22, 12 - 7 / 12]);
+  await expect(page.locator(".plan-wall")).toHaveCount(7);
+  await expect(page.locator(".plan-view")).toContainText(`8' × 10' 10"`);
+});

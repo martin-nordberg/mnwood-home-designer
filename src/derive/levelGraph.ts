@@ -48,8 +48,9 @@ export function roomAreas(level: Level): Map<RoomId, RoomArea> {
   const areas = new Map<RoomId, RoomArea>();
   const taken = new Set<RoomArea>();
   for (const [id, r] of Object.entries(level.rooms)) {
-    const area = graph.rooms.find((a) => inArea([r.seed.x, r.seed.y], a));
-    if (!area || taken.has(area)) continue;
+    // Between walls that cross at a very flat angle, two areas can overlap a little.
+    const area = graph.rooms.find((a) => !taken.has(a) && inArea([r.seed.x, r.seed.y], a));
+    if (!area) continue;
     taken.add(area);
     areas.set(id, area);
   }

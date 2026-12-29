@@ -2,7 +2,7 @@
 
 import { For, Show, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
-import type { DrawKind } from "../../app/ui.ts";
+import type { Drawing, DrawKind } from "../../app/ui.ts";
 import { openingKind } from "../../data/openings.ts";
 import { formatLength } from "../../model/format.ts";
 import {
@@ -168,15 +168,14 @@ function WallOptions() {
           <span>By its</span>
           <select
             aria-label="Drawn by"
-            onChange={(e) =>
-              ui.setDrawing({ line: e.currentTarget.value as "auto" | "face" | "center" })
-            }
+            onChange={(e) => ui.setDrawing({ line: e.currentTarget.value as Drawing["line"] })}
           >
             <For
               each={
                 [
                   ["auto", "Usual side"],
                   ["face", "Outside face"],
+                  ["inside", "Inside face"],
                   ["center", "Center"],
                 ] as const
               }

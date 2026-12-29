@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { flush } from "solid-js";
 import { demoHouse } from "../../src/app/demo.ts";
 import { deleteItems } from "../../src/commands/walls.ts";
 import { roomAreas } from "../../src/derive/levelGraph.ts";
@@ -135,6 +136,8 @@ test("random walls always leave a tidy level [WALL-02]", () => {
   for (let round = 0; round < 20; round++) {
     const d = drive();
     for (let i = 0; i < 12; i++) {
+      d.session.ui.setDrawing({ line: rand() < 0.5 ? "inside" : "auto" });
+      flush();
       d.use(rand() < 0.4 ? "room" : "wall");
       const at = (): [number, number] => [Math.round(rand() * 40), Math.round(rand() * 30)];
       d.drag(at(), at(), { shift: rand() < 0.3 });

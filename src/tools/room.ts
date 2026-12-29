@@ -13,9 +13,10 @@ import type { P2 } from "../derive/wallGraph.ts";
 import { formatArea } from "../model/format.ts";
 import type { Level } from "../model/types.ts";
 import { roundTo, type Snap } from "../plan/snap.ts";
-import { feet, here, lengthLabel, run, snapped, snapShapes } from "./shared.ts";
+import { clearOfWalls, wallsAround } from "./inside.ts";
+import { feet, here, lengthLabel, nextSide, run, snapped, snapShapes } from "./shared.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
-import { newWall, wallGhost } from "./wall.ts";
+import { kindFor, newWall, wallGhost } from "./wall.ts";
 
 /** Corners counter-clockwise from the lower left. */
 export function rectangle(a: P2, b: P2): P2[] {
@@ -78,11 +79,20 @@ export function roomTool(session: Session): Tool {
     const h = here(session);
     return h && snapped(session, h.level, p, "draw");
   };
+  const byInside = () => session.ui.drawing().line === "inside";
+  /** Around the corners, which are the outside, the middle or the inside of the walls. */
   const wallsOf = (level: Level, corners: readonly P2[]) =>
-    sides(corners).map(([a, b]) => newWall(session, level, a, b));
+    byInside()
+      ? wallsAround(
+          level,
+          corners,
+          sides(corners).map(([a, b]) => kindFor(session, level, a, b)),
+          true,
+        )
+      : sides(corners).map(([a, b]) => newWall(session, level, a, b));
   /** What a size leaves out on each side: nothing from outside, the walls inside [WALL-11]. */
   const insets = (level: Level, walls: NewWall[]) =>
-    walls.every((w) => w.kind === "exterior")
+    byInside() || walls.every((w) => w.kind === "exterior")
       ? walls.map(() => 0)
       : walls.map((w) => inset(level, w));
 
@@ -96,7 +106,7 @@ export function roomTool(session: Session): Tool {
   const shapeWalls = (level: Level, middle: P2, width: number) => {
     const { sides: n, turned } = session.ui.drawing();
     const outside = wallsOf(level, regular(middle, width / 2, n, turned));
-    if (outside.every((w) => w.kind === "exterior")) return outside;
+    if (byInside() || outside.every((w) => w.kind === "exterior")) return outside;
     const inside = width / 2 + inset(level, outside[0] as NewWall);
     return wallsOf(level, regular(middle, inside, n, turned));
   };
@@ -107,11 +117,13 @@ export function roomTool(session: Session): Tool {
     if (!h || !from || width < 12) return;
     run(session, addWalls, { ...h.at, walls: shapeWalls(h.level, from, width), label: "Add room" });
   };
-  const add = (to: P2) => {
+  /** Opposite corners, clear of the walls beside them when they're inside corners. */
+  const corners = (level: Level, from: P2, to: P2): [P2, P2] =>
+    byInside() ? clearOfWalls(level, from, to) : [from, to];
+  const add = (from: P2, to: P2) => {
     const h = here(session);
-    const from = start;
     begin(undefined);
-    if (!h || !from) return;
+    if (!h) return;
     if (Math.abs(to[0] - from[0]) < 1 || Math.abs(to[1] - from[1]) < 1) return;
     run(session, addWalls, {
       ...h.at,
@@ -129,7 +141,7 @@ export function roomTool(session: Session): Tool {
           : "Drag from the middle of the room outward, or click the middle. X: turn by half a side";
       return first()
         ? "Click the opposite corner, or type the width and depth"
-        : "Drag from corner to corner of a room, or click both. Shift: no snapping";
+        : "Drag from corner to corner of a room, or click both. X: outside, center or inside corners. Shift: no snapping";
     },
     onHover: (p) => setTip(() => point(p)),
     onDown(p) {
@@ -142,11 +154,19 @@ export function roomTool(session: Session): Tool {
       setTip(() => s);
       if (click && fresh) return; // the first of two clicks
       if (s && isRegular() && start) addShape(widthTo(start, s));
-      else if (s) add(s.point);
+      else {
+        const h = here(session);
+        if (h && s && start) add(...corners(h.level, start, s.point));
+      }
     },
     onKey(e) {
       if ((e.key === "x" || e.key === "X") && isRegular()) {
         session.ui.setDrawing({ turned: !session.ui.drawing().turned });
+        return true;
+      }
+      if (e.key === "x" || e.key === "X") {
+        nextSide(session);
+        begin(undefined); // its corner was one of the other side's
         return true;
       }
       if (e.key !== "Escape" || !start) return false;
@@ -172,15 +192,15 @@ export function roomTool(session: Session): Tool {
         return;
       }
       const h = here(session);
-      const from = start;
-      const to = tip()?.point;
-      if (!h || !from || !to) return;
+      const end = tip()?.point;
+      if (!h || !start || !end) return;
+      const [from, to] = corners(h.level, start, end);
       const [bottom = 0, right = 0, top = 0, left = 0] = insets(
         h.level,
         wallsOf(h.level, rectangle(from, to)),
       );
       const [sx, sy] = [to[0] < from[0] ? -1 : 1, to[1] < from[1] ? -1 : 1];
-      add([
+      add(from, [
         width === undefined ? to[0] : from[0] + sx * (width + left + right),
         depth === undefined ? to[1] : from[1] + sy * (depth + bottom + top),
       ]);
@@ -199,17 +219,17 @@ export function roomTool(session: Session): Tool {
       }
       if (!a || Math.abs(a[0] - t.point[0]) < 1 || Math.abs(a[1] - t.point[1]) < 1)
         return snapShapes(t);
-      const corners = rectangle(a, t.point) as [P2, P2, P2, P2];
-      const walls = wallsOf(h.level, corners);
+      const box = rectangle(...corners(h.level, a, t.point)) as [P2, P2, P2, P2];
+      const walls = wallsOf(h.level, box);
       const [bottom = 0, right = 0, top = 0, left = 0] = insets(h.level, walls);
-      const width = corners[1][0] - corners[0][0] - left - right;
-      const depth = corners[3][1] - corners[0][1] - bottom - top;
+      const width = box[1][0] - box[0][0] - left - right;
+      const depth = box[3][1] - box[0][1] - bottom - top;
       const out: Shape[] = walls.map(wallGhost);
       if (width > 0 && depth > 0)
         out.push(
-          lengthLabel(corners[3], corners[2], feet(width)),
-          lengthLabel(corners[0], corners[3], feet(depth)),
-          { kind: "label", at: mid(corners[0], corners[2]), text: formatArea(width * depth) },
+          lengthLabel(box[3], box[2], feet(width)),
+          lengthLabel(box[0], box[3], feet(depth)),
+          { kind: "label", at: mid(box[0], box[2]), text: formatArea(width * depth) },
         );
       return [...out, ...snapShapes(t)];
     },

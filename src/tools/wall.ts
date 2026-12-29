@@ -13,7 +13,18 @@ import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, WallKind } from "../model/types.ts";
 import { pathData, polygonOps } from "../plan/primitives.ts";
 import type { Snap } from "../plan/snap.ts";
-import { angleOf, feet, here, lengthLabel, run, segment, snapped, snapShapes } from "./shared.ts";
+import { wallAt, wallsAround } from "./inside.ts";
+import {
+  angleOf,
+  feet,
+  here,
+  lengthLabel,
+  nextSide,
+  run,
+  segment,
+  snapped,
+  snapShapes,
+} from "./shared.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
 
 /** The kind to draw: chosen, or worked out from where it is. */
@@ -57,7 +68,10 @@ export function wallTool(session: Session): Tool {
   const [tip, setTip] = createSignal<Snap | undefined>(undefined, { ownedWrite: true });
   let line: P2[] = [];
   let dragging = false;
+  /** Drawing by the inside: the walls so far, whose corners can still change as it goes on. */
+  let drawn: NewWall[] = [];
   const start = (points: P2[]) => {
+    if (points.length < 2) drawn = [];
     line = points;
     setCorners(points);
   };
@@ -67,13 +81,27 @@ export function wallTool(session: Session): Tool {
     const h = here(session);
     return h && snapped(session, h.level, p, "draw", { from: last(), extra: line.slice(0, 1) });
   };
+  const byInside = () => session.ui.drawing().line === "inside";
+  /** All walls of the line with one more, around the space it's drawn along. */
+  const around = (level: Level, points: readonly P2[], to: P2): NewWall[] => {
+    const closed = points.length > 2 && same(points[0] as P2, to);
+    const kind = kindFor(session, level, points.at(-1) as P2, to);
+    const kinds = [...drawn.map((w) => w.kind), kind];
+    return wallsAround(level, closed ? points : [...points, to], kinds, closed);
+  };
   /** Draws a wall to this point. The line goes on from there, unless it has arrived. */
   const add = (to: P2, more: boolean) => {
     const [h, from] = [here(session), last()];
     if (!h || !from || same(from, to)) return;
-    const arrives = (line.length > 1 && same(line[0] as P2, to)) || onWall(h.level, to);
-    if (!run(session, addWalls, { ...h.at, walls: [newWall(session, h.level, from, to)] }))
-      return start([]);
+    const inside = byInside();
+    const arrives =
+      (line.length > 1 && same(line[0] as P2, to)) ||
+      (inside ? !!wallAt(h.level, to) : onWall(h.level, to));
+    const all = inside ? around(h.level, line, to) : [];
+    const now = all.at(-1) ?? newWall(session, h.level, from, to);
+    const redrawn = drawn.map((was, i) => ({ was, now: all[i] as NewWall }));
+    if (!run(session, addWalls, { ...h.at, walls: [now], redrawn })) return start([]);
+    drawn = all;
     start(more && !arrives ? [...line, to] : []);
   };
 
@@ -81,9 +109,10 @@ export function wallTool(session: Session): Tool {
     id: "wall",
     prompt: () => {
       const [a, t] = [corners().at(-1), tip()];
-      if (!a) return "Click where a wall starts, or drag one. Shift: no snapping";
+      if (!a)
+        return "Click where a wall starts, or drag one. X: by its outside, center or inside. Shift: no snapping";
       if (!t) return "Click the next corner";
-      return `${feet(Math.hypot(t.point[0] - a[0], t.point[1] - a[1]))} at ${angleOf(a, t.point)}°. Click the next corner or type a length. Enter: done. X: face or center`;
+      return `${feet(Math.hypot(t.point[0] - a[0], t.point[1] - a[1]))} at ${angleOf(a, t.point)}°. Click the next corner or type a length. Enter: done`;
     },
     onHover: (p) => setTip(() => point(p)),
     onDown(p) {
@@ -104,9 +133,8 @@ export function wallTool(session: Session): Tool {
     },
     onKey(e) {
       if (e.key === "x" || e.key === "X") {
-        const { line: l, kind } = session.ui.drawing();
-        const face = l === "auto" ? kind === "exterior" || kind === "auto" : l === "face";
-        session.ui.setDrawing({ line: face ? "center" : "face" });
+        nextSide(session);
+        start([]); // its corners were the other side's
         return true;
       }
       if (!line.length || (e.key !== "Enter" && e.key !== "Escape")) return false;
@@ -146,7 +174,11 @@ export function wallTool(session: Session): Tool {
       if (!t || !h) return [];
       if (!a || same(a, t.point)) return snapShapes(t);
       return [
-        wallGhost(newWall(session, h.level, a, t.point)),
+        wallGhost(
+          byInside()
+            ? (around(h.level, corners(), t.point).at(-1) as NewWall)
+            : newWall(session, h.level, a, t.point),
+        ),
         lengthLabel(a, t.point),
         ...snapShapes(t),
       ];

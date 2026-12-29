@@ -292,7 +292,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **WALL-03** [M][D] Exterior and interior wall types with default thicknesses. Each wall can override its thickness and height.
 - **WALL-04** [M][A] Dragging a wall sideways stretches the walls attached to it, and its doors and windows go along. A room on the other side **gives up or gains the space**.
 - **WALL-05** [M][D] An enclosed area **becomes a room** automatically, with a name and a live floor area. Names come from a pick list or are typed.
-- **WALL-06** [M][D] Snapping to the grid, wall ends, alignment with other walls, and 90° and 45° angles. Shift turns snapping off [E].
+- **WALL-06** [M][D] Snapping to the grid, wall ends, walls, alignment with other walls, and 90° and 45° angles. A wall catches the pointer anywhere in its thickness, and comes before the grid. Shift turns snapping off [E].
 - **WALL-07** [M][D] Half walls and railings. (Raised from S, because lofts and balconies need them.)
 - **WALL-08** [M][D] **Room dividers** without a wall, so that an open kitchen and living room can be separate rooms. (Raised from S, because flow and suites depend on rooms.)
 - **WALL-09** [M][A] Walls at **any angle**, and rooms of any straight-sided shape.
@@ -300,7 +300,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **WALL-11** [M][A] Typed room sizes are the clear space **inside** the walls. The house's overall size is measured to its **outside faces**.
 - **WALL-12** [M][A] **Glazed walls**, mostly glass between posts, for a conservatory or four-season room.
 - **WALL-13** [M][A] When a wall **splits a room**, the larger part keeps the name and finishes, and the smaller gets a new name and the same finishes. When rooms **merge**, the larger one's name and finishes win.
-- **WALL-14** [M][A] The wall tool draws the **outside face** of exterior walls and the **center** of interior ones. A key switches between them while drawing.
+- **WALL-14** [M][A] The wall tool draws the **outside face** of exterior walls and the **center** of interior ones. A key switches between them while drawing, and to the **inside face**, so that rooms can be drawn by their inside corners.
 - **WALL-15** [M][A] The room tool can draw a **regular shape** with 6 or 8 equal sides, sized by its width between opposite sides, so that a hip roof over it comes to one point.
 
 ### Decisions: walls and rooms

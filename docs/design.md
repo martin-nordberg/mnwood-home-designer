@@ -638,8 +638,9 @@ An assets-only Worker at `home-designer.emmenwood.com`, with the same security h
   - One side starts parallel to the grid, and a key turns the shape by half a side. For a hexagon that's the same as a quarter turn. For an octagon it puts a corner, not a side, at the front.
   - The middle and the width snap, but the corners **never do**. They're worked out from the middle and stored unrounded. Rounded to 6″ or 1″, the roof faces would miss each other at the peak (in the Phase 0 trial, by about 6″ for whole feet and 1″ for whole inches).
   - The result is ordinary walls, and nothing remembers that they were a regular shape. Dragging one wall makes the shape irregular, as it would any other room.
-- **Tools** use the copied tool interface: small state machines with a prompt, hover, drag, keys and typed entry. While drawing walls, digits set the length, **Tab** switches between length and angle, **X** switches between face and center [WALL-14], and Shift turns snapping off [WALL-06].
-- **Snapping order**: node > wall end > on a wall > lined up with another wall > 90° and 45° > grid.
+- **Tools** use the copied tool interface: small state machines with a prompt, hover, drag, keys and typed entry. While drawing walls, digits set the length, **Tab** switches between length and angle, **X** switches between the outside, the center and the inside [WALL-14], and Shift turns snapping off [WALL-06].
+- **Snapping order**: node > wall end > on a wall > lined up with another wall > 90° and 45° > grid. A wall counts in its **whole thickness**, a little past both faces, and the point goes to its node line. One aims at the face one sees, which is up to 7″ from the line.
+- **Drawing by the inside** [WALL-14]: the points are the corners of the clear space, and snap to faces and inside corners instead of node lines. The walls go around it and are stored like any others, by the outside face or the center (R-3). A side that lies on a wall's face uses that wall. A line of walls doesn't show which side the space is on until it turns. So its earlier walls are moved to the other side with the next one, in the same undo step.
 - The tree, properties pane, menus, pie menus and reference card follow Emmenwood Designer with new contents [UI-01, UI-03, UI-06, UI-07, INPUT-01 to INPUT-03].
 
 ---

@@ -11,7 +11,7 @@ import { updateItem } from "../commands/items.ts";
 import { moveWall } from "../commands/moveWall.ts";
 import { setDim } from "../commands/setDim.ts";
 import { type At, against, wallEnds } from "../commands/walls.ts";
-import { levelGraph } from "../derive/levelGraph.ts";
+import { levelGraph, wallFaces } from "../derive/levelGraph.ts";
 import { acrossRoom } from "../derive/roomSides.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, Wall, WallId } from "../model/types.ts";
@@ -43,6 +43,8 @@ interface WallDrag {
   n: P2;
   alone: boolean;
   by: number;
+  /** Where the wall it lines up with is nearest. */
+  guide?: P2;
 }
 
 /** The free space on each side of a wall, measured square to it. */
@@ -301,21 +303,43 @@ export function selectTool(session: Session): Tool {
       const d = dragging() ? drag : undefined;
       const level = d ? here(session)?.level : undefined;
       if (!d || !level?.walls[d.id]) return [];
-      return clearances(level, d.id, [d.from[0] + d.n[0] * d.by, d.from[1] + d.n[1] * d.by]);
+      const now: P2 = [d.from[0] + d.n[0] * d.by, d.from[1] + d.n[1] * d.by];
+      const out = clearances(level, d.id, now);
+      if (d.guide) {
+        // Along the line they share, from the other wall to this one.
+        const { along, u } = against(now, d.guide, [d.guide[0] + d.n[1], d.guide[1] - d.n[0]]);
+        const to: P2 = [d.guide[0] + u[0] * along, d.guide[1] + u[1] * along];
+        out.push({ kind: "path", d: segment(d.guide, to), style: "guide" });
+      }
+      return out;
     },
   };
 
-  /** How far the wall goes: in line with another wall's end, or on the step. */
+  /** How far the wall goes: in line with another wall's end or face, or on the step. */
   function moved(d: WallDrag, p: ToolPointer): number {
     const by = (p.p[0] - d.from[0]) * d.n[0] + (p.p[1] - d.from[1]) * d.n[1];
+    d.guide = undefined;
     if (p.shift) return by;
     const wall = d.base.walls[d.id] as Wall;
     const [a] = wallEnds(d.base, wall);
     let best: number | undefined;
-    for (const x of Object.values(d.base.nodes)) {
-      const at = (x.x - a[0]) * d.n[0] + (x.y - a[1]) * d.n[1];
-      if (Math.abs(at) < 0.01 || Math.abs(at - by) > 6 * p.perPx) continue;
-      if (best === undefined || Math.abs(at - by) < Math.abs(best - by)) best = at;
+    const consider = (q: P2, face = 0) => {
+      const at = (q[0] - a[0]) * d.n[0] + (q[1] - a[1]) * d.n[1] - face;
+      if (Math.abs(at) < 0.01 || Math.abs(at - by) > 6 * p.perPx) return;
+      if (best !== undefined && Math.abs(at - by) >= Math.abs(best - by) - 1e-6) return;
+      best = at;
+      d.guide = q;
+    };
+    for (const x of Object.values(d.base.nodes)) consider([x.x, x.y]);
+    // Its faces with the same faces of walls alongside, which can be thicker.
+    const mine = wallFaces(wall);
+    for (const s of levelGraph(d.base).segments) {
+      const { u } = against(s.to, s.from, s.to);
+      if (s.wall === d.id || Math.abs(u[0] * d.n[0] + u[1] * d.n[1]) > 0.001) continue;
+      const same = u[0] * d.n[1] - u[1] * d.n[0] > 0;
+      const [left, right] = same ? [s.leftFace, s.rightFace] : [s.rightFace, s.leftFace];
+      consider(left[0], mine.left);
+      consider(right[0], -mine.right);
     }
     return best ?? roundTo(by, stepFor(store.current().settings.adjustSnap, p.fine));
   }

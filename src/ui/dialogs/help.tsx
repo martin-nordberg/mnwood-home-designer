@@ -32,7 +32,7 @@ const DRAWING: { title: string; rows: [string, string][] }[] = [
       ["Type a number", "The length, in feet: 12, 12 6 or 12'6\""],
       ["Tab", "Next box: the angle, or the room's depth"],
       ["Enter, or click the first corner", "Finish the walls"],
-      ["X", "Draw by the face or the center; turn a regular shape"],
+      ["X", "Draw by the outside, center or inside; turn a regular shape"],
       ["Shift", "No snapping"],
     ],
   },

@@ -253,13 +253,45 @@ export function settle(level: Level, before: Level, ctx: CommandCtx): void {
   for (const [id, r] of Object.entries(rooms)) if (before.rooms[id] !== r) level.rooms[id] = r;
 }
 
-export const addWalls = defineCommand<At & { walls: NewWall[]; label?: string }>({
+/** Walls drawn a moment ago whose corners turn out to be elsewhere, now that the line goes on. */
+export interface Redrawn {
+  was: NewWall;
+  now: NewWall;
+}
+
+function redraw(level: Level, changes: readonly Redrawn[]): void {
+  const at = (p: P2) =>
+    Object.keys(level.nodes).find((id) => {
+      const [x, y] = pos(level, id);
+      return Math.hypot(x - p[0], y - p[1]) < SAME;
+    });
+  const moves = new Map<NodeId, P2>();
+  const mine = new Set<WallId>();
+  for (const { was, now } of changes) {
+    const [a, b] = [at(was.a), at(was.b)];
+    const found = Object.entries(level.walls).find(([, w]) => w.a === a && w.b === b);
+    if (!found || a === undefined || b === undefined) continue; // it was there before
+    mine.add(found[0]);
+    found[1].line = now.line;
+    moves.set(a, now.a);
+    moves.set(b, now.b);
+  }
+  // Corners shared with other walls stay.
+  for (const [id, w] of Object.entries(level.walls))
+    if (!mine.has(id)) for (const end of [w.a, w.b]) moves.delete(end);
+  for (const [id, [x, y]] of moves) Object.assign(level.nodes[id] as object, { x, y });
+}
+
+export const addWalls = defineCommand<
+  At & { walls: NewWall[]; redrawn?: Redrawn[]; label?: string }
+>({
   id: "wall.add",
   label: (a) => a.label ?? "Add wall",
   apply(draft, a, ctx) {
     const level = levelIn(draft, a, ctx);
     if (!level) return NO_LEVEL;
     const was = original(level) as Level;
+    if (a.redrawn) redraw(level, a.redrawn);
     for (const w of a.walls) addLine(level, w, ctx);
     if (Object.keys(level.walls).every((id) => was.walls[id]))
       return { error: "There's a wall already." };

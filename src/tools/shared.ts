@@ -41,14 +41,28 @@ export function snapped(
   more: Partial<SnapInput> = {},
 ): Snap {
   if (p.shift) return freePoint(p.p);
+  const faces = use === "draw" && session.ui.drawing().line === "inside";
   const { drawSnap, adjustSnap } = session.store.current().settings;
   return snapPoint({
     raw: p.p,
     level,
     tolerance: (p.type === "pen" ? REACH.pen : REACH.other) * p.perPx,
+    faces,
     step: stepFor(use === "draw" ? drawSnap : adjustSnap, p.fine),
     ...more,
   });
+}
+
+/** X: draw by another side of the walls [WALL-14]. */
+export function nextSide(session: Session): void {
+  const { line, kind } = session.ui.drawing();
+  // "auto" is the outside of exterior walls, and the center of others.
+  const order =
+    kind === "auto" || kind === "exterior"
+      ? (["auto", "center", "inside"] as const)
+      : (["auto", "inside", "face"] as const);
+  const now = (order as readonly string[]).indexOf(line);
+  session.ui.setDrawing({ line: order[(Math.max(0, now) + 1) % order.length] });
 }
 
 export const segment = (a: P2, b: P2) =>
