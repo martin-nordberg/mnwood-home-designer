@@ -11,7 +11,7 @@ import {
 /** Toast offering to reload when a new version is ready [ARCH-06]. */
 export function UpdateToast() {
   return (
-    <>
+    <div class="toasts app-toasts">
       <Show when={updateReady()}>
         <div class="toast" role="status">
           <span>A new version of Emmenwood Home Designer is ready.</span>
@@ -31,6 +31,6 @@ export function UpdateToast() {
           </button>
         </div>
       </Show>
-    </>
+    </div>
   );
 }

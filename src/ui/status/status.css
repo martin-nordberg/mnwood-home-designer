@@ -221,6 +221,13 @@ kbd {
   gap: 0.4rem;
 }
 
+/* About the app itself: in the middle, clear of the notices about the design. */
+.app-toasts {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
 .toast {
   display: flex;
   align-items: center;
