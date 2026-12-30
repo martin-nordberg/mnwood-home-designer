@@ -5,6 +5,7 @@ import type { RoomUse } from "../model/types.ts";
 export const SURFACES = {
   siding: "#d3ccbe",
   wall: "#ece8df",
+  ceiling: "#f6f4ee",
   /** The tops and ends of walls. */
   cut: "#b3ada1",
   trim: "#f7f5f0",

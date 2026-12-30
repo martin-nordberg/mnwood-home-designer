@@ -9,9 +9,11 @@
 
 import { type Dim, levelDims } from "../derive/dimensions.ts";
 import { itemCorners } from "../derive/items.ts";
-import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
+import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
+import { openEdges } from "../derive/openBelow.ts";
 import { POST_WIDTH, postsAlong } from "../derive/posts.ts";
-import type { P2, Segment } from "../derive/wallGraph.ts";
+import { turningPoints } from "../derive/roomSides.ts";
+import type { P2, RoomArea, Segment } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
 import type { ItemColor, Level, WallKind } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
@@ -161,6 +163,14 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
       d: pathData(rings.flatMap(polygonOps)),
     });
     if (!room) continue;
+    if (room.openToBelow)
+      out.push({
+        id: `${id}:open`,
+        layer: "floors",
+        style: "dashed",
+        kind: "path",
+        d: pathData(crossOver(area)),
+      });
     const label = roomLabel(graph, room, area, text, dims, level.dims.changes[`room:${known}`]);
     if (!label) continue;
     const { at, lines, scale, upright, leader } = label;
@@ -212,12 +222,14 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
     });
   }
   const parts = new Map<string, number>();
+  const edges = openEdges(level);
   for (const s of graph.segments) {
     const wall = level.walls[s.wall];
     if (!wall) continue;
     const n = parts.get(s.wall) ?? 0;
     parts.set(s.wall, n + 1);
-    for (const [part, style, ops] of segmentShapes(wall.kind, s))
+    const edge = edges.get(s);
+    for (const [part, style, ops] of segmentShapes(edge ? "railing" : wall.kind, edge ?? s))
       out.push({
         id: `${prefix}wall:${s.wall}:${n}${part}`,
         // A divider passes under the walls it ends at.
@@ -257,6 +269,26 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
     });
   }
   return out;
+}
+
+/** The usual sign for no floor: a cross from corner to corner. */
+function crossOver(area: RoomArea): PathOp[] {
+  const c = turningPoints(area.polygon);
+  const half = Math.floor(c.length / 2);
+  if (c.length % 2) return [];
+  return c.slice(0, half).flatMap((p, i): PathOp[] => {
+    const q = c[i + half] as P2;
+    // Only where it stays inside.
+    const inside = [0.02, 0.25, 0.5, 0.75, 0.98].every((t) =>
+      inArea([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], area),
+    );
+    return inside
+      ? [
+          ["M", ...p],
+          ["L", ...q],
+        ]
+      : [];
+  });
 }
 
 function dimPrimitives(

@@ -10,12 +10,15 @@ import { WALL_DEFAULTS } from "../data/defaults.ts";
 import { floorColor, SURFACES } from "../data/looks.ts";
 import { isWindow } from "../data/openings.ts";
 import type { Prism, SolidSpec } from "../geometry/solids.ts";
-import type { Level, Opening, Wall } from "../model/types.ts";
+import type { Level, Opening, Room, Wall } from "../model/types.ts";
+import { type Beside, remember } from "./beside.ts";
+import { archRise, ceilingHeight, longWay } from "./ceilings.ts";
 import { levelGraph, roomAreas } from "./levelGraph.ts";
+import { openAreas, openEdges } from "./openBelow.ts";
 import { onWall, openingAxes } from "./openings.ts";
 import { POST_WIDTH, postsAlong } from "./posts.ts";
 import { unitSpec } from "./units.ts";
-import type { P2, Segment } from "./wallGraph.ts";
+import type { P2, RoomArea, Segment } from "./wallGraph.ts";
 
 export interface PieceItem {
   kind: "wall" | "opening" | "room";
@@ -37,15 +40,14 @@ export interface Piece {
   glass?: boolean;
 }
 
-const known = new WeakMap<Level, readonly Piece[]>();
+const remembered = remember((level: Level, beside: Beside): readonly Piece[] => [
+  ...floors(level),
+  ...walls(level, beside),
+  ...openings(level),
+  ...ceilings(level, beside),
+]);
 
-export function levelPieces(level: Level): readonly Piece[] {
-  const hit = known.get(level);
-  if (hit) return hit;
-  const out = [...floors(level), ...walls(level), ...openings(level)];
-  known.set(level, out);
-  return out;
-}
+export const levelPieces = (level: Level, beside: Beside = {}) => remembered(level, beside);
 
 const LAP = 0.03;
 
@@ -55,28 +57,52 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
 type Raw = Omit<Piece, "key">;
 const piece = (p: Raw): Piece => ({ ...p, key: JSON.stringify(p.spec) });
 
-const wallHeight = (level: Level, w: Wall) =>
-  w.height ?? WALL_DEFAULTS[w.kind].height ?? level.ceiling;
+/** Of its own, or up to the higher of the ceilings beside it. */
+function wallHeight(level: Level, s: Segment, beside: Beside): number {
+  const w = level.walls[s.wall] as Wall;
+  const own = w.height ?? WALL_DEFAULTS[w.kind].height;
+  if (own !== undefined) return own;
+  const { rooms } = levelGraph(level);
+  return Math.max(
+    level.ceiling,
+    ...[s.leftRoom, s.rightRoom].map((i) => {
+      const area = rooms[i];
+      return area ? ceilingHeight(level, roomOf(level, area)?.room, area, beside) : 0;
+    }),
+  );
+}
 
-function* walls(level: Level): Generator<Piece> {
+/** The room that an area is, if it has a name. */
+function roomOf(level: Level, area: RoomArea | undefined) {
+  for (const [id, a] of roomAreas(level))
+    if (a === area) return { id, room: level.rooms[id] as Room };
+  return undefined;
+}
+
+function* walls(level: Level, beside: Beside): Generator<Piece> {
   const graph = levelGraph(level);
   const parts = new Map<string, number>();
-  for (const s of graph.segments) {
-    const wall = level.walls[s.wall];
+  const edges = openEdges(level);
+  for (const drawn of graph.segments) {
+    // Along an opening in the floor, a divider is a railing.
+    const edge = edges.get(drawn);
+    const s = edge ?? drawn;
+    const own = level.walls[s.wall];
+    const wall: Wall | undefined = edge && own ? { ...own, kind: "railing" } : own;
     const n = parts.get(s.wall) ?? 0;
     parts.set(s.wall, n + 1);
     if (!wall || wall.kind === "divider" || s.polygon.length < 3) continue;
     const length = Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]);
     const u: P2 = [(s.to[0] - s.from[0]) / length, (s.to[1] - s.from[1]) / length];
     /** The wall's own axes: along it from this segment's start, and to its left. */
-    const own = (p: P2): P2 => {
+    const inWall = (p: P2): P2 => {
       const [dx, dy] = [p[0] - s.from[0], p[1] - s.from[1]];
       return [r3(dx * u[0] + dy * u[1]), r3(-dx * u[1] + dy * u[0])];
     };
     // Where it goes on into the next piece, the two overlap a hair, so that no gap shows.
     const [before, after] = [
-      goesOn(level, graph.segments, s, 0),
-      goesOn(level, graph.segments, s, 1),
+      goesOn(level, graph.segments, s, 0, beside),
+      goesOn(level, graph.segments, s, 1, beside),
     ];
     const [x0, x1] = [before ? -LAP : 0, r3(length) + (after ? LAP : 0)];
     const lapped = ([x, y]: P2): P2 =>
@@ -85,10 +111,12 @@ function* walls(level: Level): Generator<Piece> {
         : after && Math.abs(x - length) < 0.005
           ? [x1, y]
           : [x, y];
-    const outline = s.polygon.map(own).map(lapped);
-    const [left, right] = [s.leftFace.map(own), s.rightFace.map(own)] as [[P2, P2], [P2, P2]];
-    const height = wallHeight(level, wall);
-    const offsets = [s.leftRoom, s.rightRoom].map((i) => roomOffset(level, graph.rooms[i]));
+    const outline = s.polygon.map(inWall).map(lapped);
+    const [left, right] = [s.leftFace.map(inWall), s.rightFace.map(inWall)] as [[P2, P2], [P2, P2]];
+    const height = edge ? (WALL_DEFAULTS.railing.height as number) : wallHeight(level, s, beside);
+    const offsets = [s.leftRoom, s.rightRoom].map(
+      (i) => roomOf(level, graph.rooms[i])?.room.floorOffset ?? 0,
+    );
     const low = -level.floorThickness + Math.min(0, ...offsets);
     const holes = Object.values(level.openings).flatMap((o) => {
       const [x0, x1] = [o.at - o.width / 2 - s.start, o.at + o.width / 2 - s.start];
@@ -106,8 +134,13 @@ function* walls(level: Level): Generator<Piece> {
     const id = `wall:${s.wall}:${n}`;
     if (wall.kind === "railing" || wall.kind === "glazed") {
       const { solid, glass } = openWork(wall, { outline, left, right, low, height, holes });
-      const own = [SURFACES.rail, face(s.leftRoom), face(s.rightRoom)];
-      yield piece({ ...base, id, spec: solid, colors: own });
+      const sides = edge ? SURFACES.trim : undefined;
+      yield piece({
+        ...base,
+        id,
+        spec: solid,
+        colors: [SURFACES.rail, sides ?? face(s.leftRoom), sides ?? face(s.rightRoom)],
+      });
       if (glass.prisms.length)
         yield piece({
           ...base,
@@ -157,18 +190,23 @@ const rect = ([x0, x1]: P2, [y0, y1]: P2): P2[] => [
 const same = (a: P2, b: P2) => Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01;
 
 /** Does the same wall, or one just like it, carry on straight from this end? */
-function goesOn(level: Level, all: readonly Segment[], s: Segment, end: 0 | 1): boolean {
-  const mine = level.walls[s.wall] as Wall;
+function goesOn(
+  level: Level,
+  all: readonly Segment[],
+  s: Segment,
+  end: 0 | 1,
+  beside: Beside,
+): boolean {
   const at = end ? s.to : s.from;
   return all.some((o) => {
     const wall = level.walls[o.wall];
     if (o === s || !wall || wall.kind === "divider") return false;
     if (["railing", "glazed"].includes(wall.kind)) return false;
-    if (wallHeight(level, wall) !== wallHeight(level, mine)) return false;
     // It has to start where this one stops, with a face in the same place, and go the same way.
     for (const back of [false, true]) {
       const [from, to] = back ? [o.to, o.from] : [o.from, o.to];
       if (!same(from, at)) continue;
+      if (wallHeight(level, o, beside) !== wallHeight(level, s, beside)) return false;
       const k = end ? 1 : -1;
       const [ax, ay] = [(s.to[0] - s.from[0]) * k, (s.to[1] - s.from[1]) * k];
       const [bx, by] = [to[0] - from[0], to[1] - from[1]];
@@ -325,32 +363,85 @@ const fillColor = (o: Opening, wall: Wall) =>
       ? SURFACES.entryDoor
       : SURFACES.door;
 
-function roomOffset(level: Level, area: unknown): number {
-  for (const [id, a] of roomAreas(level)) if (a === area) return level.rooms[id]?.floorOffset ?? 0;
-  return 0;
-}
-
 /** A slab in every room, at its own height. One that's open to below has none [LEVEL-06, LEVEL-10]. */
 function* floors(level: Level): Generator<Piece> {
+  const graph = levelGraph(level);
   const names = new Map([...roomAreas(level)].map(([id, a]) => [a, id]));
-  for (const [i, area] of levelGraph(level).rooms.entries()) {
+  const roomAt = (i: number) => {
+    const area = graph.rooms[i];
+    const id = area && names.get(area);
+    return id === undefined ? undefined : level.rooms[id];
+  };
+  for (const [i, area] of graph.rooms.entries()) {
     const id = names.get(area);
-    const room = id === undefined ? undefined : level.rooms[id];
+    const room = roomAt(i);
     if (room?.openToBelow) continue;
     const [x0, y0] = [
       Math.min(...area.polygon.map((p) => p[0])),
       Math.min(...area.polygon.map((p) => p[1])),
     ];
     const z = room?.floorOffset ?? 0;
+    // Down past a lower floor beside it, where no wall stands between the two.
+    let low = z;
+    for (const { segment } of area.sides) {
+      const s = graph.segments[segment];
+      if (!s || level.walls[s.wall]?.kind !== "divider") continue;
+      for (const j of [s.leftRoom, s.rightRoom])
+        if (!roomAt(j)?.openToBelow) low = Math.min(low, roomAt(j)?.floorOffset ?? 0);
+    }
     const ring = (ps: P2[]) => ps.map(([x, y]): P2 => [r3(x - x0), r3(y - y0)]);
     const outline = [area.polygon, ...area.holes].map(ring);
     yield piece({
       id: `room:${id ?? `#${i}`}`,
       ...(id === undefined ? {} : { item: { kind: "room", id } as const }),
-      spec: { prisms: [{ outline, z: [r3(-level.floorThickness), 0], slot: 1, top: 0 }] },
+      spec: { prisms: [{ outline, z: [r3(low - z - level.floorThickness), 0], slot: 1, top: 0 }] },
       at: [x0, y0, z],
       angle: 0,
       colors: [floorColor(room?.use ?? "other"), SURFACES.slab],
     });
   }
 }
+
+/** The surface over every room, less what's open to the level above [LEVEL-05 to LEVEL-07]. */
+function* ceilings(level: Level, beside: Beside): Generator<Piece> {
+  const holes = beside.above ? openAreas(beside.above) : [];
+  for (const [i, area] of levelGraph(level).rooms.entries()) {
+    const named = roomOf(level, area);
+    const z = ceilingHeight(level, named?.room, area, beside);
+    const { u, box } = longWay(area);
+    // Along its longer side, from its lower left corner.
+    const at = (p: P2): P2 => [
+      r3(p[0] * u[0] + p[1] * u[1] - box[0][0]),
+      r3(-p[0] * u[1] + p[1] * u[0] - box[0][1]),
+    ];
+    const width = r3(box[1][1] - box[0][1]);
+    const near = holes.filter((h) => overlap(h.polygon.map(at), r3(box[1][0] - box[0][0]), width));
+    yield piece({
+      id: `ceiling:${named?.id ?? `#${i}`}`,
+      ...(named ? { item: { kind: "room", id: named.id } as const } : {}),
+      spec: {
+        prisms: [],
+        ceiling: {
+          outline: [area.polygon, ...area.holes].map((ring) => ring.map(at)),
+          z: r3(z),
+          ...(named?.room.ceilingShape === "arched"
+            ? { arch: { y: [0, width], rise: r3(archRise(width, z)) } }
+            : {}),
+          ...(near.length
+            ? { less: near.map((h) => [h.polygon, ...h.holes].map((ring) => ring.map(at))) }
+            : {}),
+        },
+      },
+      at: [r3(box[0][0] * u[0] - box[0][1] * u[1]), r3(box[0][0] * u[1] + box[0][1] * u[0]), 0],
+      angle: Math.atan2(u[1], u[0]),
+      colors: [SURFACES.ceiling],
+    });
+  }
+}
+
+/** Could these points' box and the one from the corner have something in common? */
+const overlap = (ps: readonly P2[], w: number, d: number) =>
+  Math.min(...ps.map((p) => p[0])) < w &&
+  Math.max(...ps.map((p) => p[0])) > 0 &&
+  Math.min(...ps.map((p) => p[1])) < d &&
+  Math.max(...ps.map((p) => p[1])) > 0;

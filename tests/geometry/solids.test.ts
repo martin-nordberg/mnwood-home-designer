@@ -151,7 +151,7 @@ describe("floors [LEVEL-06, LEVEL-10]", () => {
     const d = demoHouse();
     const b = Object.values(Object.values(d.variants)[0]?.buildings ?? {})[0];
     const level = b?.levels[b.firstFloor] as Level;
-    const rooms = levelPieces(level).filter((p) => p.item?.kind === "room");
+    const rooms = levelPieces(level).filter((p) => p.id.startsWith("room:"));
     expect(rooms).toHaveLength(5);
     const [first] = Object.keys(level.rooms) as [string];
     const room = level.rooms[first] as Level["rooms"][string];

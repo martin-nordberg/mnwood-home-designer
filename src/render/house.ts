@@ -16,9 +16,10 @@ import {
   Vector3,
 } from "three";
 import type { SelItem } from "../app/selection.ts";
+import { besideLevel } from "../derive/beside.ts";
 import { levelPieces, type Piece } from "../derive/pieces.ts";
 import { floorHeights } from "../model/levels.ts";
-import type { Level, Variant } from "../model/types.ts";
+import type { Variant } from "../model/types.ts";
 import type { SolidMaker } from "./solidSource.ts";
 import { SolidSource } from "./solidSource.ts";
 import { type Mark, SlotTable, surfaceMaterial, useSlots } from "./surfaces.ts";
@@ -36,7 +37,7 @@ interface Shown {
 
 interface LevelScene {
   group: Group;
-  source?: Level;
+  pieces?: readonly Piece[];
   shown: Map<string, Shown>;
 }
 
@@ -87,9 +88,10 @@ export class House {
         const z = b.place.floorZ + (floors.get(level) ?? 0);
         group.position.set(b.place.x, b.place.y, z);
         group.rotation.z = (b.place.angle * Math.PI) / 180;
-        if (scene.source === source) continue;
-        scene.source = source;
-        this.syncLevel(scene, levelPieces(source), { building, level });
+        const pieces = levelPieces(source, besideLevel(b, level));
+        if (scene.pieces === pieces) continue;
+        scene.pieces = pieces;
+        this.syncLevel(scene, pieces, { building, level });
       }
     }
     for (const [key, scene] of this.levels)

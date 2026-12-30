@@ -9,7 +9,7 @@ import { changeDim } from "../../commands/dims.ts";
 import { updateItem } from "../../commands/items.ts";
 import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWall.ts";
 import { flipOpening, type OpeningChange, updateOpening } from "../../commands/openings.ts";
-import { updateRoom } from "../../commands/roomEdits.ts";
+import { type RoomChange, updateRoom } from "../../commands/roomEdits.ts";
 import { setDim } from "../../commands/setDim.ts";
 import { updateTracing } from "../../commands/tracing.ts";
 import { deleteItems, updateWall, wallEnds } from "../../commands/walls.ts";
@@ -17,6 +17,7 @@ import { WALL_DEFAULTS } from "../../data/defaults.ts";
 import { HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
 import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
 import { COLOR_NAMES, sizePreset } from "../../data/sizes.ts";
+import { besideLevel } from "../../derive/beside.ts";
 import { levelDims } from "../../derive/dimensions.ts";
 import { levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
@@ -78,6 +79,11 @@ export function RoomProperties(props: { item: Of<"room"> }) {
     const [l, a] = [level(), area()];
     return l && a && roomSides(levelGraph(l), a);
   };
+  const below = () => {
+    const b = session.place().variant.buildings[props.item.building];
+    return b && besideLevel(b, props.item.level).below;
+  };
+  const change = (c: RoomChange) => ({ ...at(), id: props.item.id, ...c });
   const [wide, setWide] = createSignal<RoomSide>("right");
   const [deep, setDeep] = createSignal<RoomSide>("back");
   const sized = (side: RoomSide) => {
@@ -136,6 +142,67 @@ export function RoomProperties(props: { item: Of<"room"> }) {
                 <span class="prop-readonly">{formatArea(a().area)}</span>
               </Row>
             )}
+          </Show>
+          <Row label="Ceiling" hint="Above this level's floor. Usually the same as the level's">
+            <MeasureInput
+              label="Ceiling height"
+              kind="height"
+              value={r().ceiling ?? level()?.ceiling ?? 0}
+              quickPicks={[
+                { label: "As the level", value: level()?.ceiling ?? 0 },
+                ...[84, 96, 108, 120].map((value) => ({ value })),
+              ]}
+              onPreview={(ceiling) => edit.preview(updateRoom, change({ ceiling }))}
+              onCommit={(ceiling) =>
+                edit.run(
+                  updateRoom,
+                  change({ ceiling: ceiling === level()?.ceiling ? null : ceiling }),
+                )
+              }
+              onCancel={edit.cancel}
+            />
+          </Row>
+          <Row label="Shape" hint="Of the ceiling. A vaulted one follows the roof above it">
+            <Choice
+              label="Ceiling shape"
+              value={r().ceilingShape}
+              options={[
+                { value: "flat", label: "Flat" },
+                { value: "vaulted", label: "Vaulted" },
+                { value: "arched", label: "Arched" },
+              ]}
+              onChange={(ceilingShape) => edit.run(updateRoom, change({ ceilingShape }))}
+            />
+          </Row>
+          <Show
+            when={!r().openToBelow}
+            fallback={
+              <Row label="Floor">
+                <span class="prop-readonly">None</span>
+              </Row>
+            }
+          >
+            <Row label="Floor" hint="Higher or lower than the rest of the level, such as −18 in">
+              <MeasureInput
+                label="Floor offset"
+                kind="opening"
+                signed
+                value={r().floorOffset}
+                quickPicks={[-18, -7, 0].map((value) => ({ value }))}
+                onPreview={(floorOffset) => edit.preview(updateRoom, change({ floorOffset }))}
+                onCommit={(floorOffset) => edit.run(updateRoom, change({ floorOffset }))}
+                onCancel={edit.cancel}
+              />
+            </Row>
+          </Show>
+          <Show when={below() || r().openToBelow}>
+            <Row label="" hint="No floor here: for a two-story room, a loft or a gallery">
+              <Check
+                label="Open to below"
+                checked={r().openToBelow}
+                onChange={(openToBelow) => edit.run(updateRoom, change({ openToBelow }))}
+              />
+            </Row>
           </Show>
           <Row label="Label">
             <Check

@@ -12,7 +12,16 @@ export type RoomChange = Partial<
 
 export const updateRoom = defineCommand<At & { id: RoomId } & RoomChange>({
   id: "room.update",
-  label: (a) => (a.name === undefined ? "Change room" : "Rename room"),
+  label: (a) =>
+    a.name !== undefined
+      ? "Rename room"
+      : a.ceiling !== undefined || a.ceilingShape
+        ? "Change ceiling"
+        : a.floorOffset !== undefined
+          ? "Change floor height"
+          : a.openToBelow !== undefined
+            ? "Open to below"
+            : "Change room",
   apply(draft, { building, level: levelId, id, ceiling, ...change }, ctx) {
     const level = levelIn(draft, { building, level: levelId }, ctx);
     const room = level?.rooms[id];

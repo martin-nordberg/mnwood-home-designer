@@ -75,14 +75,14 @@ describe("the scene (design §10.3) [VIEW-04]", () => {
     ) as [string];
     const before = house.meshes().length;
     house.sync(moved(v, node, 12));
-    expect(h.sent[0]?.jobs.length).toBeLessThan(12);
+    expect(h.sent[0]?.jobs.length).toBeLessThan(16); // walls, openings, and rooms with their ceilings
     expect(house.meshes()).toHaveLength(before);
     // Shapes passed by while the worker is busy are never made.
     for (const by of [13, 14, 15]) house.sync(moved(v, node, by));
     expect(h.sent).toHaveLength(1);
     h.reply();
     expect(h.sent).toHaveLength(1);
-    expect(h.sent[0]?.jobs.length).toBeLessThan(12);
+    expect(h.sent[0]?.jobs.length).toBeLessThan(16); // walls, openings, and rooms with their ceilings
     h.reply();
     expect(house.settled).toBe(true);
     // Back to a shape that was let go: it's made again.

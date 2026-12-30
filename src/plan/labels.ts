@@ -46,10 +46,11 @@ export function roomLabel(
   if (change?.hidden) return undefined;
   const at: P2 = [room.seed.x + (change?.dx ?? 0), room.seed.y + (change?.dy ?? 0)];
   const name: RoomLabel["lines"][number] = ["name", room.name];
+  const floorText = room.openToBelow ? "Open to below" : formatArea(area.area);
   const full: RoomLabel["lines"] = [
     name,
     ...(sizes ? [["size", sizeText(graph, area)] as RoomLabel["lines"][number]] : []),
-    ["area", formatArea(area.area)],
+    ["area", floorText],
   ];
   if (!inArea(at, area))
     return {
@@ -65,7 +66,7 @@ export function roomLabel(
   };
   const wide = 2 * Math.min(reach([1, 0]), reach([-1, 0]));
   const high = 2 * Math.min(reach([0, 1]), reach([0, -1]));
-  const choices: RoomLabel["lines"][] = [full, [name, ["area", formatArea(area.area)]], [name]];
+  const choices: RoomLabel["lines"][] = [full, [name, ["area", floorText]], [name]];
   for (const lines of choices) {
     const long = Math.max(...lines.map(([, t]) => t.length)) * LETTER * text;
     const tall = lines.length * LINE * text;

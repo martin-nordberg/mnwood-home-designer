@@ -435,9 +435,9 @@ Each opening gives the wall a **cutter** (rectangular or arched) and a **unit**:
 ### 9.2 Floors, ceilings and open spaces
 
 - **Floors**: the level's outline, minus stairwells, minus rooms open to below. A room with a floor offset gets its own slab [LEVEL-10].
-- **Ceilings** [LEVEL-07]: *flat* is a surface at the room's ceiling height. *Vaulted* is the underside of the roof, cut to the room's outline so it can be painted by room. *Arched* is a barrel vault along the room's longer direction.
+- **Ceilings** [LEVEL-07]: *flat* is a surface at the room's ceiling height. A room's height is measured from the level's floor, and a floor above limits it to the level's own ceiling; a hint says so. Ceilings are only drawn from below, so that one can look into rooms from above. *Vaulted* is the underside of the roof, cut to the room's outline so it can be painted by room. *Arched* is a barrel vault along the room's longer direction, whose middle is at the ceiling height.
 - **Open to below** [LEVEL-06] (R-4): a room marked this way has no floor, and there's no ceiling beneath it.
-  - Its edges get a railing where they're dividers next to a floor. Edges with a wall don't.
+  - Its edges get a railing where they're dividers next to a floor. Four dividers in the middle of a room make a gallery. Edges with a wall don't.
   - It's left out of the level's floor area, and the walk grid treats it as closed.
   - It isn't tied to the room below. If a change leaves it over more than one room, a hint says so.
 - **Attics** [LEVEL-08]: the roof trims the walls, and knee walls are ordinary half walls.

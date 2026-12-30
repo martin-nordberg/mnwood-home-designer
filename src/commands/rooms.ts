@@ -1,6 +1,7 @@
 /** Rooms keep their names and settings while walls change (design §7.2) [WALL-05, WALL-13]. */
 
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
+import { samples } from "../derive/openBelow.ts";
 import { type P2, polygonArea, type RoomArea } from "../derive/wallGraph.ts";
 import type { Level, Room, RoomId, RoomUse } from "../model/types.ts";
 import { edgeDistance } from "../plan/pick.ts";
@@ -8,20 +9,6 @@ import type { CommandCtx } from "./command.ts";
 
 /** Smaller areas than this (square inches) are gaps between walls, not rooms. */
 const LEAST = 144;
-/** Points across an area, each way, to compare areas by. */
-const GRID = 24;
-
-function* samples(a: RoomArea): Generator<P2> {
-  const [xs, ys] = [a.polygon.map((p) => p[0]), a.polygon.map((p) => p[1])];
-  const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
-  const [w, h] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
-  for (let i = 0; i < GRID; i++)
-    for (let j = 0; j < GRID; j++) {
-      const p: P2 = [x0 + ((i + 0.5) / GRID) * w, y0 + ((j + 0.5) / GRID) * h];
-      if (inArea(p, a)) yield p;
-    }
-}
-
 const clearance = (p: P2, a: RoomArea) =>
   Math.min(edgeDistance(p, a.polygon), ...a.holes.map((h) => edgeDistance(p, h)));
 

@@ -21,8 +21,21 @@ export interface Prism {
   cuts?: { outline: Vec2[]; z: [number, number]; slot: number }[];
 }
 
+/** A ceiling: only its surface, seen from below. From above one looks into the room. */
+export interface CeilingSpec {
+  /** The room, as for a prism. */
+  outline: Vec2[][];
+  /** Its height, at the top of an arch. */
+  z: number;
+  /** A barrel vault along X, between these, whose sides are lower by the rise. */
+  arch?: { y: [number, number]; rise: number };
+  /** What's open to the level above. */
+  less?: Vec2[][][];
+}
+
 export interface SolidSpec {
   prisms: Prism[];
+  ceiling?: CeilingSpec;
   /** The lines to draw, instead of one at every edge: closed loops of points. */
   loops?: Vec3[][];
   /** Places along X where it goes on into the next piece: no edge and no end is drawn there. */
@@ -48,6 +61,7 @@ export function buildSolid(k: Kernel, spec: SolidSpec): SolidMesh {
     if (height < NEAR || (p.outline[0]?.length ?? 0) < 3) return [];
     return [part(prismMesh(k, p, height), p, spec.seams ?? [])];
   });
+  if (spec.ceiling) parts.push(ceiling(k, spec.ceiling));
   const joined = <A extends Float32Array | Uint8Array>(
     make: new (n: number) => A,
     get: (p: SolidMesh) => A,
@@ -84,6 +98,67 @@ const prismMesh = (k: Kernel, p: Prism, height: number): MeshData =>
     const tools = p.cuts.map((c) => block([c.outline], c.z[0], c.z[1] - c.z[0], c.slot));
     return k.toMesh(a.own(k.subtract(body, tools)));
   });
+
+const ARCH_STEPS = 24;
+
+function ceiling(k: Kernel, c: CeilingSpec): SolidMesh {
+  const mesh = withArena(k, (a) => {
+    // The room's air, up to the ceiling. Its top is what's wanted.
+    let air = a.own(k.extrude(c.outline, c.z));
+    if (c.arch) {
+      const { y, rise } = c.arch;
+      const half = (y[1] - y[0]) / 2;
+      const r = (half * half + rise * rise) / (2 * rise);
+      const most = Math.asin(Math.min(1, half / r));
+      const bow = Array.from({ length: ARCH_STEPS + 1 }, (_, i): Vec2 => {
+        const t = most * (1 - (2 * i) / ARCH_STEPS);
+        return [y[0] + half + r * Math.sin(t), c.z - r + r * Math.cos(t)];
+      });
+      const xs = c.outline.flat().map((p) => p[0]);
+      const [x0, x1] = [Math.min(...xs) - 1, Math.max(...xs) + 1];
+      const profile: Vec2[] = [[y[0], -1], [y[1], -1], ...bow];
+      const along = a.own(k.extrude([profile], x1 - x0));
+      const vault = a.own(k.transform(along, [0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, x0, 0, 0, 1]));
+      air = a.own(k.intersect(air, vault));
+    }
+    if (c.less?.length) {
+      const holes = c.less.map((o) => a.own(k.translate(a.own(k.extrude(o, c.z + 2)), [0, 0, -1])));
+      air = a.own(k.subtract(air, holes));
+    }
+    return k.toMesh(air);
+  });
+  return facingDown(mesh);
+}
+
+/** The tops of a solid, turned over. */
+function facingDown({ positions: xyz, indices }: MeshData): SolidMesh {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const get = (i: number, axis: number) => xyz[i * 3 + axis] as number;
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((j) => indices[t + j] as number) as [number, number, number];
+    const [e, f] = [b, c].map((i) => [0, 1, 2].map((x) => get(i, x) - get(a, x))) as [
+      number[],
+      number[],
+    ];
+    const n = [1, 2, 0].map((x, i) => {
+      const y = [2, 0, 1][i] as number;
+      return (e[x] as number) * (f[y] as number) - (e[y] as number) * (f[x] as number);
+    }) as [number, number, number];
+    const l = Math.hypot(...n) || 1;
+    if (n[2] / l < 0.02) continue;
+    for (const i of [a, c, b]) {
+      positions.push(get(i, 0), get(i, 1), get(i, 2));
+      normals.push(-n[0] / l, -n[1] / l, -n[2] / l);
+    }
+  }
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    slots: new Uint8Array(positions.length / 3),
+    edges: new Float32Array(),
+  };
+}
 
 /** Flat triangles, each with its surface, and the lines where they meet at an angle. */
 function part(mesh: MeshData, p: Prism, seams: readonly number[]): SolidMesh {

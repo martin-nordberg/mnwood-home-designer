@@ -118,7 +118,9 @@ const fragmentShader = /* glsl */ `
     float sun = max(0.0, dot(n, normalize(vec3(-0.45, -0.75, 0.9))));
     float sky = 0.5 + 0.5 * n.z;
     float side = 0.06 * n.x;
-    float light = 0.42 + 0.22 * sky + 0.42 * sun + side;
+    // Light from the floor and the ground, on ceilings and eaves.
+    float back = 0.34 * max(0.0, -n.z);
+    float light = 0.42 + 0.22 * sky + 0.42 * sun + side + back;
     vec3 base = mix(vSurface.rgb, accent, vSurface.a > 0.75 ? 0.6 : vSurface.a > 0.25 ? 0.25 : 0.0);
     color = vec4(base * min(light, 1.1), vSurface.a > 0.25 ? max(opacity, 0.55) : opacity);
     #include <colorspace_fragment>

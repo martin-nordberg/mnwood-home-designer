@@ -108,7 +108,8 @@ test("saving over a file changed elsewhere asks first [FILE-01]", async ({ page 
   expect(await read(page, "shared.mnhd")).toBe("edited elsewhere");
   await page.keyboard.press("Control+s");
   await dialog.getByRole("button", { name: "Replace it" }).click();
-  await expect.poll(() => read(page, "shared.mnhd")).toContain("Sample house");
+  // For a moment while it's replaced, there's no such file.
+  await expect.poll(() => read(page, "shared.mnhd").catch(() => "")).toContain("Sample house");
 });
 
 test("leaving with unsaved changes asks [FILE-01]", async ({ page }) => {
