@@ -15,6 +15,7 @@ import type { Level, Opening, Room, Wall } from "../model/types.ts";
 import { bayParts, bayPlace } from "./bay.ts";
 import { type Beside, remember } from "./beside.ts";
 import { archRise, ceilingHeight, hasFloorAbove, longWay } from "./ceilings.ts";
+import { type Move, moveOf } from "./doorMoves.ts";
 import { levelGraph, roomAreas } from "./levelGraph.ts";
 import { openAreas, openEdges } from "./openBelow.ts";
 import { onWall, openingAxes, outOf, outward } from "./openings.ts";
@@ -55,6 +56,8 @@ export interface Piece {
   glass?: boolean;
   /** The way out, of an outer wall and what's in it. */
   out?: P2;
+  /** How it goes when a door opens. */
+  move?: Move;
 }
 
 const remembered = remember((level: Level, beside: Beside): readonly Piece[] => [
@@ -82,6 +85,7 @@ const remembered = remember((level: Level, beside: Beside): readonly Piece[] => 
 export const levelPieces = (level: Level, beside: Beside = {}) => remembered(level, beside);
 
 const LAP = 0.03;
+const CLEAR = 0.1;
 
 /** To a thousandth of an inch, so that equal pieces have equal keys. */
 export const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
@@ -398,7 +402,7 @@ function* openings(level: Level): Generator<Piece> {
     if (!w || !wall || wall.kind === "divider") continue;
     const middle = (w.left + w.right) / 2;
     const [x, y] = onWall(w, o.at, middle);
-    const { solid, glass } = unitSpec(unitOf(o, w.left - w.right));
+    const { solid, glass, leaves } = unitSpec(unitOf(o, w.left - w.right));
     const out = outward(level, o);
     const base = {
       item: { kind: "opening", id } as const,
@@ -437,6 +441,26 @@ function* openings(level: Level): Generator<Piece> {
         colors: [SURFACES.glass],
         glass: true,
       });
+    const left = out ? out[1] * w.u[0] - out[0] * w.u[1] > 0 : false;
+    for (const [i, leaf] of leaves.entries()) {
+      const move = moveOf(o, leaves, i, (w.left - w.right) / 2, left);
+      yield piece({
+        ...base,
+        id: `opening:${id}:leaf${i}`,
+        spec: leaf.solid,
+        colors: [SURFACES.trim, fillColor(o, wall)],
+        move,
+      });
+      if (leaf.glass)
+        yield piece({
+          ...base,
+          id: `opening:${id}:leaf${i}:glass`,
+          spec: leaf.glass,
+          colors: [SURFACES.glass],
+          glass: true,
+          move,
+        });
+    }
   }
 }
 
@@ -553,7 +577,8 @@ function* ceilings(level: Level, beside: Beside): Generator<Piece> {
           ...(roofs.length ? { under: { roofs, vaulted, keeps: !level.attic && vaulted } } : {}),
         },
       },
-      at: [...origin, 0],
+      // A hair below what's over it, so that the two don't flicker.
+      at: [...origin, -CLEAR],
       angle: Math.atan2(u[1], u[0]),
       colors: [SURFACES.ceiling],
     });

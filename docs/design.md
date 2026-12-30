@@ -550,8 +550,11 @@ All three draw the same geometry with different shaders [VIEW-08]:
 ### 10.5 Walking
 
 - Eye height is 5′ 6″. **Click a spot** on the floor to glide there by the walk grid's shortest route (§11), so you go through the doorway rather than the wall. **W A S D or arrows** walk directly. Dragging looks around [VIEW-06].
-- Walls, cabinets and fixtures stop you, using the same grid. Doors within 4′ swing open. Stairs and level changes come from the grid's height [VIEW-12].
-- A small plan in the corner shows your position and direction. Clicking it jumps there.
+- **Clicking a door** goes through it, and clicking a wall goes up to it. The wheel takes a step. Left and right arrows turn; Shift is faster.
+- Walls, cabinets and fixtures stop you, using the same grid, and you slide along them. Stairs and level changes come from the grid's height [VIEW-12].
+- Doors within 4′ open. Their leaves are pieces of their own (`derive/doorMoves.ts`): they turn, fold, slide into the wall or roll up.
+- A small plan in the corner shows your position and direction. Clicking it jumps there. The level you're on becomes the chosen one, so a plan beside the 3-D view follows you.
+- `app/walker.ts` holds where you are and what time, clicks and keys do to it, without the screen. Walking is a tool like the others: Esc goes back to the view from before. A saved view can be a place in the house. Outdoors there's a plain lawn and sky until the site comes.
 
 ### 10.6 Picking and painting
 

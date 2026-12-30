@@ -6,20 +6,24 @@
  */
 
 import { createEffect, createSignal, For, onSettled, Show, useContext } from "solid-js";
-import { Box3, Vector3 } from "three";
+import { Box3, Quaternion, Vector3 } from "three";
 import { VIEWS } from "../../app/actions.ts";
 import { ActionsContext } from "../../app/context.ts";
 import { restoreView } from "../../app/savedViews.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import type { ContextItem } from "../../app/ui.ts";
+import { EYE, type WalkKey } from "../../app/walker.ts";
+import { isWindow } from "../../data/openings.ts";
 import { sideRight } from "../../derive/dimensions.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
-import { intoSection } from "../../derive/section.ts";
+import { intoSection, toSite } from "../../derive/section.ts";
 import type { P2 } from "../../derive/wallGraph.ts";
+import { groundOf } from "../../flow/grid.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
+import type { Level } from "../../model/types.ts";
 import { linesOf } from "../../outputs/linesOf.ts";
 import { savePictures } from "../../persistence/savePicture.ts";
 import { PlanShapes } from "../../plan/PlanDrawing.tsx";
@@ -50,6 +54,7 @@ import type { ToolPointer } from "../../tools/tool.ts";
 import { FacadeView } from "./FacadeView.tsx";
 import { PlanView } from "./PlanView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
+import { WalkMap } from "./WalkMap.tsx";
 
 type PickableView = Exclude<ViewKind, "free">;
 
@@ -67,12 +72,26 @@ const RIGHTS: Partial<Record<ViewKind, P2>> = sideRight;
 const PICK_PX = 5;
 /** A pen pressed less than this moves in finer steps [INPUT-03]. */
 const LIGHT_PRESSURE = 0.35;
+/** Where the keys are on any keyboard, whatever's printed on them. */
+const WALK_KEYS: Record<string, WalkKey> = {
+  KeyW: "ahead",
+  ArrowUp: "ahead",
+  KeyS: "back",
+  ArrowDown: "back",
+  KeyA: "left",
+  KeyD: "right",
+  ArrowLeft: "turnLeft",
+  ArrowRight: "turnRight",
+  ShiftLeft: "fast",
+  ShiftRight: "fast",
+};
+
 /** Room round a plan for its dimensions, in CSS px. */
 const PLAN_MARGIN = 70;
 
 export function Viewports() {
   const session = useContext(SessionContext);
-  const { prefs, ui, selection, place, tools } = session;
+  const { prefs, ui, selection, place, tools, walker } = session;
   const actions = useContext(ActionsContext);
   const [views, setViews] = createSignal<ViewInfo[]>([]);
   const [active, setActive] = createSignal(0);
@@ -80,8 +99,14 @@ export function Viewports() {
   const [live, setLive] = createSignal<{ r: Renderer; house: House } | undefined>(undefined, {
     ownedWrite: true,
   });
+  /** The viewport one walks in. */
+  const [walkIn, setWalkIn] = createSignal<number | undefined>(undefined, { ownedWrite: true });
   let container: HTMLDivElement | undefined;
   let canvas: HTMLCanvasElement | undefined;
+
+  /** The active viewport, without the signal's delay. */
+  let activeView = 0;
+  let walks: { begin(): void; end(): void } | undefined;
 
   const jitterFor = (pointerType: string) =>
     pointerType === "pen" ? prefs.current().jitter.pen : prefs.current().jitter.mouse;
@@ -118,6 +143,7 @@ export function Viewports() {
     };
     /** What a view shows of the house. */
     const cut = (vp: Viewport) => {
+      if (vp.eye) return house.cut({ whole: true });
       const { building, buildingId, levelId } = place();
       const side = isElevation(vp.kind);
       const { above, walls } = ui.dollhouse();
@@ -224,14 +250,118 @@ export function Viewports() {
         );
         return item && { building: buildingId, level: levelId, ...item };
       }
+      return hitAt(vp, x, y)?.object.userData.item;
+    };
+    /** The first thing that isn't cut away. */
+    const hitAt = (vp: Viewport, x: number, y: number) => {
       cut(vp);
       const { line, on } = ui.section();
       const hits = r.raycast(x, y, house.meshes())?.hits ?? [];
-      const first = hits.find(
-        ({ point }) => !on || !line || intoSection(line, [point.x, point.y]) >= 0,
+      return hits.find(
+        ({ point }) => vp.eye || !on || !line || intoSection(line, [point.x, point.y]) >= 0,
       );
-      return first?.object.userData.item;
     };
+
+    // ---- Walking [VIEW-06, VIEW-12]
+    /** The viewport one walks in, and how it was before. */
+    let walking: { vp: Viewport; before: ReturnType<Renderer["cameraOf"]> } | undefined;
+    const showEye = () => {
+      const at = walker.at();
+      if (!walking || !at) return;
+      r.setEye(walking.vp, { at: new Vector3(at.x, at.y, at.z), yaw: at.yaw, pitch: at.pitch });
+    };
+    let last = 0;
+    const frame = (time: number) => {
+      if (!walking) return;
+      requestAnimationFrame(frame);
+      const moved = walker.tick(last ? time - last : 16);
+      last = time;
+      if (!moved) return;
+      house.openDoors(walker.doors());
+      // The other views show the doors too, but they aren't worth a frame of their own.
+      queueMicrotask(showEye);
+    };
+    const beginWalk = () => {
+      if (walking || !walker.start()) return;
+      const vps = r.getViewports();
+      const active = vps[activeView] as Viewport;
+      const vp = active.kind === "plan" ? (vps.find((v) => v.kind !== "plan") ?? active) : active;
+      const { variant } = place();
+      const ground = groundOf(variant);
+      // A basement would be under the lawn.
+      const holes = Object.values(variant.buildings).flatMap((b) =>
+        b.levelOrder.indexOf(b.firstFloor) > 0
+          ? levelGraph(b.levels[b.firstFloor] as Level).outlines.map((o) =>
+              o.map((p) => toSite(b.place, p)),
+            )
+          : [],
+      );
+      r.setLawn(ground - 0.2, holes);
+      walking = { vp, before: r.cameraOf(vp) };
+      setWalkIn(vp.id);
+      selection.clear();
+      last = 0;
+      queueMicrotask(() => {
+        showEye();
+        requestAnimationFrame(frame);
+      });
+    };
+    const endWalk = () => {
+      if (!walking) return;
+      const { vp, before } = walking;
+      walking = undefined;
+      walker.stop();
+      house.openDoors(new Map());
+      r.setEye(vp, undefined);
+      if (r.getViewports().includes(vp)) r.setCamera(vp, before);
+      setWalkIn(undefined);
+      r.requestRender();
+    };
+    walks = { begin: beginWalk, end: endWalk };
+    /** Where a click wants to go. */
+    const walkTo = (vp: Viewport, x: number, y: number) => {
+      const hit = hitAt(vp, x, y);
+      const at = walker.at();
+      if (!at) return;
+      const item = hit?.object.userData.item as SelItem | undefined;
+      if (item?.kind === "opening") {
+        const o = place().variant.buildings[item.building]?.levels[item.level]?.openings[item.id];
+        if (o && !isWindow(o.type)) {
+          if (!walker.goThrough(item.building, item.level, item.id)) nowhere();
+          return;
+        }
+      }
+      const floor = at.z - EYE;
+      if (hit) {
+        const n = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld);
+        const flat = n && n.z > 0.5;
+        // In front of a wall, not in it.
+        const away = flat || !n ? 0 : 14;
+        const p = [hit.point.x + (n?.x ?? 0) * away, hit.point.y + (n?.y ?? 0) * away] as const;
+        if (!walker.goTo(p, flat && hit.point.z < at.z ? hit.point.z : floor)) nowhere();
+        return;
+      }
+      const d = r.rayDir(vp, x, y);
+      const ground = groundOf(place().variant);
+      if (d.z > -0.01) return;
+      const k = Math.min(2000, (ground - at.z) / d.z);
+      if (!walker.goTo([at.x + d.x * k, at.y + d.y * k], ground)) nowhere();
+    };
+    const nowhere = () => ui.notify("There's no way to walk there.");
+    const walkKey = (e: KeyboardEvent) => {
+      const key = WALK_KEYS[e.code];
+      if (!walking || !key) return;
+      if (e.type === "keyup") return walker.press(key, false);
+      const on = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+      if (on?.closest?.("input, select, textarea, [role^=menu], [role=tree]")) return;
+      if (!e.repeat) walker.press(key, true);
+      if (key !== "fast") e.preventDefault(); // these keys mean something else elsewhere
+    };
+    const letGo = () => walker.releaseKeys();
+    window.addEventListener("keydown", walkKey, true);
+    window.addEventListener("keyup", walkKey, true);
+    window.addEventListener("blur", letGo);
 
     const offViews = r.onViewsChange((vps) =>
       setViews(
@@ -336,6 +466,8 @@ export function Viewports() {
         type: e.pointerType,
       };
     };
+    /** Where a drag that looks around has got to. */
+    let looking: { x: number; y: number } | undefined;
     /** The elevation that a press on a door or window began in. */
     let facing: Viewport | undefined;
     const page = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
@@ -345,11 +477,15 @@ export function Viewports() {
       {
         canvas: r.canvas,
         viewportAt: (x, y) => r.viewportAt(x, y),
-        pan: (vp, dx, dy) => r.pan(vp, dx, dy),
-        zoom: (vp, f, a) => r.zoom(vp, f, a),
-        orbit: (vp, yaw, pitch) => r.orbit(vp, yaw, pitch, selectionBox().getCenter(new Vector3())),
+        pan: (vp, dx, dy) => (vp.eye ? walker.look(dx, dy) : r.pan(vp, dx, dy)),
+        zoom: (vp, f, a) => (vp.eye ? walker.step(-100 * Math.log(f)) : r.zoom(vp, f, a)),
+        orbit: (vp, yaw, pitch) => {
+          // Back into px, near enough.
+          if (vp.eye) return walker.look(-yaw * 125, pitch * 125);
+          r.orbit(vp, yaw, pitch, selectionBox().getCenter(new Vector3()));
+        },
         changeDistance: (vp, factor) => {
-          if (!inPerspective(vp)) return false;
+          if (vp.eye || !inPerspective(vp)) return false;
           r.setDistance(vp, vp.distance * factor);
           return true;
         },
@@ -361,18 +497,27 @@ export function Viewports() {
         pick,
       },
       {
-        onActiveViewport: (vp) => setActive(vp.id),
+        onActiveViewport: (vp) => {
+          activeView = vp.id;
+          setActive(vp.id);
+        },
         onPointer: (p) => ui.setCursor(cursorAt(r, p.x, p.y)),
         onHover: (hit, x, y, e) => {
           const vp = x === undefined ? undefined : r.viewportAt(x, y as number);
           const plan = vp?.kind === "plan";
-          ui.setHover(plan && !tools.tool().highlights ? undefined : hit);
+          // While walking, only what a click does something with: a door.
+          const quiet = vp?.eye ? hit?.kind !== "opening" : plan && !tools.tool().highlights;
+          ui.setHover(quiet ? undefined : hit);
           if (!e || x === undefined || y === undefined) return;
           const p = toolPointer(x, y, e);
           if (p) tools.hover(p, page(e));
         },
         onLeftDown: (x, y, e) => {
           const vp = r.viewportAt(x, y);
+          if (vp?.eye) {
+            looking = { x, y };
+            return;
+          }
           const right = vp && RIGHTS[vp.kind];
           if (vp && right) {
             facing = tools.facade.down({ ...facePointer(vp, x, y, e), item: pick(x, y) }, right)
@@ -385,6 +530,11 @@ export function Viewports() {
           if (p) tools.down(p);
         },
         onLeftDrag: (x, y, e, navigating) => {
+          if (looking) {
+            if (!navigating) walker.look(x - looking.x, y - looking.y);
+            looking = { x, y };
+            return;
+          }
           if (facing) return tools.facade.drag(facePointer(facing, x, y, e));
           const p = press && toolPointer(x, y, e, press, navigating);
           if (p) tools.drag(p, page(e));
@@ -395,6 +545,12 @@ export function Viewports() {
           if (p) tools.hover(p, page(e));
         },
         onLeftUp: (x, y, e, click) => {
+          if (looking) {
+            looking = undefined;
+            const vp = r.viewportAt(x, y);
+            if (click && vp?.eye) walkTo(vp, x, y);
+            return;
+          }
           if (facing) tools.facade.up();
           facing = undefined;
           if (!press) return;
@@ -403,13 +559,15 @@ export function Viewports() {
           if (p) tools.up(p, click);
         },
         onLeftCancel: () => {
+          looking = undefined;
           press = undefined;
           facing = undefined;
           tools.facade.cancel();
           tools.cancel();
         },
         onSelect: (hit, x, y, e) => {
-          if (r.viewportAt(x, y)?.kind === "plan") return; // the tools' business
+          const vp = r.viewportAt(x, y);
+          if (vp?.kind === "plan" || vp?.eye) return; // the tools' business
           if (e.shiftKey || e.ctrlKey || e.metaKey) return hit && selection.toggle(hit);
           selection.set(hit ? [hit] : []);
           choose(hit);
@@ -508,6 +666,11 @@ export function Viewports() {
       }
     };
     const offRequests = ui.viewRequests.on((req) => {
+      // Choosing a view ends a walk.
+      if (walking && ["view", "perspective", "restoreCamera"].includes(req.kind)) {
+        endWalk();
+        tools.set("select");
+      }
       const vp = r.getViewports()[active()] ?? r.getViewports()[0];
       if (!vp) return;
       if (req.kind === "picture") void savePicture(vp);
@@ -517,7 +680,14 @@ export function Viewports() {
       else if (req.kind === "camera") req.done(r.cameraOf(vp));
       else if (req.kind === "restoreCamera") {
         // Going to another building fits its plan; this comes after that.
-        setTimeout(() => r.setCamera(vp, req.camera));
+        setTimeout(() => {
+          const { center, q, kind } = req.camera;
+          if (kind !== "walk") return r.setCamera(vp, req.camera);
+          const dir = new Vector3(0, 0, -1).applyQuaternion(new Quaternion(...q).normalize());
+          const [x, y, z] = center;
+          const [yaw, pitch] = [Math.atan2(dir.y, dir.x), Math.asin(dir.z)];
+          if (walker.stand({ x, y, z, yaw, pitch })) tools.set("walk");
+        });
       } else if (req.kind === "perspective") r.setPerspective(vp, req.on);
       else if (req.kind === "distance" && inPerspective(vp)) r.stepDistance(vp, req.step);
     });
@@ -542,6 +712,11 @@ export function Viewports() {
       (window as unknown as { __mnhd: unknown }).__mnhd = { renderer: r, session, house };
     return () => {
       session.drawElevation = undefined;
+      endWalk();
+      walks = undefined;
+      window.removeEventListener("keydown", walkKey, true);
+      window.removeEventListener("keyup", walkKey, true);
+      window.removeEventListener("blur", letGo);
       offRequests();
       offViewport();
       detach();
@@ -594,6 +769,13 @@ export function Viewports() {
       l?.r.requestRender();
     },
   );
+  createEffect(
+    () => ({ on: ui.tool() === "walk", live: live() }),
+    ({ on, live: l }) => {
+      if (l && on) walks?.begin();
+      else walks?.end();
+    },
+  );
   // Another building has its own coordinates, so its plan starts in the middle.
   let fitted: string | undefined;
   createEffect(
@@ -642,7 +824,10 @@ export function Viewports() {
     () => ({ layout: prefs.prefs().layout.viewports, l: live() }),
     ({ layout, l }) => {
       if (!l || l.r.getLayout() === layout) return;
+      if (ui.tool() === "walk") tools.set("select");
+      walks?.end();
       l.r.setLayout(layout);
+      activeView = 0;
       setActive(0);
     },
   );
@@ -656,6 +841,7 @@ export function Viewports() {
     const r = live()?.r;
     const vp = r?.getViewports()[id];
     if (vp) r?.setView(vp, kind);
+    activeView = id;
     setActive(id);
   };
 
@@ -718,7 +904,13 @@ export function Viewports() {
       <For each={views()} keyed={(v) => v.id}>
         {(v) => (
           <div
-            class={["viewport-frame", { active: v().id === active() && views().length > 1 }]}
+            class={[
+              "viewport-frame",
+              {
+                active: v().id === active() && views().length > 1,
+                walking: v().id === walkIn(),
+              },
+            ]}
             style={{
               left: `${v().rect.x}px`,
               top: `${v().rect.y}px`,
@@ -737,8 +929,11 @@ export function Viewports() {
                 </Show>
               )}
             </Show>
-            <span class="viewport-label">{label(v().kind)}</span>
-            <Show when={projections()[v().id]}>
+            <span class="viewport-label">{v().id === walkIn() ? "Walk" : label(v().kind)}</span>
+            <Show when={v().id === walkIn()}>
+              <WalkMap />
+            </Show>
+            <Show when={v().id !== walkIn() && projections()[v().id]}>
               {(proj) => (
                 <ViewCube
                   proj={proj()}

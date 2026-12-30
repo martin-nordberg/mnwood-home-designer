@@ -12,6 +12,7 @@ import { sectionTool } from "./section.ts";
 import { selectTool } from "./select.ts";
 import { stairTool } from "./stairs.ts";
 import type { ToolFactory } from "./tool.ts";
+import { walkTool } from "./walk.ts";
 import { wallTool } from "./wall.ts";
 
 export const TOOLS: Partial<Record<ToolId, ToolFactory>> = {
@@ -30,4 +31,5 @@ export const TOOLS: Partial<Record<ToolId, ToolFactory>> = {
   furniture: furnitureTool,
   scaleImage: scaleImageTool,
   section: sectionTool,
+  walk: walkTool,
 };

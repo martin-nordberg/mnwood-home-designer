@@ -55,6 +55,17 @@ const DRAWING: { title: string; rows: [string, string][] }[] = [
     ],
   },
   {
+    title: "Walking",
+    rows: [
+      ["Click a place, or a door", "Go there, or through it"],
+      ["Drag", "Look around"],
+      ["W A S D, or the arrows", "Walk; Shift is faster. Left and right arrows turn"],
+      ["Wheel", "A step forward or back"],
+      ["Click the small plan", "Be there at once"],
+      ["Esc", "Back to the view from before"],
+    ],
+  },
+  {
     title: "Dimensions and notes",
     rows: [
       ["Click a dimension twice, or type", "A new size: the wall moves"],

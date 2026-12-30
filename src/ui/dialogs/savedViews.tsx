@@ -5,7 +5,11 @@ import { createSignal, For, Show } from "solid-js";
 import { removeView, restoreView, saveCurrentView } from "../../app/savedViews.ts";
 import type { Session } from "../../app/session.ts";
 import { renameView } from "../../commands/views.ts";
+import type { SavedView } from "../../model/types.ts";
 import { VIEW_LABELS } from "../../render/views.ts";
+
+const labelOf = (kind: SavedView["camera"]["kind"]) =>
+  kind === "walk" ? "Walk" : VIEW_LABELS[kind];
 
 function SavedViewsForm(props: { session: Session }) {
   const { store, ui, place, dialogs } = props.session;
@@ -69,7 +73,7 @@ function SavedViewsForm(props: { session: Session }) {
                     }}
                   />
                   <span class="saved-views-tags">
-                    {[VIEW_LABELS[v().camera.kind], v().section ? "section" : ""]
+                    {[labelOf(v().camera.kind), v().section ? "section" : ""]
                       .filter(Boolean)
                       .join(", ")}
                   </span>

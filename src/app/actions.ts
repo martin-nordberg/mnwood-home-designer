@@ -96,7 +96,7 @@ const TOOLS: [ToolId, string, string?, string?][] = [
   ["note", "Note", "J", "Note: click where it goes, then type"],
   ["measure", "Measure", "M", "Measure between two points. Enter keeps it as a dimension"],
   ["section", "Section", "S", "Section: click or drag a line to cut the house open along it"],
-  ["walk", "Walk", "G"],
+  ["walk", "Walk", "G", "Walk through the house: click where to go, drag to look around"],
 ];
 
 const NEW_BUILDINGS: [BuildingKind, string][] = [
@@ -753,7 +753,7 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
     bind(`tool.${tool}`, {
       run: () => {
         if (tool === "select" && ui.tool() === "select") selection.clear();
-        session.tools.set(tool);
+        session.tools.set(tool === "walk" && ui.tool() === "walk" ? "select" : tool);
       },
       checked: () => ui.tool() === tool,
       enabled: () => tool === "select" || !!place().level,

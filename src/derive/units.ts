@@ -175,23 +175,48 @@ function arch(half: number, height: number, rise: number) {
   return make;
 }
 
-/** `glass` is drawn see-through, so it's a piece of its own. */
-export function unitSpec(o: Unit): { solid: SolidSpec; glass?: SolidSpec } {
+interface Look {
+  solid: SolidSpec;
+  /** Drawn see-through, so it's a piece of its own. */
+  glass?: SolidSpec;
+}
+
+/** A part of a door that moves as it opens. */
+export interface Leaf extends Look {
+  /** Where it is across the opening. */
+  x: Span;
+}
+
+export function unitSpec(o: Unit): Look & { leaves: Leaf[] } {
   const { type, width, height } = o;
   const [w, t] = [width / 2, o.thickness / 2];
   const window = isWindow(type);
   const solid: Prism[] = [];
   const glass: Prism[] = [];
   const loops: Vec3[][] = [];
+  const frame = { solid, glass, loops };
+  /** What's being made: the frame, or a leaf. */
+  let now = frame;
+  const moving: Leaf[] = [];
+  const made = ({ solid, glass, loops }: typeof frame): Look => ({
+    solid: { prisms: solid, loops },
+    ...(glass.length ? { glass: { prisms: glass } } : {}),
+  });
+  const moves = (x: Span, make: () => void) => {
+    now = { solid: [], glass: [], loops: [] };
+    make();
+    moving.push({ x, ...made(now) });
+    now = frame;
+  };
   const rise = headRise(o);
   const curve = rise ? arch(w, height, rise) : undefined;
   /** The top, this much further in, or out. */
   const over = (d: number): Top => curve?.(d) ?? height - d;
-  const slab = (outline: Vec2[][], y: Span, slot: number, to = solid) =>
+  const slab = (outline: Vec2[][], y: Span, slot: number, to = now.solid) =>
     to.push({ outline, z: [round(y[0]), round(y[1])], slot, upright: true });
   /** Lines around something, on both sides at this distance from the middle. */
   const line = (ring: Vec2[], y: number, both = true) => {
-    for (const k of both ? [1, -1] : [1]) loops.push(ring.map(([x, z]): Vec3 => [x, y * k, z]));
+    for (const k of both ? [1, -1] : [1]) now.loops.push(ring.map(([x, z]): Vec3 => [x, y * k, z]));
   };
   const f = Math.min(FRAME, width / 8);
 
@@ -292,7 +317,7 @@ export function unitSpec(o: Unit): { solid: SolidSpec; glass?: SolidSpec } {
     slab([around(a), [...ring].reverse()], [y - 0.75, y + 0.75], slot);
     line(ring, y + 0.75, false);
     line(ring, y - 0.75, false);
-    slab([ring], [y - 0.1, y + 0.1], 0, glass);
+    slab([ring], [y - 0.1, y + 0.1], 0, now.glass);
     return pane;
   };
   const glazed = (x: Span, low: number, top: Top, y: number, halves = false) => {
@@ -314,7 +339,7 @@ export function unitSpec(o: Unit): { solid: SolidSpec; glass?: SolidSpec } {
     for (const p of list) {
       line(around(p), half);
       if (p.kind === "glass") {
-        slab([around(p)], [-0.1, 0.1], 0, glass);
+        slab([around(p)], [-0.1, 0.1], 0, now.glass);
         if (p.panes) grid(p, p.panes, 0, slot);
         continue;
       }
@@ -381,16 +406,10 @@ export function unitSpec(o: Unit): { solid: SolidSpec; glass?: SolidSpec } {
   const leaves = (n: number, thick: number, style: Parameters<typeof panels>[1]) => {
     const each = (door[1] - door[0]) / n;
     const high: Top = typeof head === "number" ? head - 0.125 : inset(head, 0.125);
-    for (let i = 0; i < n; i++)
-      leaf(
-        {
-          x: [door[0] + each * i + 0.125, door[0] + each * (i + 1) - 0.125],
-          low: 0.5,
-          top: high,
-        },
-        thick,
-        style,
-      );
+    for (let i = 0; i < n; i++) {
+      const x: Span = [door[0] + each * i + 0.125, door[0] + each * (i + 1) - 0.125];
+      moves(x, () => leaf({ x, low: 0.5, top: high }, thick, style));
+    }
   };
   const style = (o.style ?? "flush") as DoorStyle;
   const top = height - f;
@@ -414,7 +433,7 @@ export function unitSpec(o: Unit): { solid: SolidSpec; glass?: SolidSpec } {
       }
       // Sections, the top one following the arch.
       const each = (top - 0.5) / 4;
-      for (let i = 0; i < 4; i++) {
+      const section = (i: number) => {
         const low = 0.5 + each * i;
         const high: Top = i === 3 ? head : low + each;
         const a: Area = { x: inner, low: low + 0.1, top: high };
@@ -434,14 +453,17 @@ export function unitSpec(o: Unit): { solid: SolidSpec; glass?: SolidSpec } {
           slab([around(c)], [-0.5, 0.5], fill);
           line(around(c), 1);
         }
-      }
+      };
+      moves(inner, () => [0, 1, 2, 3].forEach(section));
       break;
     }
     case "slidingGlass":
     case "slider": {
       const low = type === "slider" ? f : 0.5;
       glazed([inner[0], middle + SASH / 2], low, head, 0.8);
-      glazed([middle - SASH / 2, inner[1]], low, head, -0.8);
+      const second = () => glazed([middle - SASH / 2, inner[1]], low, head, -0.8);
+      if (type === "slider") second();
+      else moves([middle, inner[1]], second);
       break;
     }
     case "doubleHung": {
@@ -464,7 +486,7 @@ export function unitSpec(o: Unit): { solid: SolidSpec; glass?: SolidSpec } {
     case "bay":
       break;
   }
-  return { solid: { prisms: solid, loops }, ...(glass.length ? { glass: { prisms: glass } } : {}) };
+  return { ...made(frame), leaves: moving };
 }
 
 /** The parts of an opening that its unit depends on, so that equal ones share a mesh. */

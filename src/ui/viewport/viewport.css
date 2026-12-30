@@ -125,3 +125,59 @@
   font-size: 0.8rem;
   color: var(--danger);
 }
+
+/* Walking. */
+.walk-map {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.3rem 0.4rem 0.4rem;
+  pointer-events: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px var(--shadow);
+}
+
+.walk-map-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 0.3rem 0.2rem;
+  font-size: 0.8rem;
+}
+
+.walk-map-title button {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+.walk-map svg {
+  position: static;
+  display: block;
+  width: 230px;
+  height: 170px;
+  cursor: pointer;
+}
+
+.walk-map .walk-map-ground {
+  fill: var(--field);
+}
+
+.walk-map .walk-map-me {
+  pointer-events: none;
+}
+
+.walk-map .plan .walk-map-me * {
+  fill: var(--plan-accent);
+  stroke: none;
+}
+
+.walk-map .plan .walk-map-me .sight {
+  opacity: 0.4;
+}
+
+/* The sky is light in both themes. */
+.viewport-frame.walking .viewport-label {
+  color: #22324a;
+}

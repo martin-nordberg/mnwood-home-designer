@@ -27,6 +27,7 @@ import type { PrefsStore } from "./prefs.ts";
 import { createProblems, type Problems } from "./problems.ts";
 import { createSelection, type Selection } from "./selection.ts";
 import { createUiState, type UiState } from "./ui.ts";
+import { createWalker, type Walker } from "./walker.ts";
 
 /** What's being edited. A variant can be without buildings. */
 export interface Place {
@@ -48,6 +49,7 @@ export interface Session {
   place: Accessor<Place>;
   files: FileOps;
   tools: ToolHost;
+  walker: Walker;
   clipboard: Clipboard;
   /** The lines of one side of a building, while there's a 3-D view to take them from [OUT-01]. */
   drawElevation?: ((building: BuildingId, side: Side) => Promise<Lines>) | undefined;
@@ -75,7 +77,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   const store = createModelStore(design);
   const ui = createUiState();
   const place = createMemo(() => placeIn(store.model(), store.variant(), ui.chosen()));
-  const base: Omit<Session, "files" | "tools" | "clipboard"> = {
+  const base: Omit<Session, "files" | "tools" | "clipboard" | "walker"> = {
     store,
     prefs,
     ui,
@@ -86,6 +88,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   };
   // These two use the rest of the session, and the tools are part of it.
   const session = { ...base, files: createFileOps(base) } as Session;
+  session.walker = createWalker(session);
   session.tools = createToolHost(session);
   session.clipboard = createClipboard(session);
   session.problems.register("plan", () => planProblems(place().variant));

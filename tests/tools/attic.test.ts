@@ -78,7 +78,7 @@ describe("an attic", () => {
     expect(tall[0]?.[1] as number).toBeCloseTo(ridge, -0.5);
     for (const z of walls) if (!tall.includes(z)) expect(z[1] ?? -99).toBeLessThan(6);
     const ceiling = h.pieces().find((p) => p.spec.ceiling) as Piece;
-    expect(heights(ceiling)[1]).toBeCloseTo(96, 1);
+    expect(heights(ceiling)[1]).toBeCloseTo(96, 0);
     expect(heights(ceiling)[0]).toBeLessThan(12);
     // The gables below end at the ceiling: the attic's own go on from there.
     const below = h

@@ -73,7 +73,9 @@ export function isPristineDesign(design: Design, dirty: boolean, saved: boolean)
 const stripExt = (name: string) =>
   name.toLowerCase().endsWith(EXTENSION) ? name.slice(0, -EXTENSION.length) : name;
 
-export function createFileOps(session: Omit<Session, "files" | "tools" | "clipboard">): FileOps {
+export function createFileOps(
+  session: Omit<Session, "files" | "tools" | "clipboard" | "walker">,
+): FileOps {
   const { store, dialogs, ui } = session;
   const [opened, setOpened] = createSignal<OpenedFile | undefined>(undefined, { ownedWrite: true });
   const fileName = () => {

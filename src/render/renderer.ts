@@ -18,12 +18,17 @@ import {
   GridHelper,
   Group,
   type Intersection,
+  Mesh,
+  MeshBasicMaterial,
   type Object3D,
   OrthographicCamera,
+  Path,
   PerspectiveCamera,
   type Quaternion,
   Raycaster,
   Scene,
+  Shape,
+  ShapeGeometry,
   Sphere,
   Vector2,
   Vector3,
@@ -68,6 +73,8 @@ export interface Viewport {
   distance: number;
   /** The camera in use: `ortho`, or `persp` in a perspective view. */
   camera: OrthographicCamera | PerspectiveCamera;
+  /** Seen from here while walking, instead of by its frame [VIEW-06]. `q` is the way one looks. */
+  eye?: Vector3 | undefined;
   ortho: OrthographicCamera;
   persp: PerspectiveCamera;
 }
@@ -95,6 +102,10 @@ export interface SceneColors {
 /** Room for a house, before anything is drawn. */
 export const EMPTY_BOUNDS = new Box3(new Vector3(0, 0, 0), new Vector3(480, 360, 108));
 const VIEW_ANIMATION_MS = 200;
+const SKY = new Color("#bcd6ec");
+const LAWN = "#93a57f";
+/** Up and down, in degrees, while walking. */
+const EYE_FOV = 62;
 export const MIN_UNITS_PER_PX = 0.005;
 export const MAX_UNITS_PER_PX = 50;
 
@@ -116,6 +127,9 @@ export class Renderer {
   protected width = 1;
   protected height = 1;
   private readonly grid: GridHelper;
+  /** What one walks on outdoors, seen only while walking. */
+  private readonly lawn = new Mesh(new ShapeGeometry(), new MeshBasicMaterial({ color: LAWN }));
+  private gridShown = true;
   private pending = false;
   /** The viewports the next frame draws; all of them when the scene or the layout changed. */
   private dirty = new Set<Viewport>();
@@ -162,7 +176,8 @@ export class Renderer {
     this.grid.rotation.x = Math.PI / 2; // it lies in XZ; the ground is XY (Z up)
     this.grid.geometry.deleteAttribute("color");
     this.grid.material.vertexColors = false;
-    this.scene.add(key, fill, this.grid, this.world, this.overlay);
+    this.lawn.visible = false;
+    this.scene.add(key, fill, this.grid, this.lawn, this.world, this.overlay);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -173,6 +188,8 @@ export class Renderer {
   dispose(): void {
     this.resizeObserver.disconnect();
     this.grid.geometry.dispose();
+    this.lawn.geometry.dispose();
+    this.lawn.material.dispose();
     this.renderer.dispose();
   }
 
@@ -206,6 +223,8 @@ export class Renderer {
     return () => this.viewportListeners.delete(fn);
   }
   private enterViewport(vp: Viewport): void {
+    this.lawn.visible = !!vp.eye;
+    this.grid.visible = !vp.eye && this.gridShown;
     for (const fn of this.viewportListeners) fn(vp);
   }
   protected viewsChanged(): void {
@@ -288,6 +307,36 @@ export class Renderer {
       else this.viewsChanged();
     };
     step();
+  }
+
+  /** The ground at a height, with holes for the basements. */
+  setLawn(z: number, holes: readonly (readonly (readonly [number, number])[])[]): void {
+    const far = 7000;
+    const shape = new Shape([
+      new Vector2(-far, -far),
+      new Vector2(far, -far),
+      new Vector2(far, far),
+      new Vector2(-far, far),
+    ]);
+    for (const h of holes) shape.holes.push(new Path(h.map(([x, y]) => new Vector2(x, y))));
+    this.lawn.geometry.dispose();
+    this.lawn.geometry = new ShapeGeometry(shape);
+    this.lawn.position.z = z;
+  }
+
+  /** Looks from someone's eyes; undefined goes back to the viewport's own frame. */
+  setEye(vp: Viewport, eye: { at: Vector3; yaw: number; pitch: number } | undefined): void {
+    const began = !vp.eye !== !eye;
+    vp.eye = eye?.at;
+    if (eye) {
+      const c = Math.cos(eye.pitch);
+      const dir = new Vector3(c * Math.cos(eye.yaw), c * Math.sin(eye.yaw), Math.sin(eye.pitch));
+      const right = new Vector3(Math.sin(eye.yaw), -Math.cos(eye.yaw), 0);
+      vp.kind = "free";
+      vp.q.copy(basisToQuaternion({ dir, right, up: right.clone().cross(dir) }));
+    }
+    if (began) this.viewsChanged();
+    else this.requestRender([vp]);
   }
 
   frameOf(vp: Viewport): Frame {
@@ -448,6 +497,7 @@ export class Renderer {
 
   /** The world point under a canvas pixel, on the plane through the frame center. */
   worldAt(vp: Viewport, x: number, y: number): Vector3 {
+    if (vp.eye) return vp.eye.clone().addScaledVector(this.rayDir(vp, x, y), 12);
     return worldAt(this.frameOf(vp), this.basisOf(vp), this.anchorIn(vp, x, y));
   }
 
@@ -457,6 +507,15 @@ export class Renderer {
    */
   rayDir(vp: Viewport, x: number, y: number): Vector3 {
     const b = this.basisOf(vp);
+    if (vp.eye) {
+      const a = this.anchorIn(vp, x, y);
+      const k = (2 * Math.tan((EYE_FOV * Math.PI) / 360)) / vp.rect.height;
+      return b.dir
+        .clone()
+        .addScaledVector(b.right, a.x * k)
+        .addScaledVector(b.up, -a.y * k)
+        .normalize();
+    }
     if (!inPerspective(vp)) return b.dir.clone();
     const f = this.frameOf(vp);
     const eye = f.center.clone().addScaledVector(b.dir, -this.eyeOf(vp));
@@ -478,22 +537,22 @@ export class Renderer {
     const out = document.createElement("canvas");
     out.width = Math.round(width);
     out.height = Math.round((width * vp.rect.height) / vp.rect.width);
-    const { renderer, grid, overlay } = this;
+    const { renderer, overlay } = this;
     const ratio = renderer.getPixelRatio();
     try {
       renderer.setPixelRatio(1);
       renderer.setSize(out.width, out.height, false);
       renderer.setViewport(0, 0, out.width, out.height);
       renderer.setScissor(0, 0, out.width, out.height);
-      grid.visible = overlay.visible = false;
+      this.gridShown = overlay.visible = false;
       this.updateCamera(vp);
-      renderer.setClearColor(0xffffff);
+      renderer.setClearColor(vp.eye ? SKY : 0xffffff);
       renderer.clear();
       this.enterViewport(vp);
       renderer.render(this.scene, vp.camera);
       out.getContext("2d")?.drawImage(renderer.domElement, 0, 0);
     } finally {
-      grid.visible = overlay.visible = true;
+      this.gridShown = overlay.visible = true;
       renderer.setPixelRatio(ratio);
       renderer.setSize(this.width, this.height, false);
       this.requestRender();
@@ -525,9 +584,10 @@ export class Renderer {
 
   /** A viewport's camera, to keep with a saved view [VIEW-09]. */
   cameraOf(vp: Viewport): SavedView["camera"] {
-    const { center, unitsPerPx } = this.frameOf(vp);
+    const { unitsPerPx, center: middle } = this.frameOf(vp);
+    const center = vp.eye ?? middle;
     return {
-      kind: vp.kind,
+      kind: vp.eye ? "walk" : vp.kind,
       center: [center.x, center.y, center.z],
       unitsPerPx,
       q: [vp.q.x, vp.q.y, vp.q.z, vp.q.w],
@@ -537,6 +597,8 @@ export class Renderer {
   }
 
   setCamera(vp: Viewport, c: SavedView["camera"]): void {
+    if (c.kind === "walk") return; // the walk itself goes there
+    vp.eye = undefined;
     vp.kind = c.kind;
     // The elevations turn with the building, so theirs may have changed.
     if (c.kind === "free") vp.q.set(...c.q).normalize();
@@ -616,6 +678,19 @@ export class Renderer {
   updateCamera(vp: Viewport): void {
     const f = this.frameOf(vp);
     const b = this.basisOf(vp);
+    if (vp.eye) {
+      const cam = vp.persp;
+      vp.camera = cam;
+      cam.fov = EYE_FOV;
+      cam.aspect = vp.rect.width / Math.max(1, vp.rect.height);
+      cam.near = 2;
+      cam.far = 12000;
+      cam.position.copy(vp.eye);
+      cam.quaternion.copy(vp.q);
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld(true);
+      return;
+    }
     if (inPerspective(vp)) {
       // The eye stays put as the view zooms: zoom narrows the field of view instead.
       const cam = vp.persp;
@@ -674,7 +749,7 @@ export class Renderer {
       const yGl = this.height - y - height; // WebGL origin is bottom-left
       this.renderer.setViewport(x, yGl, width, height);
       this.renderer.setScissor(x, yGl, width, height);
-      this.renderer.setClearColor(this.background);
+      this.renderer.setClearColor(vp.eye ? SKY : this.background);
       this.renderer.clear();
       if (vp.kind === "plan") continue; // drawn as SVG over it
       this.enterViewport(vp);

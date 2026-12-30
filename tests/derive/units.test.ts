@@ -31,8 +31,9 @@ function bounds(m: SolidMesh) {
 /** Its parts, checked to stay within the hole and its trim. */
 function made(change: Partial<Unit>) {
   const unit = { ...base, ...change };
-  const { solid, glass } = unitSpec(unit);
-  for (const spec of [solid, ...(glass ? [glass] : [])]) {
+  const { solid, glass, leaves } = unitSpec(unit);
+  const all = [{ solid, glass }, ...leaves];
+  for (const spec of all.flatMap((x) => (x.glass ? [x.solid, x.glass] : [x.solid]))) {
     const m = buildSolid(k, spec);
     expect(m.positions.length).toBeGreaterThan(0);
     expect(Array.from(m.positions).every(Number.isFinite)).toBe(true);
@@ -42,7 +43,13 @@ function made(change: Partial<Unit>) {
     expect(b.z[0]).toBeGreaterThanOrEqual(-3.26);
     expect(Math.max(-b.y[0], b.y[1])).toBeLessThanOrEqual(unit.thickness / 2 + 0.76);
   }
-  return { solid, glass };
+  return {
+    solid: {
+      prisms: all.flatMap((x) => x.solid.prisms),
+      loops: all.flatMap((x) => x.solid.loops ?? []),
+    },
+    glass: all.find((x) => x.glass)?.glass,
+  };
 }
 
 describe("styles of doors and windows [OPEN-05, OPEN-06]", () => {

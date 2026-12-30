@@ -87,6 +87,8 @@ export const CAMERA_KINDS = [
   "bottom",
   "iso",
   "free",
+  /** From someone's eyes. */
+  "walk",
 ] as const;
 
 /** A view as it was, with what it showed [VIEW-09]. */
@@ -94,6 +96,7 @@ export interface SavedView {
   name: string;
   camera: {
     kind: (typeof CAMERA_KINDS)[number];
+    /** Of a walk, where the eyes are. */
     center: [number, number, number];
     unitsPerPx: number;
     /** How the camera is turned: a quaternion. */

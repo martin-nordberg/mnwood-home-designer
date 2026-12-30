@@ -23,6 +23,7 @@ import {
 } from "three";
 import type { SelItem } from "../app/selection.ts";
 import { besideLevel } from "../derive/beside.ts";
+import { posed } from "../derive/doorMoves.ts";
 import { levelPieces, type Piece } from "../derive/pieces.ts";
 import { looking } from "../derive/section.ts";
 import { sliceSolid } from "../geometry/slice.ts";
@@ -67,6 +68,8 @@ export interface Cutaway {
   under?: { building: string; levels: ReadonlySet<string>; top: string };
   /** The outer walls that face this way, in the world. */
   facing?: readonly [number, number];
+  /** Nothing: a walk goes through all of it. */
+  whole?: boolean;
   /** All on the far side of a cut [VIEW-09]. */
   section?: SectionLine;
 }
@@ -97,6 +100,7 @@ export class House {
   private readonly edges = new LineBasicMaterial({ color: "#39424e" });
   private variant?: Variant;
   private roofsShown = true;
+  private doors: ReadonlyMap<string, number> = new Map();
   private levelShown: (building: string, level: string) => boolean = () => true;
   private state: Record<"selected" | "hovered", (i: HouseItem) => boolean> = {
     selected: () => false,
@@ -185,10 +189,10 @@ export class House {
       const [building, level] = key.split("/") as [string, string];
       const doll = c.under?.building === building ? c.under : undefined;
       l.group.visible =
-        this.levelShown(building, level) &&
+        (c.whole || this.levelShown(building, level)) &&
         (c.only === undefined || c.only === building) &&
         (!doll || doll.levels.has(level));
-      l.roofs.visible = this.roofsShown && !doll;
+      l.roofs.visible = (c.whole || this.roofsShown) && !doll;
       if (!l.group.visible) continue;
       const a = l.group.rotation.z;
       const [x, y] = c.facing ?? [0, 0];
@@ -295,6 +299,8 @@ export class House {
   async parts(building: string): Promise<LinePart[]> {
     while (!this.settled) await new Promise((done) => setTimeout(done, 30));
     this.group.updateMatrixWorld(true);
+    const { doors } = this;
+    this.openDoors(new Map());
     const out: LinePart[] = [];
     for (const [key, { shown }] of this.levels) {
       if (!key.startsWith(`${building}/`)) continue;
@@ -310,7 +316,31 @@ export class House {
         });
       }
     }
+    this.openDoors(doors);
     return out;
+  }
+
+  /** How far each door is open, from 0 to 1, by `building/level/opening` [VIEW-12]. */
+  openDoors(doors: ReadonlyMap<string, number>): void {
+    const old = this.doors;
+    this.doors = doors;
+    for (const { shown } of this.levels.values())
+      for (const s of shown.values()) {
+        if (!s.piece.move) continue;
+        const k = doorOf(s);
+        if ((old.get(k) ?? 0) !== (doors.get(k) ?? 0)) this.pose(s);
+      }
+  }
+
+  private pose(s: Shown): void {
+    const { at, angle, move } = s.piece;
+    const { mesh } = s;
+    const p = posed(move, move ? (this.doors.get(doorOf(s)) ?? 0) : 0);
+    const [c, n] = [Math.cos(angle), Math.sin(angle)];
+    mesh.position.set(at[0] + p.x * c - p.y * n, at[1] + p.x * n + p.y * c, at[2] + p.z);
+    mesh.rotation.z = angle + p.turn;
+    mesh.scale.z = p.high;
+    mesh.updateMatrixWorld(true);
   }
 
   highlight(state: House["state"], accent: string): void {
@@ -404,12 +434,11 @@ export class House {
         const { piece, next } = s;
         s.mesh.geometry = made.faces;
         s.lines.geometry = made.edges;
-        s.mesh.position.set(...next.at);
-        s.mesh.rotation.z = next.angle;
         s.mesh.visible = s.ready = true;
         if (next.colors.join() !== piece.colors.join()) this.slots.paint(s.slots, next.colors);
         s.piece = next;
         s.next = undefined;
+        this.pose(s);
         this.source.release(piece.key);
       }
     this.group.updateMatrixWorld(true);
@@ -427,6 +456,11 @@ export class House {
     this.slots.mark(slots, mark);
   }
 }
+
+const doorOf = ({ mesh }: Shown) => {
+  const i = mesh.userData.item as Extract<HouseItem, { level: string }>;
+  return `${i.building}/${i.level}/${i.id}`;
+};
 
 const isRoof = (p: Piece) => p.item?.kind === "roof" || p.item?.kind === "dormer";
 
