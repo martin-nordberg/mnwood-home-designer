@@ -1,6 +1,7 @@
 /** Stairs [STAIR-01, STAIR-06]. They belong to the building, since they join two levels. */
 
-import { resolveStair } from "../derive/stairs.ts";
+import { layStair, resolveStair } from "../derive/stairs.ts";
+import type { P2 } from "../derive/wallGraph.ts";
 import type { Building, BuildingId, Stair, StairId, Variant } from "../model/types.ts";
 import { activeVariant, type CommandCtx, defineCommand } from "./command.ts";
 import { plain } from "./walls.ts";
@@ -18,11 +19,11 @@ export const addStair = defineCommand<{
   over?: StairId;
 }>({
   id: "stair.add",
-  label: () => "Add stairs",
+  label: (a) => (a.stair.drop === undefined ? "Add stairs" : "Add steps"),
   apply(draft, a, ctx) {
     const b = buildingIn(draft, a.building, ctx);
     if (!b?.levels[a.stair.from]) return { error: "That level isn't there anymore." };
-    if (b.levelOrder.at(-1) === a.stair.from)
+    if (a.stair.drop === undefined && b.levelOrder.at(-1) === a.stair.from)
       return { error: "Stairs need a level above to lead to. Add one first." };
     b.stairs[a.id] = { ...a.stair };
     const lower = a.over === undefined ? undefined : b.stairs[a.over];
@@ -49,13 +50,26 @@ export const updateStair = defineCommand<{
     const own = Object.keys(a.change).some((k) => k !== "sides" && k !== "under");
     if (own || ("under" in a.change && a.change.under === undefined)) free(b, a.id);
     const s = b.stairs[a.id] as Stair;
+    const door = s.drop === undefined || "x" in a.change || "y" in a.change ? undefined : topOf(s);
     for (const [key, value] of Object.entries(a.change)) {
       if (value === undefined) delete (s as unknown as Record<string, unknown>)[key];
       else Object.assign(s, { [key]: value });
     }
     s.angle = ((s.angle % 360) + 360) % 360;
+    if (door) {
+      // Outdoor steps stay at the door, and reach farther out.
+      const top = topOf(s);
+      s.x += door[0] - top[0];
+      s.y += door[1] - top[1];
+    }
   },
 });
+
+/** Where outdoor steps end. */
+const topOf = (s: Stair): P2 =>
+  layStair({ id: "", stair: plain(s), from: s.from, bottom: -(s.drop ?? 0), top: 0 }).path.at(
+    -1,
+  ) as P2;
 
 /** From now on it has a place of its own. */
 function free(b: Building, id: StairId): void {

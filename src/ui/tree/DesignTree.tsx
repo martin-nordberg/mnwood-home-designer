@@ -59,6 +59,11 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
     Object.entries(place().variant.buildings[props.building]?.stairs ?? {}).flatMap(([id, s]) =>
       s.from === props.id ? [id] : [],
     );
+  const stairName = (id: string, i: number) => {
+    const s = place().variant.buildings[props.building]?.stairs[id];
+    const name = s?.drop === undefined ? "Stairs" : "Outdoor steps";
+    return stairs().length > 1 ? `${name} ${i + 1}` : name;
+  };
   const inWall = (id: string) => openings().filter((o) => level()?.openings[o]?.host.wall === id);
   const openingName = (id: string) => {
     const type = level()?.openings[id]?.type;
@@ -97,12 +102,7 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
         )}
       </For>
       <For each={stairs()}>
-        {(id, i) => (
-          <Row
-            item={{ kind: "stair", ...at(), id }}
-            name={stairs().length > 1 ? `Stairs ${i() + 1}` : "Stairs"}
-          />
-        )}
+        {(id, i) => <Row item={{ kind: "stair", ...at(), id }} name={stairName(id, i())} />}
       </For>
       <Folder
         name="Walls"

@@ -4,11 +4,14 @@
  */
 
 import { STAIR_CUT } from "../data/stairs.ts";
+import { POST_WIDTH } from "../derive/posts.ts";
+import { guardRuns, type RailRun, stairRuns } from "../derive/stairRails.ts";
 import { inStair, type StairPlan } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
+import type { Level } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
 import type { PathOp, Prim } from "./primitives.ts";
-import { pathData } from "./primitives.ts";
+import { pathData, polygonOps } from "./primitives.ts";
 
 const line = (a: P2, b: P2): PathOp[] => [
   ["M", ...a],
@@ -41,6 +44,7 @@ export function stairPrims(
   { stairs = [], wells = [] }: { stairs?: readonly StairPlan[]; wells?: readonly StairPlan[] },
   text: number,
   prefix = "",
+  level?: Level,
 ): Prim[] {
   const out: Prim[] = [];
   const draw = (id: string, ops: PathOp[], style: "line" | "thin" | "dashed") => {
@@ -104,11 +108,37 @@ export function stairPrims(
     }
     return { sides, fronts };
   };
+  const rails = (id: string, runs: readonly RailRun[], wide: boolean) => {
+    const h = POST_WIDTH / 2;
+    for (const r of runs) {
+      const l = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+      const n: P2 = [(-(r.b[1] - r.a[1]) / l) * h, ((r.b[0] - r.a[0]) / l) * h];
+      const box: P2[] = [
+        [r.a[0] - n[0], r.a[1] - n[1]],
+        [r.b[0] - n[0], r.b[1] - n[1]],
+        [r.b[0] + n[0], r.b[1] + n[1]],
+        [r.a[0] + n[0], r.a[1] + n[1]],
+      ];
+      draw(`${id}:rail:${r.id}`, wide ? polygonOps(box) : line(r.a, r.b), "thin");
+    }
+  };
   /** What stands in front of anything below it. */
   const solid = stairs.flatMap((s) =>
     s.treads.filter((t) => t.z - s.bottom <= STAIR_CUT).map((t) => t.corners as P2[]),
   );
   for (const s of stairs) {
+    if (level) {
+      const seen = stairRuns(s, level).filter((r) => r.z + (r.along ?? 0) - s.bottom < STAIR_CUT);
+      rails(s.id, s.stair.drop === undefined ? [] : seen, false);
+    }
+    if (s.stair.drop !== undefined) {
+      const { sides, fronts } = steps(s.treads, s.treads);
+      draw(s.id, sides, "line");
+      draw(`${s.id}:steps`, fronts, "thin");
+      const back = [...s.path].reverse();
+      arrow(s.id, back, Math.max(20, s.treads.length * s.stair.tread - 4), "Down");
+      continue;
+    }
     const low = s.treads.filter((t) => t.z - s.bottom <= STAIR_CUT);
     const high = s.treads.filter(
       (t) => !low.includes(t) && !wells.some((w) => inStair(middle(t.corners), w.well)),
@@ -140,6 +170,7 @@ export function stairPrims(
     arrow(s.id, s.path, Math.max(s.stair.tread * 3, (low.length - 0.5) * s.stair.tread), "Up");
   }
   for (const s of wells) {
+    if (level) rails(`${s.id}:down`, guardRuns(s, level, stairs), true);
     const seen = s.treads.filter(
       (t) => inStair(middle(t.corners), s.well) && !inStair(middle(t.corners), solid),
     );

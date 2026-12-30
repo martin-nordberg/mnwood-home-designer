@@ -17,13 +17,16 @@ import { levelGraph, roomAreas } from "./levelGraph.ts";
 import { openAreas, openEdges } from "./openBelow.ts";
 import { onWall, openingAxes } from "./openings.ts";
 import { POST_WIDTH, postsAlong } from "./posts.ts";
-import { stairPieces } from "./stairPieces.ts";
+import { newel } from "./railings.ts";
+import { guardPieces, stairPieces } from "./stairPieces.ts";
 import { unitSpec } from "./units.ts";
 import type { P2, RoomArea, Segment } from "./wallGraph.ts";
 
 export interface PieceItem {
   kind: "wall" | "opening" | "room" | "stair";
   id: string;
+  /** If it isn't the one it's drawn with. */
+  level?: string;
 }
 
 export interface Piece {
@@ -46,7 +49,8 @@ const remembered = remember((level: Level, beside: Beside): readonly Piece[] => 
   ...walls(level, beside),
   ...openings(level),
   ...ceilings(level, beside),
-  ...(beside.stairs ?? []).flatMap((s) => [...stairPieces(s)]),
+  ...(beside.stairs ?? []).flatMap((s) => [...stairPieces(s, level)]),
+  ...guardPieces(beside.wells ?? [], level, beside.stairs ?? []),
 ]);
 
 export const levelPieces = (level: Level, beside: Beside = {}) => remembered(level, beside);
@@ -290,9 +294,9 @@ function openWork(
     (x) => x - POST_WIDTH / 2 > start - 0.1 && x + POST_WIDTH / 2 < end + 0.1,
   );
   if (wall.kind === "railing") {
-    for (const x of inside) add([x - POST_WIDTH / 2, x + POST_WIDTH / 2], across, [0, height]);
+    for (const x of inside) solid.push(...newel(r3(x), 0, r3(height), r3(middle)));
     for (const [z0, z1] of [
-      [height - 2, height],
+      [height - 4, height - 2],
       [3, 4.5],
     ] as const)
       for (const span of clear((z0 + z1) / 2)) add(span, [middle - 1.25, middle + 1.25], [z0, z1]);
@@ -301,7 +305,7 @@ function openWork(
       const n = Math.max(1, Math.ceil((b - a) / 4.5));
       for (let i = 1; i < n; i++) {
         const x = a + ((b - a) * i) / n;
-        add([x - 0.5, x + 0.5], [middle - 0.5, middle + 0.5], [4.5, height - 2]);
+        add([x - 0.5, x + 0.5], [middle - 0.5, middle + 0.5], [4.5, height - 4]);
       }
     }
     return { solid: { prisms: solid }, glass: { prisms: glass } };

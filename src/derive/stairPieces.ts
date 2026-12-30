@@ -2,7 +2,10 @@
 
 import { SURFACES } from "../data/looks.ts";
 import type { Prism } from "../geometry/solids.ts";
+import type { Level } from "../model/types.ts";
 import { type Piece, piece, r3 } from "./pieces.ts";
+import { levelRail, slopingRail } from "./railings.ts";
+import { guardRuns, isOpen, type RailRun, stairRuns } from "./stairRails.ts";
 import type { Flight, StairPlan } from "./stairs.ts";
 import type { P2 } from "./wallGraph.ts";
 
@@ -13,17 +16,49 @@ const DEPTH = 9;
 
 const COLORS = [SURFACES.tread, SURFACES.trim];
 
-export function* stairPieces(s: StairPlan): Generator<Piece> {
-  const item = { kind: "stair", id: s.id } as const;
+/** One railing, wherever it stands. */
+function railPiece(s: StairPlan, r: RailRun): Piece {
+  const length = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+  const angle = Math.atan2(r.b[1] - r.a[1], r.b[0] - r.a[0]);
+  const from = r.along ?? 0;
+  return piece({
+    id: `stair:${s.id}:rail:${r.id}`,
+    item: { kind: "stair", id: s.id, level: s.from },
+    spec: {
+      prisms:
+        r.along === undefined
+          ? levelRail(r3(length))
+          : slopingRail(0, r3(length), s.rise, s.stair.tread),
+    },
+    at: [r.a[0], r.a[1], r.z + (from / s.stair.tread) * s.rise],
+    angle,
+    colors: [SURFACES.rail],
+  });
+}
+
+/** Around the openings in a level's floor. */
+export const guardPieces = (
+  wells: readonly StairPlan[],
+  level: Level,
+  starting: readonly StairPlan[],
+): Piece[] => wells.flatMap((s) => guardRuns(s, level, starting).map((r) => railPiece(s, r)));
+
+export function* stairPieces(s: StairPlan, level: Level): Generator<Piece> {
+  const runs = stairRuns(s, level);
+  for (const r of runs) yield railPiece(s, r);
+  const inset = { left: isOpen(s, "left", runs), right: isOpen(s, "right", runs) };
+  const outdoors = s.stair.drop !== undefined;
+  const colors = outdoors ? [SURFACES.slab, SURFACES.slab] : COLORS;
+  const item = { kind: "stair", id: s.id, level: s.from } as const;
   for (const [i, f] of s.flights.entries()) {
     if (f.risers < 2) continue;
     yield piece({
       id: `stair:${s.id}:${i}`,
       item,
-      spec: { prisms: flight(s, f, i > 0) },
+      spec: { prisms: flight(s, f, i > 0, outdoors ? undefined : inset) },
       at: [f.at[0], f.at[1], f.z],
       angle: Math.atan2(f.u[1], f.u[0]),
-      colors: COLORS,
+      colors,
     });
   }
   const landing = s.treads.find((t) => t.landing);
@@ -59,7 +94,13 @@ export function* stairPieces(s: StairPlan): Generator<Piece> {
 }
 
 /** A solid with steps on top and a sloping underside, and a board on every step. */
-function flight(s: StairPlan, f: Flight, raised: boolean): Prism[] {
+function flight(
+  s: StairPlan,
+  f: Flight,
+  raised: boolean,
+  /** Sides where the boards overhang. Outdoor steps are solid down to the ground. */
+  open: { left: boolean; right: boolean } | undefined,
+): Prism[] {
   const { width, tread } = s.stair;
   const { rise } = s;
   const h = width / 2;
@@ -80,10 +121,15 @@ function flight(s: StairPlan, f: Flight, raised: boolean): Prism[] {
   const outline = [...low, ...side, [n * tread, r3(Math.max(0, up(n * tread)))] as P2];
   if (raised) outline[outline.length - 1] = [n * tread, r3(up(n * tread))];
   // It ends before the underside leaves the floor: a couple of steps are solid.
-  const short = !raised && n * tread <= (DEPTH * tread) / rise + 0.1;
+  const short = !open || (!raised && n * tread <= (DEPTH * tread) / rise + 0.1);
   const body: P2[] = short ? [[0, 0], ...side, [n * tread, 0]] : outline;
   return [
-    { outline: [[...body].reverse()], z: [-h, h], slot: 1, upright: true },
+    {
+      outline: [[...body].reverse()],
+      z: [open?.right ? 1 - h : -h, open?.left ? h - 1 : h],
+      slot: 1,
+      upright: true,
+    },
     ...Array.from({ length: n }, (_, i): Prism => {
       const [x0, x1] = [i * tread - NOSING, (i + 1) * tread];
       const z = r3((i + 1) * rise);

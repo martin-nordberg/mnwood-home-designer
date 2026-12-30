@@ -234,7 +234,7 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
       });
     });
   }
-  out.push(...stairPrims(options, text, prefix));
+  out.push(...stairPrims(options, text, prefix, level));
   const parts = new Map<string, number>();
   const edges = openEdges(level);
   for (const s of graph.segments) {

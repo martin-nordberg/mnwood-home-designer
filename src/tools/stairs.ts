@@ -6,14 +6,18 @@
 import { createSignal } from "solid-js";
 import type { Session } from "../app/session.ts";
 import { addStair, updateStair } from "../commands/stairs.ts";
+import { isWindow } from "../data/openings.ts";
 import { STAIR_WIDTH, STEP_TREAD } from "../data/stairs.ts";
 import { againstFaces, facesOf } from "../derive/items.ts";
+import { onWall, toWall, wallAxes } from "../derive/openings.ts";
 import { inStair, resolveStair, type StairPlan, stairBox, stairPlan } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { newId } from "../model/ids.ts";
+import { floorHeights } from "../model/levels.ts";
 import type { Building, Level, Stair, StairId } from "../model/types.ts";
 import { pathData, polygonOps } from "../plan/primitives.ts";
 import { roundTo, stepFor } from "../plan/snap.ts";
+import { hostAt } from "./opening.ts";
 import type { Moving } from "./openingDrag.ts";
 import { here, run } from "./shared.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
@@ -60,7 +64,9 @@ export function stairTool(session: Session): Tool {
     const h = here(session);
     const b = buildingHere(session);
     if (!h || !b) return;
-    const { stair: shape, turn } = ui.drawing();
+    const { stair: chosen, turn } = ui.drawing();
+    const shape = chosen === "outdoor" ? "straight" : chosen;
+    const drop = chosen === "outdoor" ? usualDrop(b, h.at.level, h.level) : undefined;
     const plain: Stair = {
       from: h.at.level,
       shape,
@@ -71,7 +77,9 @@ export function stairTool(session: Session): Tool {
       width: STAIR_WIDTH,
       tread: STEP_TREAD,
       sides: { left: "auto", right: "auto" },
+      ...(drop === undefined ? {} : { drop }),
     };
+    if (drop !== undefined && !from) return show({ stair: toDoor(b, h.level, plain, p) });
     if (p.shift) return show({ stair: plain });
     const same = from ? undefined : stacked(b, h.at.level, p.p);
     if (same) {
@@ -102,7 +110,9 @@ export function stairTool(session: Session): Tool {
     prompt: () =>
       ghost()?.stair.under !== undefined || ghost()?.over !== undefined
         ? "Click to put it in line with the other level's stairs. Shift: anywhere"
-        : "Click where they start, or drag the way they go up. R: turn. X: other side",
+        : ghost()?.stair.drop !== undefined
+          ? "Point at a door from outside, and click. Or drag the way they go up"
+          : "Click where they start, or drag the way they go up. R: turn. X: other side",
     onHover: (p) => look(p),
     onDown(p) {
       look(p);
@@ -152,7 +162,7 @@ export function stairTool(session: Session): Tool {
 function stacked(b: Building, level: string, p: P2) {
   for (const id of Object.keys(b.stairs)) {
     const plan = stairPlan(b, id);
-    if (!plan || !inStair(p, plan.outline)) continue;
+    if (!plan || plan.stair.drop !== undefined || !inStair(p, plan.outline)) continue;
     const { x, y, angle, width, tread, shape, turn, split } = plan.stair;
     const place = { x, y, angle, width, tread, shape, turn, ...(split ? { split } : {}) };
     if (b.levelOrder.indexOf(plan.from) === b.levelOrder.indexOf(level) + 1)
@@ -160,6 +170,30 @@ function stacked(b: Building, level: string, p: P2) {
     if (plan.to === level) return { place, over: id };
   }
   return undefined;
+}
+
+/** From the floor to the ground, or past the structure under it if that's nearer. */
+function usualDrop(b: Building, id: string, level: Level): number {
+  return Math.max(level.floorThickness, b.place.floorZ + (floorHeights(b).get(id) ?? 0), 6);
+}
+
+/** Outdoor steps go up to the outside of the nearest wall, in the middle of a door if it's near. */
+function toDoor(b: Building, level: Level, plain: Stair, p: ToolPointer): Stair {
+  const id = p.shift ? undefined : hostAt(level, p.p, 60);
+  const wall = id === undefined ? undefined : level.walls[id];
+  const w = wall && wallAxes(level, wall);
+  if (!w || id === undefined) return plain;
+  const [along, left] = toWall(w, p.p);
+  const side = left > (w.left + w.right) / 2 ? 1 : -1;
+  const door = Object.values(level.openings).find(
+    (o) => o.host.wall === id && !isWindow(o.type) && Math.abs(o.at - along) < o.width / 2 + 18,
+  );
+  const width = door ? Math.max(plain.width, door.width + 12) : plain.width;
+  // Up against the wall's face, climbing toward it.
+  const angle = (Math.atan2(-w.u[0] * side, w.u[1] * side) * 180) / Math.PI;
+  const run = planOf(b, { ...plain, width }).treads.length * plain.tread;
+  const [x, y] = onWall(w, door ? door.at : along, (side > 0 ? w.left : w.right) + run * side);
+  return { ...plain, width, x, y, angle: (Math.round(angle * 1000) / 1000 + 360) % 360 };
 }
 
 export function moveStair(

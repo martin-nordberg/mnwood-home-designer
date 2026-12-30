@@ -55,7 +55,9 @@ function StairOptions() {
         <span>Shape</span>
         <select
           aria-label="Shape"
-          onChange={(e) => ui.setDrawing({ stair: e.currentTarget.value as StairShape })}
+          onChange={(e) =>
+            ui.setDrawing({ stair: e.currentTarget.value as StairShape | "outdoor" })
+          }
         >
           <For each={STAIR_SHAPES}>
             {(s) => (
@@ -64,9 +66,12 @@ function StairOptions() {
               </option>
             )}
           </For>
+          <option value="outdoor" selected={ui.drawing().stair === "outdoor"}>
+            Outdoor steps
+          </option>
         </select>
       </label>
-      <Show when={ui.drawing().stair !== "straight"}>
+      <Show when={ui.drawing().stair === "L" || ui.drawing().stair === "U"}>
         <label class="place-pick" title="Looking up the stairs. X changes it too">
           <span>Turns</span>
           <select

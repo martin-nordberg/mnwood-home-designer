@@ -214,6 +214,96 @@ describe("one under the other [STAIR-06]", () => {
   });
 });
 
+describe("railings [STAIR-03]", () => {
+  const rails = (h: ReturnType<typeof house>, level: string) =>
+    h.pieces(level).filter((p) => p.id.includes(":rail:"));
+
+  test("both free sides have one, and a side against a wall doesn't", () => {
+    const h = house();
+    h.d.click([20, 5]);
+    expect(rails(h, h.first).map((p) => p.id.split(":")[4])).toEqual(["left", "right"]);
+    // Against the wall on its left.
+    h.d.use("select");
+    h.d.drag([20, 8], [2.2, 8]);
+    expect(h.plan().stair.x - 18).toBeCloseTo(7);
+    expect(rails(h, h.first).map((p) => p.id.split(":")[4])).toEqual(["right"]);
+    h.change({ sides: { left: "railing", right: "open" } });
+    expect(rails(h, h.first).map((p) => p.id.split(":")[4])).toEqual(["left"]);
+  });
+
+  test("they follow the steps, at the same height over each", () => {
+    const h = house();
+    h.d.click([20, 5]);
+    const [rail] = rails(h, h.first);
+    const m = buildSolid(k, rail?.spec ?? { prisms: [] });
+    const top = (x: number) => {
+      let z = 0;
+      for (let i = 0; i < m.positions.length; i += 3)
+        if (Math.abs((m.positions[i] as number) - x) < 2.4)
+          z = Math.max(z, m.positions[i + 2] as number);
+      return z;
+    };
+    const { rise } = h.plan();
+    // The newels, at the first step and the last.
+    expect(top(1.75)).toBeCloseTo(rise * 1.175 + 39);
+    expect(top(130 - 1.75)).toBeCloseTo(rise * 13.825 + 39);
+  });
+
+  test("the opening above is guarded, except where one steps off", () => {
+    const h = house();
+    h.d.click([20, 5]);
+    expect(rails(h, "up")).toHaveLength(3);
+    expect(rails(h, "up")[0]?.item).toMatchObject({ kind: "stair", level: h.first });
+    h.change({ shape: "U" });
+    const sides = rails(h, "up").length;
+    expect(sides).toBeGreaterThan(3);
+    // Nothing stands across the top of the stairs.
+    const p = h.plan();
+    const end = p.path.at(-1) as [number, number];
+    for (const r of rails(h, "up")) {
+      const length = Math.max(...r.spec.prisms.flatMap((q) => q.outline[0] ?? []).map((q) => q[0]));
+      for (let t = 0; t < length; t += 2) {
+        const q = [r.at[0] + Math.cos(r.angle) * t, r.at[1] + Math.sin(r.angle) * t] as const;
+        expect(Math.hypot(q[0] - end[0], q[1] - end[1])).toBeGreaterThan(16);
+      }
+    }
+    // A landing has one on its free sides.
+    expect(rails(h, h.first).some((r) => r.id.includes("landing"))).toBe(true);
+  });
+});
+
+describe("outdoor steps [STAIR-05]", () => {
+  test("go up to a door from outside, down to the ground", () => {
+    const h = house();
+    h.d.use("door");
+    h.d.click([20, 0.2]);
+    h.d.session.ui.setDrawing({ stair: "outdoor" });
+    h.d.use("stairs");
+    h.d.click([20.5, -1.5]);
+    const p = h.plan();
+    expect(p.stair).toMatchObject({ drop: 12, angle: 90, width: 48 });
+    expect(p.to).toBeUndefined();
+    expect(p.steps).toBe(2);
+    expect(p.treads.map((t) => t.z)).toEqual([-6, 0]);
+    // The last one is against the wall's outside.
+    expect(p.path.at(-1)?.[1]).toBeCloseTo(0);
+    const door = Object.values((h.b().levels[h.first] as Level).openings)[0];
+    expect(p.path[0]?.[0]).toBeCloseTo(door?.at as number);
+    expect(h.pieces(h.first).some((x) => x.id.includes(":rail:"))).toBe(false);
+    h.change({ drop: 40 });
+    expect(h.plan().steps).toBe(6);
+    // They reach farther out, and still end at the door.
+    expect(h.plan().path.at(-1)?.[1]).toBeCloseTo(0);
+    expect(h.pieces(h.first).filter((x) => x.id.includes(":rail:"))).toHaveLength(2);
+    expect(h.problems()).toEqual([]);
+    const words = h.prims(h.first).flatMap((x) => (x.kind === "text" ? [x.text] : []));
+    expect(words).toContain("Down");
+    // They need no level above.
+    h.store.dispatch(deleteLevel, { building: h.building, id: "up" });
+    expect(h.ids()).toHaveLength(1);
+  });
+});
+
 describe("placing and moving", () => {
   test("its side goes against a wall, and dragging gives the way up", () => {
     const h = house();

@@ -204,7 +204,7 @@ export class House {
     lines.visible = !piece.glass;
     mesh.add(lines);
     mesh.visible = false;
-    if (piece.item) mesh.userData.item = { ...piece.item, ...at } satisfies HouseItem;
+    if (piece.item) mesh.userData.item = { ...at, ...piece.item } satisfies HouseItem;
     const slots = this.slots.take();
     this.table.value = this.slots.texture;
     this.slots.paint(slots, piece.colors);

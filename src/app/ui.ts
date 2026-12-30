@@ -53,7 +53,7 @@ export interface Drawing {
   /** The size rectangle to place: a common size's ID. */
   size: string;
   /** The next stairs. */
-  stair: StairShape;
+  stair: StairShape | "outdoor";
   turn: "left" | "right";
   /** The next door or window's width, if it isn't the usual one. */
   width?: number;

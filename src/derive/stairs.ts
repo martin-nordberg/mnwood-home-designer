@@ -73,6 +73,16 @@ export function stairPlan(b: Building, id: StairId): StairPlan | undefined {
   const stair = resolveStair(b, id);
   const level = stair && b.levels[stair.from];
   if (!raw || !stair || !level) return undefined;
+  const { drop } = stair;
+  if (drop !== undefined) {
+    const base = { id, stair, from: stair.from, bottom: -drop, top: 0 };
+    const key = JSON.stringify(base);
+    const hit = known.get(raw);
+    if (hit?.key === key) return hit.plan;
+    const plan = layStair(base);
+    known.set(raw, { key, plan });
+    return plan;
+  }
   const to = b.levelOrder[b.levelOrder.indexOf(stair.from) + 1];
   const above = to === undefined ? undefined : b.levels[to];
   const heights = floorHeights(b);
@@ -118,7 +128,8 @@ interface Base {
 export function layStair({ ceiling, ...base }: Base): StairPlan {
   const { stair, bottom, top } = base;
   const { width: w, tread } = stair;
-  const steps = Math.max(2, Math.ceil((top - bottom) / STEP_RISE - 1e-6));
+  const outdoors = stair.drop !== undefined;
+  const steps = Math.max(outdoors ? 1 : 2, Math.ceil((top - bottom) / STEP_RISE - 1e-6));
   const rise = (top - bottom) / steps;
   const a = (stair.angle * Math.PI) / 180;
   const tidy = (n: number) => (Math.abs(n) < 1e-12 ? 0 : n);
@@ -129,9 +140,10 @@ export function layStair({ ceiling, ...base }: Base): StairPlan {
     stair.x + u[0] * x - u[1] * y * k,
     stair.y + u[1] * x + u[0] * y * k,
   ];
-  const straight = stair.shape === "straight";
+  const straight = outdoors || stair.shape === "straight";
+  // The last outdoor step is level with the floor, in front of the door.
   const split = straight
-    ? steps
+    ? steps + (outdoors ? 1 : 0)
     : Math.min(steps - 1, Math.max(1, Math.round(stair.split ?? steps / 2)));
   const l1 = (split - 1) * tread;
   const flights: Flight[] = [{ at: at(0, 0), u, z: bottom, risers: split }];
