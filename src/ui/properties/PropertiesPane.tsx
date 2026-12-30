@@ -30,6 +30,7 @@ import {
   TracingProperties,
   WallProperties,
 } from "./PlanProperties.tsx";
+import { RoofEdgeProperties, RoofProperties } from "./RoofProperties.tsx";
 import { StairProperties } from "./StairProperties.tsx";
 
 export function PropertiesPane() {
@@ -73,6 +74,12 @@ export function PropertiesPane() {
         </Match>
         <Match when={one("stair")}>
           {(s) => <StairProperties item={s() as Extract<SelItem, { kind: "stair" }>} />}
+        </Match>
+        <Match when={one("roof")}>
+          {(s) => <RoofProperties item={s() as Extract<SelItem, { kind: "roof" }>} />}
+        </Match>
+        <Match when={one("roofEdge")}>
+          {(s) => <RoofEdgeProperties item={s() as Extract<SelItem, { kind: "roofEdge" }>} />}
         </Match>
         <Match when={one("note")}>
           {(s) => <NoteProperties item={s() as Extract<SelItem, { kind: "note" }>} />}

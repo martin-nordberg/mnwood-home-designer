@@ -4,6 +4,7 @@
 import * as v from "valibot";
 import {
   BUILDING_KINDS,
+  DORMER_TYPES,
   ITEM_COLORS,
   type MnhdFile,
   OPENING_TYPES,
@@ -11,12 +12,13 @@ import {
   STAIR_SHAPES,
   STAIR_SIDES,
   WALL_KINDS,
+  WINDOW_TYPES,
 } from "./types.ts";
 
 export const MEDIA_TYPE = "application/vnd.emmenwood.mnhd+json";
 export const EXTENSION = ".mnhd";
 /** Goes up with every change that needs a migration. */
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 
 export const num = v.pipe(v.number(), v.finite());
 const nonNeg = v.pipe(num, v.minValue(0));
@@ -99,6 +101,7 @@ const level = v.pipe(
     name: v.string(),
     ceiling: positive,
     floorThickness: nonNeg,
+    attic: v.optional(v.literal(true)),
     nodes: v.record(id, v.object({ x: num, y: num, on: v.optional(id) })),
     walls: v.record(id, wall),
     rooms: v.record(id, room),
@@ -139,6 +142,63 @@ const stair = v.object({
   drop: v.optional(positive),
 });
 
+const upper = v.object({ pitch: positive, height: nonNeg });
+
+const roofEdge = v.object({
+  type: v.optional(v.picklist(["slope", "gable", "none"])),
+  pitch: v.optional(positive),
+  upper: v.optional(v.union([upper, v.literal("none")])),
+  raise: v.optional(nonNeg),
+  overhang: v.optional(nonNeg),
+});
+const spot = v.object({ x: num, y: num });
+const roofEdges = v.record(v.pipe(v.string(), v.maxLength(100)), roofEdge);
+
+const roof = v.object({
+  name: v.string(),
+  level: id,
+  outline: v.union([
+    v.strictObject({ seed: spot }),
+    v.strictObject({ points: v.pipe(v.array(spot), v.minLength(3)) }),
+  ]),
+  pitch: positive,
+  upper: v.optional(upper),
+  overhang: nonNeg,
+  levelEaves: v.boolean(),
+  thickness: positive,
+  raise: nonNeg,
+  kind: v.picklist(["solid", "glass"]),
+  edges: roofEdges,
+  lost: v.optional(roofEdges),
+});
+
+const dormer = v.object({
+  roof: id,
+  edge: v.pipe(v.string(), v.maxLength(100)),
+  along: num,
+  up: num,
+  width: positive,
+  wallHeight: positive,
+  type: v.picklist(DORMER_TYPES),
+  pitch: positive,
+  windows: v.object({
+    type: v.picklist(WINDOW_TYPES),
+    count: v.pipe(num, v.integer(), v.minValue(0), v.maxValue(20)),
+    width: positive,
+    height: positive,
+  }),
+});
+
+const chimney = v.object({
+  from: id,
+  x: num,
+  y: num,
+  angle: num,
+  width: positive,
+  depth: positive,
+  top: v.optional(num),
+});
+
 /** The order lists every key once. */
 const inOrder = (record: object, order: readonly string[]) =>
   order.length === Object.keys(record).length &&
@@ -154,6 +214,9 @@ const building = v.pipe(
     levelOrder: v.array(id),
     firstFloor: id,
     stairs: v.record(id, stair),
+    roofs: v.record(id, roof),
+    dormers: v.record(id, dormer),
+    chimneys: v.record(id, chimney),
   }),
   v.check(
     (b) => inOrder(b.levels, b.levelOrder) && b.firstFloor in b.levels,
@@ -165,6 +228,13 @@ const building = v.pipe(
         (s) => b.levels[s.from] && (s.under === undefined || b.stairs[s.under]),
       ),
     "Stairs refer to a level or to other stairs that aren't there.",
+  ),
+  v.check(
+    (b) =>
+      Object.values(b.roofs).every((r) => b.levels[r.level]) &&
+      Object.values(b.dormers).every((d) => b.roofs[d.roof]) &&
+      Object.values(b.chimneys).every((c) => b.levels[c.from]),
+    "A roof, a dormer or a chimney refers to something that isn't there.",
   ),
 );
 

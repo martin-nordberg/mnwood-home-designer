@@ -9,21 +9,22 @@
 import { WALL_DEFAULTS } from "../data/defaults.ts";
 import { floorColor, SURFACES } from "../data/looks.ts";
 import { isWindow } from "../data/openings.ts";
-import type { Prism, SolidSpec } from "../geometry/solids.ts";
+import type { Prism, RoofBody, SolidSpec } from "../geometry/solids.ts";
 import type { Level, Opening, Room, Wall } from "../model/types.ts";
 import { type Beside, remember } from "./beside.ts";
-import { archRise, ceilingHeight, longWay } from "./ceilings.ts";
+import { archRise, ceilingHeight, hasFloorAbove, longWay } from "./ceilings.ts";
 import { levelGraph, roomAreas } from "./levelGraph.ts";
 import { openAreas, openEdges } from "./openBelow.ts";
 import { onWall, openingAxes } from "./openings.ts";
 import { POST_WIDTH, postsAlong } from "./posts.ts";
 import { newel } from "./railings.ts";
+import { placed, roofPieces, wallUnder } from "./roofPieces.ts";
 import { guardPieces, stairPieces } from "./stairPieces.ts";
 import { unitSpec } from "./units.ts";
 import type { P2, RoomArea, Segment } from "./wallGraph.ts";
 
 export interface PieceItem {
-  kind: "wall" | "opening" | "room" | "stair";
+  kind: "wall" | "opening" | "room" | "stair" | "roof";
   id: string;
   /** If it isn't the one it's drawn with. */
   level?: string;
@@ -50,6 +51,7 @@ const remembered = remember((level: Level, beside: Beside): readonly Piece[] => 
   ...openings(level),
   ...ceilings(level, beside),
   ...(beside.stairs ?? []).flatMap((s) => [...stairPieces(s, level)]),
+  ...(beside.roofs ?? []).flatMap((r) => [...roofPieces(r)]),
   ...guardPieces(beside.wells ?? [], level, beside.stairs ?? []),
 ]);
 
@@ -176,6 +178,16 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
           }
         : {}),
     };
+    const covers = beside.covers ?? [];
+    const rooms = [s.leftRoom, s.rightRoom].map((i) => roomOf(level, graph.rooms[i])?.room);
+    const attic = !!beside.above?.attic && Object.keys(beside.above.walls).length > 0;
+    const under = wallUnder(level, wall, rooms, covers, attic);
+    if (under) {
+      const z = covers[0]?.floor ?? 0;
+      const at = [s.from[0], s.from[1], level.attic ? z + atticFloor(level, beside) : z] as const;
+      const roofs = covers.map((c) => placed(c.body as RoofBody, at, base.angle));
+      prism.under = { roofs: roofs.filter((r) => near(r.walls, outline)), ...under };
+    }
     const seams = [...(before ? [x0] : []), ...(after ? [x1] : [])];
     yield piece({
       ...base,
@@ -435,7 +447,20 @@ function* ceilings(level: Level, beside: Beside): Generator<Piece> {
       r3(-p[0] * u[1] + p[1] * u[0] - box[0][1]),
     ];
     const width = r3(box[1][1] - box[0][1]);
-    const near = holes.filter((h) => overlap(h.polygon.map(at), r3(box[1][0] - box[0][0]), width));
+    const open = holes.filter((h) => overlap(h.polygon.map(at), r3(box[1][0] - box[0][0]), width));
+    const shape = named?.room.ceilingShape;
+    const vaulted = shape === "vaulted" && !hasFloorAbove(area, beside.above);
+    const origin: P2 = [
+      r3(box[0][0] * u[0] - box[0][1] * u[1]),
+      r3(box[0][0] * u[1] + box[0][1] * u[0]),
+    ];
+    const covers = vaulted || level.attic || z > level.ceiling ? (beside.covers ?? []) : [];
+    const up = covers[0]?.floor ?? 0;
+    const height = level.attic ? up + atticFloor(level, beside) : up;
+    const inner = [area.polygon.map(at)];
+    const roofs = covers
+      .map((c) => placed(c.body as RoofBody, [...origin, height], Math.atan2(u[1], u[0])))
+      .filter((r) => near(r.walls, inner[0] as P2[]));
     yield piece({
       id: `ceiling:${named?.id ?? `#${i}`}`,
       ...(named ? { item: { kind: "room", id: named.id } as const } : {}),
@@ -447,17 +472,29 @@ function* ceilings(level: Level, beside: Beside): Generator<Piece> {
           ...(named?.room.ceilingShape === "arched"
             ? { arch: { y: [0, width], rise: r3(archRise(width, z)) } }
             : {}),
-          ...(near.length
-            ? { less: near.map((h) => [h.polygon, ...h.holes].map((ring) => ring.map(at))) }
+          ...(open.length
+            ? { less: open.map((h) => [h.polygon, ...h.holes].map((ring) => ring.map(at))) }
             : {}),
+          ...(roofs.length ? { under: { roofs, vaulted, keeps: !level.attic && vaulted } } : {}),
         },
       },
-      at: [r3(box[0][0] * u[0] - box[0][1] * u[1]), r3(box[0][0] * u[1] + box[0][1] * u[0]), 0],
+      at: [...origin, 0],
       angle: Math.atan2(u[1], u[0]),
       colors: [SURFACES.ceiling],
     });
   }
 }
+
+/** An attic's floor, above the floor of the level that its roof stands on. */
+const atticFloor = (level: Level, { below }: Beside) =>
+  (below?.ceiling ?? 0) + level.floorThickness;
+
+/** Do two outlines' boxes have something in common? */
+const near = (a: readonly P2[], b: readonly P2[]) =>
+  [0, 1].every((i) => {
+    const [p, q] = [a.map((c) => c[i] as number), b.map((c) => c[i] as number)];
+    return Math.min(...p) < Math.max(...q) + 0.1 && Math.max(...p) > Math.min(...q) - 0.1;
+  });
 
 /** Could these points' box and the one from the corner have something in common? */
 const overlap = (ps: readonly P2[], w: number, d: number) =>

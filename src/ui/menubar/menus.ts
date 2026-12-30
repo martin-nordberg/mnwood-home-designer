@@ -79,6 +79,7 @@ export const MENUS: MenuDef[] = [
       "view.underlay.below",
       "view.underlay.above",
       "#Show",
+      "view.roofs",
       "view.dimensions",
       "view.fullDimensions",
       "view.restoreDimensions",

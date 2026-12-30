@@ -1,0 +1,627 @@
+{
+  "format": "mnhd",
+  "formatVersion": 2,
+  "appVersion": "0.0.0",
+  "design": {
+    "id": "6092go2g9dzz",
+    "meta": {
+      "title": "Untitled",
+      "notes": "",
+      "created": "2026-12-30T15:27:58.910Z",
+      "modified": "2026-12-30T12:00:00.000Z"
+    },
+    "settings": {
+      "drawSnap": 6,
+      "adjustSnap": 1,
+      "dimTextSize": 13,
+      "fullDims": false
+    },
+    "variants": {
+      "rrltvp4utfue": {
+        "name": "Variant 1",
+        "site": {
+          "north": 0,
+          "latitude": 42
+        },
+        "buildings": {
+          "6zzmahjp6n7w": {
+            "name": "House",
+            "kind": "house",
+            "place": {
+              "x": 0,
+              "y": 0,
+              "angle": 0,
+              "floorZ": 0
+            },
+            "levels": {
+              "76cudl250n46": {
+                "name": "First floor",
+                "ceiling": 96,
+                "floorThickness": 12,
+                "nodes": {
+                  "xqe261ym0kal": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "7qwgyfeydeaq": {
+                    "x": 672,
+                    "y": 0
+                  },
+                  "ij80whmvc59b": {
+                    "x": 672,
+                    "y": 336
+                  },
+                  "3t3yrmnm5s73": {
+                    "x": 0,
+                    "y": 336
+                  },
+                  "4tlgtelghq1o": {
+                    "x": 360,
+                    "y": 0,
+                    "on": "z7z2hizhthtg"
+                  },
+                  "g0nqldefw0ci": {
+                    "x": 360,
+                    "y": 336,
+                    "on": "dwk86jwzyabb"
+                  },
+                  "xe2jsa8vc6qn": {
+                    "x": 360,
+                    "y": 144,
+                    "on": "xaqt7z2ay9ty"
+                  },
+                  "a5vg0tnhhfjk": {
+                    "x": 672,
+                    "y": 144,
+                    "on": "icjdo8bnqlxv"
+                  },
+                  "he9zbci61u19": {
+                    "x": 360,
+                    "y": 192,
+                    "on": "xaqt7z2ay9ty"
+                  },
+                  "h53goq5v7xjd": {
+                    "x": 672,
+                    "y": 192,
+                    "on": "icjdo8bnqlxv"
+                  },
+                  "xx18674dp0r6": {
+                    "x": 516,
+                    "y": 0,
+                    "on": "z7z2hizhthtg"
+                  },
+                  "oqbnkonpt7ef": {
+                    "x": 516,
+                    "y": 144,
+                    "on": "852mvzn7qjab"
+                  },
+                  "62yp3l55x476": {
+                    "x": 444,
+                    "y": 192,
+                    "on": "mdam4vx19efu"
+                  },
+                  "yr1rh4yv3thr": {
+                    "x": 444,
+                    "y": 336,
+                    "on": "dwk86jwzyabb"
+                  },
+                  "vgxe34hnujri": {
+                    "x": 516,
+                    "y": 192,
+                    "on": "mdam4vx19efu"
+                  },
+                  "saiuuzhe45lz": {
+                    "x": 516,
+                    "y": 336,
+                    "on": "dwk86jwzyabb"
+                  },
+                  "lh00m9ak8rzp": {
+                    "x": 0,
+                    "y": 168,
+                    "on": "xb3lrltmvqes"
+                  },
+                  "61062qs5bhmt": {
+                    "x": 360,
+                    "y": 168,
+                    "on": "xaqt7z2ay9ty"
+                  }
+                },
+                "walls": {
+                  "z7z2hizhthtg": {
+                    "a": "xqe261ym0kal",
+                    "b": "7qwgyfeydeaq",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "icjdo8bnqlxv": {
+                    "a": "7qwgyfeydeaq",
+                    "b": "ij80whmvc59b",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "dwk86jwzyabb": {
+                    "a": "ij80whmvc59b",
+                    "b": "3t3yrmnm5s73",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "xb3lrltmvqes": {
+                    "a": "3t3yrmnm5s73",
+                    "b": "xqe261ym0kal",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "xaqt7z2ay9ty": {
+                    "a": "4tlgtelghq1o",
+                    "b": "g0nqldefw0ci",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "852mvzn7qjab": {
+                    "a": "xe2jsa8vc6qn",
+                    "b": "a5vg0tnhhfjk",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "mdam4vx19efu": {
+                    "a": "he9zbci61u19",
+                    "b": "h53goq5v7xjd",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "afwrjmg8j22j": {
+                    "a": "xx18674dp0r6",
+                    "b": "oqbnkonpt7ef",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "dxnilrly6naz": {
+                    "a": "62yp3l55x476",
+                    "b": "yr1rh4yv3thr",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "ibj0wy9g56g0": {
+                    "a": "vgxe34hnujri",
+                    "b": "saiuuzhe45lz",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "bprwl4wv0ppf": {
+                    "a": "lh00m9ak8rzp",
+                    "b": "61062qs5bhmt",
+                    "kind": "divider",
+                    "line": "center"
+                  }
+                },
+                "rooms": {
+                  "txg1shbigcm2": {
+                    "seed": {
+                      "x": 182.375,
+                      "y": 87.5
+                    },
+                    "name": "Living room",
+                    "use": "living",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "9id2xkbragrj": {
+                    "seed": {
+                      "x": 591.625,
+                      "y": 261.625
+                    },
+                    "name": "Main bedroom",
+                    "use": "bedroom",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "lon8zlb012hh": {
+                    "seed": {
+                      "x": 438,
+                      "y": 74.375
+                    },
+                    "name": "Bedroom 2",
+                    "use": "bedroom",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "75wguxaouv2o": {
+                    "seed": {
+                      "x": 513.625,
+                      "y": 168
+                    },
+                    "name": "Hall",
+                    "use": "hall",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "l48sehhca3y1": {
+                    "seed": {
+                      "x": 591.625,
+                      "y": 74.375
+                    },
+                    "name": "Bedroom 3",
+                    "use": "bedroom",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "9vn36s0cgi2l": {
+                    "seed": {
+                      "x": 402,
+                      "y": 261.625
+                    },
+                    "name": "Bath",
+                    "use": "bath",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "g8jmcahbrgny": {
+                    "seed": {
+                      "x": 480,
+                      "y": 261.625
+                    },
+                    "name": "Main bath",
+                    "use": "bath",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "6xu0f2vwyr5m": {
+                    "seed": {
+                      "x": 182.375,
+                      "y": 248.5
+                    },
+                    "name": "Kitchen",
+                    "use": "kitchen",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  }
+                },
+                "openings": {
+                  "emwm6osb504n": {
+                    "host": {
+                      "wall": "z7z2hizhthtg"
+                    },
+                    "at": 144,
+                    "width": 36,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "start",
+                    "swing": "left"
+                  },
+                  "udrl8ux024rn": {
+                    "host": {
+                      "wall": "852mvzn7qjab"
+                    },
+                    "at": 72.25,
+                    "width": 32,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "z4bhihuhnkwy": {
+                    "host": {
+                      "wall": "852mvzn7qjab"
+                    },
+                    "at": 204.25,
+                    "width": 32,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "tcgcjkhf6ovj": {
+                    "host": {
+                      "wall": "mdam4vx19efu"
+                    },
+                    "at": 36.25,
+                    "width": 32,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "uzdks45nqak1": {
+                    "host": {
+                      "wall": "mdam4vx19efu"
+                    },
+                    "at": 204.25,
+                    "width": 32,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "l0k03yhgox7m": {
+                    "host": {
+                      "wall": "ibj0wy9g56g0"
+                    },
+                    "at": 69.625,
+                    "width": 32,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "n3d6ngtetj0x": {
+                    "host": {
+                      "wall": "xaqt7z2ay9ty"
+                    },
+                    "at": 168,
+                    "width": 43,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "cased",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "ir0nm7k6hg6j": {
+                    "host": {
+                      "wall": "z7z2hizhthtg"
+                    },
+                    "at": 60,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "zbtdishf7z67": {
+                    "host": {
+                      "wall": "z7z2hizhthtg"
+                    },
+                    "at": 239.75,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "9jwvxq5fldna": {
+                    "host": {
+                      "wall": "z7z2hizhthtg"
+                    },
+                    "at": 432.25,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "0qduex1e5xzl": {
+                    "host": {
+                      "wall": "z7z2hizhthtg"
+                    },
+                    "at": 588.25,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "xe5md0ese589": {
+                    "host": {
+                      "wall": "icjdo8bnqlxv"
+                    },
+                    "at": 74.375,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "1olkr72z7vnb": {
+                    "host": {
+                      "wall": "icjdo8bnqlxv"
+                    },
+                    "at": 261.625,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "aghcql4lsw0d": {
+                    "host": {
+                      "wall": "dwk86jwzyabb"
+                    },
+                    "at": 83.75,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "pw3b99ftoy11": {
+                    "host": {
+                      "wall": "dwk86jwzyabb"
+                    },
+                    "at": 275.75,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "iny3mzzmy3rm": {
+                    "host": {
+                      "wall": "dwk86jwzyabb"
+                    },
+                    "at": 432.25,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "87t280oywsdo": {
+                    "host": {
+                      "wall": "dwk86jwzyabb"
+                    },
+                    "at": 576,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "h9zumsyvnrec": {
+                    "host": {
+                      "wall": "xb3lrltmvqes"
+                    },
+                    "at": 252,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "g597qwhnmij3": {
+                    "host": {
+                      "wall": "xb3lrltmvqes"
+                    },
+                    "at": 84,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "start",
+                    "swing": "right"
+                  }
+                },
+                "dims": {
+                  "manual": {},
+                  "changes": {}
+                },
+                "notes": {},
+                "items": {}
+              },
+              "up": {
+                "name": "Upstairs",
+                "ceiling": 96,
+                "floorThickness": 12,
+                "nodes": {
+                  "2oyjhlvwp621": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "ouxgwca5qyns": {
+                    "x": 672,
+                    "y": 0
+                  },
+                  "ua6hxil767al": {
+                    "x": 672,
+                    "y": 336
+                  },
+                  "ik2tpgs8slt4": {
+                    "x": 0,
+                    "y": 336
+                  }
+                },
+                "walls": {
+                  "mnsprdb75mqu": {
+                    "a": "2oyjhlvwp621",
+                    "b": "ouxgwca5qyns",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "dc3rsvp5mfsd": {
+                    "a": "ouxgwca5qyns",
+                    "b": "ua6hxil767al",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "9mgwnm25obzk": {
+                    "a": "ua6hxil767al",
+                    "b": "ik2tpgs8slt4",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "xeifoh373vkj": {
+                    "a": "ik2tpgs8slt4",
+                    "b": "2oyjhlvwp621",
+                    "kind": "exterior",
+                    "line": "right"
+                  }
+                },
+                "rooms": {
+                  "haziqbgho60w": {
+                    "seed": {
+                      "x": 336,
+                      "y": 168
+                    },
+                    "name": "Room",
+                    "use": "other",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  }
+                },
+                "openings": {},
+                "dims": {
+                  "changes": {},
+                  "manual": {}
+                },
+                "notes": {},
+                "items": {}
+              }
+            },
+            "levelOrder": [
+              "76cudl250n46",
+              "up"
+            ],
+            "firstFloor": "76cudl250n46",
+            "stairs": {
+              "main": {
+                "from": "76cudl250n46",
+                "shape": "L",
+                "turn": "right",
+                "x": 120,
+                "y": 60,
+                "angle": 90,
+                "width": 36,
+                "tread": 10,
+                "sides": {
+                  "left": "auto",
+                  "right": "closed"
+                }
+              }
+            }
+          }
+        },
+        "buildingOrder": [
+          "6zzmahjp6n7w"
+        ]
+      }
+    },
+    "variantOrder": [
+      "rrltvp4utfue"
+    ],
+    "assets": {}
+  }
+}

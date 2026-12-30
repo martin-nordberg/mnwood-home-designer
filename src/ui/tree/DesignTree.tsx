@@ -59,6 +59,10 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
     Object.entries(place().variant.buildings[props.building]?.stairs ?? {}).flatMap(([id, s]) =>
       s.from === props.id ? [id] : [],
     );
+  const roofs = () =>
+    Object.entries(place().variant.buildings[props.building]?.roofs ?? {}).flatMap(([id, r]) =>
+      r.level === props.id ? [id] : [],
+    );
   const stairName = (id: string, i: number) => {
     const s = place().variant.buildings[props.building]?.stairs[id];
     const name = s?.drop === undefined ? "Stairs" : "Outdoor steps";
@@ -85,7 +89,8 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
         rooms().length +
         walls().length +
         items().length +
-        stairs().length
+        stairs().length +
+        roofs().length
       }
       holds={(s) => "level" in s && s.level === props.id && s.building === props.building}
     >
@@ -97,6 +102,16 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
           <Row
             item={{ kind: "room", ...at(), id }}
             name={level()?.rooms[id]?.name || "Room"}
+            rename
+          />
+        )}
+      </For>
+      <For each={roofs()}>
+        {(id) => (
+          <Row
+            item={{ kind: "roof", ...at(), id }}
+            name={place().variant.buildings[props.building]?.roofs[id]?.name ?? "Roof"}
+            holds={(s) => s.kind === "roofEdge" && s.id.startsWith(`${id}/`)}
             rename
           />
         )}

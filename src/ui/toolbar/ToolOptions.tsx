@@ -4,7 +4,9 @@ import { For, Show, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
 import type { Drawing, DrawKind } from "../../app/ui.ts";
 import { openingKind } from "../../data/openings.ts";
+import { ROOF_STYLES } from "../../data/roofs.ts";
 import { STAIR_NAMES } from "../../data/stairs.ts";
+import type { RoofStyle } from "../../geometry/roofs/roof.ts";
 import { formatLength } from "../../model/format.ts";
 import {
   DOOR_TYPES,
@@ -37,6 +39,9 @@ export function ToolOptions() {
       </Show>
       <Show when={ui.tool() === "stairs"}>
         <StairOptions />
+      </Show>
+      <Show when={ui.tool() === "roof"}>
+        <RoofOptions />
       </Show>
       <Show when={ui.tool() === "furniture"}>
         <FurnitureOptions />
@@ -87,6 +92,31 @@ function StairOptions() {
           </select>
         </label>
       </Show>
+    </div>
+  );
+}
+
+/** The style of the next roof [ROOF-01]. */
+function RoofOptions() {
+  const { ui } = useContext(SessionContext);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
+    <div class="tool-options" role="group" aria-label="Tool options">
+      <label class="place-pick" title="Every edge can be changed afterwards">
+        <span>Style</span>
+        <select
+          aria-label="Style"
+          onChange={(e) => ui.setDrawing({ roof: e.currentTarget.value as RoofStyle })}
+        >
+          <For each={Object.entries(ROOF_STYLES) as [RoofStyle, string][]}>
+            {([value, name]) => (
+              <option value={value} selected={value === ui.drawing().roof}>
+                {name}
+              </option>
+            )}
+          </For>
+        </select>
+      </label>
     </div>
   );
 }

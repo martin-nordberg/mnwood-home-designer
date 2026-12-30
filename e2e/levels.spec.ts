@@ -59,3 +59,30 @@ test("a stair drawn in the plan shows on both levels, and its shape changes in t
   await page.keyboard.press("PageUp");
   await expect(page.locator('[data-layer="stairs"] text')).toHaveText(["Down", "Down"]);
 });
+
+test("a roof goes on with a click, and one of its edges becomes a hip [ROOF-01, ROOF-02]", async ({
+  page,
+}) => {
+  await page.goto("/?e2e&demo=house");
+  await page.waitForFunction(() => "__mnhd" in window);
+  await page.keyboard.press("PageUp");
+  await page.locator(".tree").getByRole("button", { name: "Roof" }).first().click();
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("q");
+  const plan = page.locator(".plan-view");
+  const eaves = page.locator('[data-layer="roofs"] .plan-dashed');
+  await expect(eaves).toHaveCount(0);
+  const box = await plan.boundingBox();
+  if (!box) throw new Error("no plan");
+  await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.45);
+  await expect(eaves).toHaveCount(1);
+  const pitches = page.locator('[data-layer="roofs"] text');
+  await expect(pitches.filter({ hasText: "Gable" })).toHaveCount(2);
+  await pitches.filter({ hasText: "Gable" }).first().waitFor();
+  const wall = await page.locator(".plan-wall").first().boundingBox();
+  const floor = await page.locator('[data-layer="walls"]').boundingBox();
+  if (!wall || !floor) throw new Error("no walls");
+  await page.mouse.click(floor.x + 3, floor.y + floor.height * 0.7);
+  await page.locator(".props").getByLabel("Type", { exact: true }).selectOption("slope");
+  await expect(pitches.filter({ hasText: "Gable" })).toHaveCount(1);
+});

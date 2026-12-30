@@ -3,6 +3,7 @@
 import { createMemo, For, Show, useContext } from "solid-js";
 import type { SelItem } from "../../app/selection.ts";
 import { SessionContext, underlayLevel } from "../../app/session.ts";
+import { levelRoofs } from "../../derive/roofs.ts";
 import { levelStairs, stairPlan } from "../../derive/stairs.ts";
 import { PlanDrawing, type PlanPlace } from "../../plan/PlanDrawing.tsx";
 import { itemPath, type PlanItem, stairParts } from "../../plan/pick.ts";
@@ -13,6 +14,7 @@ import {
   polygonOps,
   underlayPath,
 } from "../../plan/primitives.ts";
+import { roofPath } from "../../plan/roofShapes.ts";
 import { tracingCorners } from "../../plan/tracing.ts";
 import { type Projection, project } from "../../render/projection.ts";
 import { visibleDims } from "../../tools/shared.ts";
@@ -39,6 +41,15 @@ export function PlanView(props: { proj: Projection }) {
     const [b, id] = [building(), place().levelId];
     return b && id ? levelStairs(b, id) : {};
   };
+  const roofs = () => {
+    const [b, id] = [building(), place().levelId];
+    return b && id ? levelRoofs(b, id).roofs : [];
+  };
+  /** Roofs are being worked on. */
+  const roofing = () => {
+    const kind = selection.one()?.kind;
+    return ui.tool() === "roof" || kind === "roof" || kind === "roofEdge";
+  };
   const prims = createMemo(() => {
     const level = place().level;
     const { fullDims } = store.model().settings;
@@ -49,6 +60,8 @@ export function PlanView(props: { proj: Projection }) {
             dims: ui.dimensionsVisible(),
             full: fullDims,
             ...stairs(),
+            roofs: roofs(),
+            roofDetail: roofing(),
           })
         : [],
     );
@@ -56,6 +69,11 @@ export function PlanView(props: { proj: Projection }) {
   /** The item's outline, if it's on the level shown. */
   const outline = (s: SelItem | undefined) => {
     const { level, levelId, buildingId } = place();
+    if (s?.kind === "roof" || s?.kind === "roofEdge") {
+      const [id, edge] = s.id.split("/");
+      const plan = s.building === buildingId && roofs().find((r) => r.id === id);
+      return plan ? roofPath(plan, edge) : "";
+    }
     if (s?.kind === "stair") {
       const b = s.building === buildingId ? building() : undefined;
       const plan = b && stairPlan(b, s.id);

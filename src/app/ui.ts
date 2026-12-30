@@ -5,6 +5,7 @@
  */
 
 import { type Accessor, createSignal } from "solid-js";
+import type { RoofStyle } from "../geometry/roofs/roof.ts";
 import type {
   BuildingId,
   DoorType,
@@ -55,6 +56,7 @@ export interface Drawing {
   /** The next stairs. */
   stair: StairShape | "outdoor";
   turn: "left" | "right";
+  roof: RoofStyle;
   /** The next door or window's width, if it isn't the usual one. */
   width?: number;
 }
@@ -138,6 +140,9 @@ export interface UiState {
   chosen: Accessor<{ building?: BuildingId; level?: LevelId }>;
   choose(building: BuildingId, level?: LevelId): void;
   dimensionsVisible: Accessor<boolean>;
+  /** In 3-D. */
+  roofsShown: Accessor<boolean>;
+  setRoofsShown(shown: boolean): void;
   setDimensionsVisible(v: boolean): void;
   /** The light theme is showing, whether chosen or because the computer uses it [UI-02]. */
   lightTheme: Accessor<boolean>;
@@ -187,9 +192,11 @@ export function createUiState(): UiState {
     size: "king-bed",
     stair: "straight",
     turn: "left",
+    roof: "gable",
   });
   const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);
+  const [roofsShown, setRoofsShown] = createSignal(true);
   const [lightTheme, setLightTheme] = createSignal(false);
   const [prompt, setPrompt] = createSignal("");
   const [notices, setNotices] = createSignal<Notice[]>([]);
@@ -206,6 +213,8 @@ export function createUiState(): UiState {
   return {
     tool,
     setTool: (t) => setTool(t),
+    roofsShown,
+    setRoofsShown: (on) => setRoofsShown(on),
     drawing,
     setDrawing: (change) => setDrawing((d) => ({ ...d, ...change })),
     chosen,

@@ -5,6 +5,32 @@
 
 import { withArena } from "./kernel/arena.ts";
 import type { Kernel, MeshData, Vec2, Vec3 } from "./kernel/interface.ts";
+import { belowRoof } from "./roofs/mesh.ts";
+import type { P3 } from "./roofs/solve.ts";
+
+/** A roof, as far as the walls and ceilings under it are concerned, and other roofs. */
+export interface RoofBody {
+  /** Its surface: loops of corners for each face (see `RoofFace`). */
+  faces: P3[][][];
+  eave: number;
+  top: number;
+  /** The outside of the walls under it. */
+  walls: Vec2[];
+  /** The foot of the room under it. */
+  rest: number;
+  /** Measured straight down. */
+  thickness: number;
+}
+
+/** One roof, cut where it meets others (design §8.4) [ROOF-03]. */
+export interface RoofSolid {
+  own: RoofBody;
+  /** Roofs that keep the parts both would have, and the rooms under other roofs. */
+  layers: RoofBody[];
+  rooms: RoofBody[];
+  /** Taller parts of the building, and chimneys. */
+  cuts: { outline: Vec2[]; z: [number, number] }[];
+}
 
 /** An upright block with a flat top and bottom. */
 export interface Prism {
@@ -22,6 +48,8 @@ export interface Prism {
    * the sides of stairs.
    */
   upright?: true;
+  /** What stands under roofs: it can rise to them, and keep its own height where there is none. */
+  under?: { roofs: RoofBody[]; rises: boolean; keeps: boolean };
   /** Taken away. What's left shows the cutter's surface. */
   cuts?: { outline: Vec2[]; z: [number, number]; slot: number }[];
 }
@@ -36,11 +64,14 @@ export interface CeilingSpec {
   arch?: { y: [number, number]; rise: number };
   /** What's open to the level above. */
   less?: Vec2[][][];
+  /** Vaulted, up to the underside of these. Otherwise it only ends at them, as in an attic. */
+  under?: { roofs: RoofBody[]; vaulted: boolean; keeps: boolean };
 }
 
 export interface SolidSpec {
   prisms: Prism[];
   ceiling?: CeilingSpec;
+  roof?: RoofSolid;
   /** The lines to draw, instead of one at every edge: closed loops of points. */
   loops?: Vec3[][];
   /** Places along X where it goes on into the next piece: no edge and no end is drawn there. */
@@ -66,6 +97,7 @@ export function buildSolid(k: Kernel, spec: SolidSpec): SolidMesh {
     if (height < NEAR || (p.outline[0]?.length ?? 0) < 3) return [];
     return [part(prismMesh(k, p, height), p, spec.seams ?? [])];
   });
+  if (spec.roof) parts.push(roof(k, spec.roof));
   if (spec.ceiling) parts.push(ceiling(k, spec.ceiling));
   const joined = <A extends Float32Array | Uint8Array>(
     make: new (n: number) => A,
@@ -99,13 +131,68 @@ const prismMesh = (k: Kernel, p: Prism, height: number): MeshData =>
     const block = (outline: readonly (readonly Vec2[])[], z: number, h: number, slot: number) =>
       a.own(k.tag(a.own(k.translate(a.own(k.extrude(outline, h)), [0, 0, z])), slot + 1));
     const flat = block(p.outline, p.upright ? 0 : p.z[0], height, p.slot);
-    const body = p.upright
+    let body = p.upright
       ? a.own(k.transform(flat, [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, p.z[1], 0, 1]))
       : flat;
+    if (p.under) {
+      const { roofs, rises, keeps } = p.under;
+      const top = Math.max(p.z[1], ...roofs.map((r) => r.top + 1));
+      const tall = rises ? block(p.outline, p.z[0], top - p.z[0], p.slot) : body;
+      const covered = roofs.map((r) => {
+        const space = a.own(k.tag(a.own(roomUnder(k, r, r.thickness - EMBED)), p.slot + 1));
+        return a.own(k.intersect(tall, space));
+      });
+      body = a.own(k.union(keeps ? [body, ...covered] : covered));
+    }
     if (!p.cuts?.length) return k.toMesh(body);
     const tools = p.cuts.map((c) => block([c.outline], c.z[0], c.z[1] - c.z[0], c.slot));
     return k.toMesh(a.own(k.subtract(body, tools)));
   });
+
+/** Walls reach this far into the roof, so that no light shows between them. */
+const EMBED = 0.25;
+/** Ceilings hang this far under it. */
+const LINING = 0.5;
+const FAR = 1000;
+
+/** Everything below a roof's surface, moved down. */
+const below = (k: Kernel, r: RoofBody, down: number, deep = FAR) =>
+  withArena(k, (a) => {
+    const faces = r.faces.map((loops) => ({ edge: 0, speed: 1, loops }));
+    return k.translate(a.own(belowRoof(k, faces, r.eave - deep + down)), [0, 0, -down]);
+  });
+
+/** The same, inside its walls and down to their foot. */
+const roomUnder = (k: Kernel, r: RoofBody, down: number) =>
+  withArena(k, (a) => {
+    const walls = a.own(k.extrude([r.walls], r.top + 1 - r.rest));
+    return k.intersect(a.own(below(k, r, down)), a.own(k.translate(walls, [0, 0, r.rest])));
+  });
+
+/** Slots: its top, its underside with everything that was cut, and its upright edges. */
+function roof(k: Kernel, spec: RoofSolid): SolidMesh {
+  const mesh = withArena(k, (a) => {
+    /** With its thickness. The inside goes deeper, so that it's open at the bottom. */
+    const layer = (r: RoofBody) =>
+      a.own(
+        k.subtract(a.own(k.tag(a.own(below(k, r, 0)), 1)), [
+          a.own(k.tag(a.own(below(k, r, r.thickness, 2 * FAR)), 2)),
+        ]),
+      );
+    const tools = [
+      ...spec.layers.map(layer),
+      ...spec.rooms.map((r) => a.own(roomUnder(k, r, r.thickness))),
+      ...spec.cuts.map(({ outline, z }) =>
+        a.own(k.translate(a.own(k.extrude([outline], z[1] - z[0])), [0, 0, z[0]])),
+      ),
+    ];
+    return k.toMesh(a.own(k.subtract(layer(spec.own), tools)));
+  });
+  const out = part(mesh, { outline: [], z: [0, 0], slot: -1 }, []);
+  for (let i = 0; i < out.slots.length; i++)
+    if (out.slots[i] === 0 && Math.abs(out.normals[i * 3 + 2] as number) < 0.01) out.slots[i] = 2;
+  return out;
+}
 
 const ARCH_STEPS = 24;
 
@@ -128,6 +215,15 @@ function ceiling(k: Kernel, c: CeilingSpec): SolidMesh {
       const along = a.own(k.extrude([profile], x1 - x0));
       const vault = a.own(k.transform(along, [0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, x0, 0, 0, 1]));
       air = a.own(k.intersect(air, vault));
+    }
+    if (c.under) {
+      const { roofs, vaulted, keeps } = c.under;
+      const top = Math.max(c.z, ...roofs.map((r) => r.top + 1));
+      const tall = vaulted ? a.own(k.extrude(c.outline, top)) : air;
+      const under = roofs.map((r) =>
+        a.own(k.intersect(tall, a.own(roomUnder(k, r, r.thickness + LINING)))),
+      );
+      air = a.own(k.union(keeps ? [air, ...under] : under));
     }
     if (c.less?.length) {
       const holes = c.less.map((o) => a.own(k.translate(a.own(k.extrude(o, c.z + 2)), [0, 0, -1])));

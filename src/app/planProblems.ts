@@ -10,44 +10,51 @@ import type { Building, Level, Variant } from "../model/types.ts";
 import type { Problem } from "./problems.ts";
 
 interface Found {
-  kind: "opening" | "room" | "stair";
+  kind: "opening" | "room" | "stair" | "roof";
   id: string;
   message: string;
 }
 
-const levelProblems = remember((level: Level, { above, below, stairs = [] }: Beside): Found[] => {
-  const over = new Set(overlappingOpenings(level));
-  const openings = Object.entries(level.openings).flatMap(([id, o]): Found[] => {
-    const name = openingKind(o.type).name;
-    if (!openingFits(level, o))
-      return [{ kind: "opening", id, message: `${name}: runs past the end of its wall` }];
-    return over.has(id)
-      ? [{ kind: "opening", id, message: `${name}: overlaps the one beside it` }]
-      : [];
-  });
-  const rooms = [...roomAreas(level)].flatMap(([id, area]): Found[] => {
-    const room = level.rooms[id];
-    if (!room) return [];
-    const say = (message: string): Found => ({
-      kind: "room",
-      id,
-      message: `${room.name}: ${message}`,
+const levelProblems = remember(
+  (level: Level, { above, below, stairs = [], roofs = [] }: Beside): Found[] => {
+    const over = new Set(overlappingOpenings(level));
+    const openings = Object.entries(level.openings).flatMap(([id, o]): Found[] => {
+      const name = openingKind(o.type).name;
+      if (!openingFits(level, o))
+        return [{ kind: "opening", id, message: `${name}: runs past the end of its wall` }];
+      return over.has(id)
+        ? [{ kind: "opening", id, message: `${name}: overlaps the one beside it` }]
+        : [];
     });
-    const out: Found[] = [];
-    if (room.openToBelow && !below) out.push(say("open to below, but no level is under it"));
-    if (room.openToBelow && below && roomsUnder(area, below).length > 1)
-      out.push(say("open to more than one room below"));
-    if ((room.ceiling ?? 0) > level.ceiling && hasFloorAbove(area, above))
-      out.push(say("its ceiling is higher than the floor above allows"));
-    return out;
-  });
-  const nowhere = stairs.flatMap((s): Found[] =>
-    s.to === undefined && s.stair.drop === undefined
-      ? [{ kind: "stair", id: s.id, message: "Stairs: there's no level above to lead to" }]
-      : [],
-  );
-  return [...openings, ...rooms, ...nowhere];
-});
+    const rooms = [...roomAreas(level)].flatMap(([id, area]): Found[] => {
+      const room = level.rooms[id];
+      if (!room) return [];
+      const say = (message: string): Found => ({
+        kind: "room",
+        id,
+        message: `${room.name}: ${message}`,
+      });
+      const out: Found[] = [];
+      if (room.openToBelow && !below) out.push(say("open to below, but no level is under it"));
+      if (room.openToBelow && below && roomsUnder(area, below).length > 1)
+        out.push(say("open to more than one room below"));
+      if ((room.ceiling ?? 0) > level.ceiling && hasFloorAbove(area, above))
+        out.push(say("its ceiling is higher than the floor above allows"));
+      return out;
+    });
+    const nowhere = stairs.flatMap((s): Found[] =>
+      s.to === undefined && s.stair.drop === undefined
+        ? [{ kind: "stair", id: s.id, message: "Stairs: there's no level above to lead to" }]
+        : [],
+    );
+    const failed = roofs.flatMap((r): Found[] =>
+      r.result.ok
+        ? []
+        : [{ kind: "roof", id: r.id, message: `${r.roof.name}: ${r.result.message}` }],
+    );
+    return [...openings, ...rooms, ...nowhere, ...failed];
+  },
+);
 
 export function planProblems(variant: Variant): Problem[] {
   return variant.buildingOrder.flatMap((building) => {
@@ -56,7 +63,7 @@ export function planProblems(variant: Variant): Problem[] {
       levelProblems(b.levels[level] as Level, besideLevel(b, level)).map(
         ({ kind, id, message }): Problem => ({
           id: `${building}/${level}/${id}`,
-          kind: "wall",
+          kind: kind === "roof" ? "roof" : "wall",
           severity: "warning",
           message,
           items: [{ kind, building, level, id }],

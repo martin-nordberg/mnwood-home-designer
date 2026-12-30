@@ -5,6 +5,7 @@
  */
 
 import { type Accessor, createMemo, createSignal } from "solid-js";
+import { roofPlans } from "../derive/roofs.ts";
 import type {
   BuildingId,
   DimId,
@@ -12,6 +13,7 @@ import type {
   LevelId,
   NoteId,
   OpeningId,
+  RoofId,
   RoomId,
   StairId,
   Variant,
@@ -33,6 +35,9 @@ export type SelItem =
   | { kind: "item"; building: BuildingId; level: LevelId; id: ItemId }
   /** The level is the one it starts from. */
   | { kind: "stair"; building: BuildingId; level: LevelId; id: StairId }
+  | { kind: "roof"; building: BuildingId; level: LevelId; id: RoofId }
+  /** The roof's ID, a slash, and one of the edge's keys. */
+  | { kind: "roofEdge"; building: BuildingId; level: LevelId; id: string }
   | { kind: "tracing"; building: BuildingId; level: LevelId };
 
 export const selKey = (s: SelItem): string =>
@@ -49,6 +54,12 @@ function exists(v: Variant, s: SelItem): boolean {
   if (s.kind === "tracing") return !!level?.tracing;
   if (s.kind === "dim") return !!level && !level.dims.changes[s.id]?.hidden;
   if (s.kind === "stair") return building?.stairs[s.id]?.from === s.level;
+  if (s.kind === "roof") return building?.roofs[s.id]?.level === s.level;
+  if (s.kind === "roofEdge") {
+    const [id, key] = s.id.split("/") as [RoofId, string];
+    const plan = building && roofPlans(building).get(id);
+    return !!plan?.edges.some((e) => e.keys.includes(key));
+  }
   const group = {
     room: level?.rooms,
     wall: level?.walls,

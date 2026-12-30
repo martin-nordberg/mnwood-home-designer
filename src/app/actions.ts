@@ -9,6 +9,7 @@ import { ownWalls } from "../commands/clip.ts";
 import { changeDim, restoreDims } from "../commands/dims.ts";
 import { updateItem } from "../commands/items.ts";
 import { addLevel, duplicateLevel, moveLevel } from "../commands/levels.ts";
+import { deleteRoof, updateRoof, updateRoofEdge } from "../commands/roofs.ts";
 import { updateRoom } from "../commands/roomEdits.ts";
 import { deleteStairs } from "../commands/stairs.ts";
 import {
@@ -88,7 +89,7 @@ const TOOLS: [ToolId, string, string?, string?][] = [
   ["stairs", "Stairs", "A", "Stairs: click where they start, or drag the way they go up"],
   ["cabinet", "Cabinet run", "C"],
   ["furniture", "Size rectangle", "U", "Size rectangle: shows if a bed, sofa or car fits"],
-  ["roof", "Roof"],
+  ["roof", "Roof", "Q", "Roof: click a part of the house, or an edge of a roof to change it"],
   ["paint", "Paint", "K"],
   ["dimension", "Dimension", "E", "Dimension of your own: click two points, then where it goes"],
   ["note", "Note", "J", "Note: click where it goes, then type"],
@@ -147,6 +148,12 @@ const DEFS: Def[] = [
   { id: "view.layout.side", label: "Two views", hint: "Two views: plan and 3-D" },
   { id: "view.layout.quad", label: "Four views" },
   { id: "view.dimensions", label: "Dimensions" },
+  {
+    id: "view.roofs",
+    label: "Roofs in 3-D",
+    shortcut: "H",
+    hint: "Lift the roofs off to look into the rooms",
+  },
   {
     id: "view.fullDimensions",
     label: "Full dimension strings",
@@ -316,7 +323,9 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   };
   const nameable = () => {
     const s = selection.one();
-    return s?.kind === "room" || s?.kind === "note" || s?.kind === "item" ? s : structural();
+    return s?.kind === "room" || s?.kind === "note" || s?.kind === "item" || s?.kind === "roof"
+      ? s
+      : structural();
   };
   bind("edit.rename", {
     run: () => {
@@ -361,6 +370,12 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
         const { building, level } = dim;
         const keys = dims.filter((d) => d.level === level).map((d) => d.id);
         return report(store.dispatch(changeDim, { building, level, keys, hidden: true }));
+      }
+      if (one?.kind === "roof")
+        return report(store.dispatch(deleteRoof, { building: one.building, id: one.id }));
+      if (one?.kind === "roofEdge") {
+        const [id, edge] = one.id.split("/") as [string, string];
+        return report(store.dispatch(updateRoofEdge, { building: one.building, id, edge }));
       }
       const stairs = selection.items().flatMap((s) => (s.kind === "stair" ? [s] : []));
       const [stair] = stairs;
@@ -420,9 +435,19 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       selection
         .items()
         .some((s) =>
-          ["room", "wall", "opening", "dim", "manual", "note", "item", "stair", "tracing"].includes(
-            s.kind,
-          ),
+          [
+            "room",
+            "wall",
+            "opening",
+            "dim",
+            "manual",
+            "note",
+            "item",
+            "stair",
+            "roof",
+            "roofEdge",
+            "tracing",
+          ].includes(s.kind),
         ),
   });
   bind("edit.preferences", {
@@ -489,6 +514,10 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   bind("view.dimensions", {
     run: () => ui.setDimensionsVisible(!ui.dimensionsVisible()),
     checked: ui.dimensionsVisible,
+  });
+  bind("view.roofs", {
+    run: () => ui.setRoofsShown(!ui.roofsShown()),
+    checked: ui.roofsShown,
   });
   bind("view.lightTheme", {
     run: () =>
@@ -682,6 +711,16 @@ export function renameItem(
   }
   if (item.kind === "item" && level && id) {
     const r = store.dispatch(updateItem, { building, level, id, change: { name: text } });
+    if (!r.ok) ui.notify(r.error, "error");
+    return;
+  }
+  if (item.kind === "roof" && id) {
+    const r = store.dispatch(updateRoof, {
+      building,
+      id,
+      change: { name: text },
+      label: "Rename roof",
+    });
     if (!r.ok) ui.notify(r.error, "error");
     return;
   }

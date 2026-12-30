@@ -32,6 +32,8 @@ const eachBuilding =
 export const migrations: Record<number, MigrationStep> = {
   // Stairs.
   1: eachBuilding((b) => ({ ...b, stairs: {} })),
+  // Roofs, dormers and chimneys.
+  2: eachBuilding((b) => ({ ...b, roofs: {}, dormers: {}, chimneys: {} })),
 };
 
 export type MigrationResult =

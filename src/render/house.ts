@@ -24,7 +24,7 @@ import type { SolidMaker } from "./solidSource.ts";
 import { SolidSource } from "./solidSource.ts";
 import { type Mark, SlotTable, surfaceMaterial, useSlots } from "./surfaces.ts";
 
-export type HouseItem = Extract<SelItem, { kind: "wall" | "opening" | "room" | "stair" }>;
+export type HouseItem = Extract<SelItem, { kind: "wall" | "opening" | "room" | "stair" | "roof" }>;
 
 interface Shown {
   mesh: Mesh;
@@ -37,6 +37,8 @@ interface Shown {
 
 interface LevelScene {
   group: Group;
+  /** Inside it, to lift off by itself. */
+  roofs: Group;
   pieces?: readonly Piece[];
   shown: Map<string, Shown>;
 }
@@ -52,6 +54,7 @@ export class House {
   private readonly glass: ShaderMaterial;
   private readonly edges = new LineBasicMaterial({ color: "#39424e" });
   private variant?: Variant;
+  private roofsShown = true;
   private levelShown: (building: string, level: string) => boolean = () => true;
   private state: Record<"selected" | "hovered", (i: HouseItem) => boolean> = {
     selected: () => false,
@@ -79,7 +82,9 @@ export class House {
         now.add(key);
         let scene = this.levels.get(key);
         if (!scene) {
-          scene = { group: new Group(), shown: new Map() };
+          scene = { group: new Group(), roofs: new Group(), shown: new Map() };
+          scene.roofs.visible = this.roofsShown;
+          scene.group.add(scene.roofs);
           this.levels.set(key, scene);
           this.group.add(scene.group);
         }
@@ -111,11 +116,16 @@ export class House {
       group.visible = shown(...(key.split("/") as [string, string]));
   }
 
+  showRoofs(shown: boolean): void {
+    this.roofsShown = shown;
+    for (const l of this.levels.values()) l.roofs.visible = shown;
+  }
+
   /** Every mesh that can be clicked. */
   meshes(): Mesh[] {
     return [...this.levels.values()].flatMap((l) =>
       (l.group.visible ? [...l.shown.values()] : []).flatMap((s) =>
-        s.mesh.visible ? [s.mesh] : [],
+        s.mesh.visible && s.mesh.parent?.visible ? [s.mesh] : [],
       ),
     );
   }
@@ -130,6 +140,10 @@ export class House {
         const { spec, at, angle, glass } = s.next ?? s.piece;
         const item = s.mesh.userData.item as HouseItem | undefined;
         if (glass || (of && !(item && of(item)))) continue;
+        if (!s.mesh.parent?.visible) continue;
+        for (const face of spec.roof?.own.faces ?? [])
+          for (const [x, y, z] of face.flat())
+            box.expandByPoint(p.set(x, y, z).applyMatrix4(group.matrixWorld));
         for (const { outline, z: span, upright } of spec.prisms)
           for (const [x, v] of outline[0] ?? [])
             for (const w of span) {
@@ -181,7 +195,7 @@ export class House {
       now.add(p.id);
       const old = scene.shown.get(p.id);
       if (!old) {
-        scene.shown.set(p.id, this.add(scene.group, p, at));
+        scene.shown.set(p.id, this.add(p.item?.kind === "roof" ? scene.roofs : scene.group, p, at));
         continue;
       }
       // Take the new one first: they may well share a mesh.

@@ -19,6 +19,9 @@ export type NoteId = Id;
 export type AssetId = Id;
 export type ItemId = Id;
 export type StairId = Id;
+export type RoofId = Id;
+export type DormerId = Id;
+export type ChimneyId = Id;
 
 export interface MnhdFile {
   format: "mnhd";
@@ -85,6 +88,80 @@ export interface Building {
   /** The level whose floor is at the building's zero. */
   firstFloor: LevelId;
   stairs: Record<StairId, Stair>;
+  roofs: Record<RoofId, Roof>;
+  dormers: Record<DormerId, Dormer>;
+  chimneys: Record<ChimneyId, Chimney>;
+}
+
+/** A second pitch from a height above the walls on: gambrel and mansard roofs [ROOF-05]. */
+export interface UpperPitch {
+  pitch: number;
+  height: number;
+}
+
+/** What's set for one edge of a roof. Everything else is as for the roof [ROOF-02]. */
+export interface RoofEdge {
+  /** "none" meets a taller wall. */
+  type?: "slope" | "gable" | "none";
+  pitch?: number;
+  /** "none" has one pitch, on a roof with two. */
+  upper?: UpperPitch | "none";
+  /** Its eaves are this much higher than the others. */
+  raise?: number;
+  overhang?: number;
+}
+
+export interface Roof {
+  name: string;
+  /** It stands on the walls of this level. */
+  level: LevelId;
+  /** The part of the level around a point, or an outline of its own. */
+  outline: { seed: { x: number; y: number } } | { points: { x: number; y: number }[] };
+  /** Rise in 12. */
+  pitch: number;
+  upper?: UpperPitch;
+  overhang: number;
+  /** Steeper sides get less overhang, so that all eaves end at one height (R-5). */
+  levelEaves: boolean;
+  /** Measured straight down. */
+  thickness: number;
+  /** Above its usual place on the walls. */
+  raise: number;
+  kind: "solid" | "glass";
+  /** By the wall under the edge, so that they go along when it moves [ROOF-07]. */
+  edges: Record<string, RoofEdge>;
+  /** Settings whose walls are gone, until the user has seen it [ROOF-07]. */
+  lost?: Record<string, RoofEdge>;
+}
+
+export const DORMER_TYPES = ["gable", "shed", "hip"] as const;
+
+/** A small house on a slope of a roof [ROOF-04]. */
+export interface Dormer {
+  roof: RoofId;
+  /** The key of the edge its slope starts from. */
+  edge: string;
+  /** Its middle, along the edge, and its front, in from the outside of the wall. */
+  along: number;
+  up: number;
+  width: number;
+  wallHeight: number;
+  type: (typeof DORMER_TYPES)[number];
+  pitch: number;
+  /** In its front wall, evenly spaced. */
+  windows: { type: WindowType; count: number; width: number; height: number };
+}
+
+export interface Chimney {
+  /** The level it starts on. */
+  from: LevelId;
+  x: number;
+  y: number;
+  angle: number;
+  width: number;
+  depth: number;
+  /** Its top above the building's zero. Otherwise it clears the roofs around it. */
+  top?: number;
 }
 
 export const STAIR_SHAPES = ["straight", "L", "U"] as const;
@@ -121,6 +198,8 @@ export interface Level {
   name: string;
   /** Default ceiling height [LEVEL-01]. */
   ceiling: number;
+  /** Within the roof of the level below, which its walls and ceilings end at [LEVEL-08]. */
+  attic?: true;
   /** The structure under this level's floor. */
   floorThickness: number;
   nodes: Record<NodeId, WallNode>;

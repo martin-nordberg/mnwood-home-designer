@@ -8,6 +8,7 @@ import type {
   Design,
   Level,
   OpeningType,
+  Roof,
   RoomUse,
   Variant,
   WallKind,
@@ -62,6 +63,20 @@ function withOpenings(l: Level, holes: Hole[]): Level {
   }
   return l;
 }
+
+/** Over the walls around a point, in feet, with gables on some of them. */
+const gabled = (on: string, x: number, y: number, ends: string[]): Roof => ({
+  name: "Roof",
+  level: on,
+  outline: { seed: { x: x * 12, y: y * 12 } },
+  pitch: 6,
+  overhang: 12,
+  levelEaves: true,
+  thickness: 9,
+  raise: 0,
+  kind: "solid",
+  edges: Object.fromEntries(ends.map((w) => [w, { type: "gable" }])),
+});
 
 export function demoHouse(): Design {
   const design = newDesign("Sample house");
@@ -141,6 +156,9 @@ export function demoHouse(): Design {
         sides: { left: "auto", right: "auto" },
       },
     },
+    roofs: { main: gabled("second", 20, 14, ["w2", "w4"]) },
+    dormers: {},
+    chimneys: {},
   };
   const garage: Building = {
     name: "Garage",
@@ -156,6 +174,9 @@ export function demoHouse(): Design {
     levelOrder: ["first"],
     firstFloor: "first",
     stairs: {},
+    roofs: { main: gabled("first", 12, 11, ["w1", "w3"]) },
+    dormers: {},
+    chimneys: {},
   };
   variant.buildings = { [id]: house, garage };
   variant.buildingOrder = [id, "garage"];

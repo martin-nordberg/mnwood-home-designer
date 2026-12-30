@@ -7,6 +7,7 @@ import type { Dim } from "../derive/dimensions.ts";
 import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openingOutline } from "../derive/openings.ts";
+import type { RoofPlan } from "../derive/roofs.ts";
 import { type StairPlan, stairAt } from "../derive/stairs.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import type {
@@ -16,12 +17,14 @@ import type {
   LevelId,
   NoteId,
   OpeningId,
+  RoofId,
   RoomId,
   StairId,
   WallId,
 } from "../model/types.ts";
 import { dimMiddle, labelBox, labelKey, manualLine, noteBox, roomLabel } from "./labels.ts";
 import { pathData, polygonOps } from "./primitives.ts";
+import { type RoofHit, roofAt, roofEdgeAt } from "./roofShapes.ts";
 
 export type PlanItem =
   | { kind: "opening"; id: OpeningId }
@@ -32,7 +35,8 @@ export type PlanItem =
   | { kind: "note"; id: NoteId }
   | { kind: "item"; id: ItemId }
   /** It starts on this level, which isn't always the one that's shown. */
-  | { kind: "stair"; id: StairId; level: LevelId };
+  | { kind: "stair"; id: StairId; level: LevelId }
+  | RoofHit;
 
 /** From a point to a line between two others. */
 export function distanceTo(p: P2, a: P2, b: P2): number {
@@ -96,14 +100,20 @@ export interface PickOptions {
   manual?: boolean;
   stairs?: readonly StairPlan[];
   wells?: readonly StairPlan[];
+  roofs?: readonly RoofPlan[];
+  /** Working on roofs, they come first. */
+  roofFirst?: boolean;
+  /** This one's edges can be picked. */
+  roof?: RoofId;
 }
 
 export function pickPlan(
   level: Level,
   p: P2,
   tolerance: number,
-  { dims = [], text = 0, manual = false, ...stairs }: PickOptions = {},
+  { dims = [], text = 0, manual = false, roofs = [], roofFirst, roof, ...stairs }: PickOptions = {},
 ): PlanItem | undefined {
+  if (roofFirst) return roofEdgeAt(roofs, p, tolerance, true) ?? roofAt(roofs, p);
   for (const [id, n] of Object.entries(level.notes)) {
     const { width, height } = noteBox(n, text);
     if (Math.abs(p[0] - n.x) < width / 2 + 1 && Math.abs(p[1] - n.y) < height / 2 + 1)
@@ -130,6 +140,11 @@ export function pickPlan(
   if (opening) return { kind: "opening", id: opening };
   const wall = wallAt(level, p, tolerance);
   if (wall) return { kind: "wall", id: wall };
+  const eave = roofEdgeAt(roofs, p, tolerance, false);
+  if (eave) {
+    const [id] = eave.id.split("/") as [RoofId];
+    return id === roof ? eave : { ...eave, kind: "roof", id };
+  }
   // The last one drawn is on top.
   const item = Object.entries(level.items).findLast(([, i]) => inPolygon(p, itemCorners(i)));
   if (item) return { kind: "item", id: item[0] };
@@ -237,6 +252,8 @@ export function itemPoints(level: Level, item: PlanItem, dims: readonly Dim[]): 
       return l ? [l.a, l.b, ...l.from] : [];
     }
     case "stair":
+    case "roof":
+    case "roofEdge":
       return [];
     case "item": {
       const i = level.items[item.id];

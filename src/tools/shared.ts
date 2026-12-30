@@ -4,6 +4,7 @@ import { type Session, underlayLevel } from "../app/session.ts";
 import type { Command } from "../commands/command.ts";
 import type { At } from "../commands/walls.ts";
 import { type Dim, levelDims } from "../derive/dimensions.ts";
+import { levelRoofs } from "../derive/roofs.ts";
 import { levelStairs } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
@@ -114,12 +115,27 @@ export function stairsHere(session: Session) {
   return b && levelId ? levelStairs(b, levelId) : { stairs: [], wells: [] };
 }
 
+/** The roofs on the level being edited, and the one that's selected, or has an edge that is. */
+export function roofsHere(session: Session) {
+  const { buildingId, levelId } = session.place();
+  const { store, selection } = session;
+  const b = store.current().variants[store.currentVariant()]?.buildings[buildingId as string];
+  const one = selection.one();
+  const roof =
+    (one?.kind === "roof" || one?.kind === "roofEdge") && one.building === buildingId
+      ? one.id.split("/")[0]
+      : undefined;
+  return { roofs: b && levelId ? levelRoofs(b, levelId).roofs : [], ...(roof ? { roof } : {}) };
+}
+
 /** What picking needs to know about the texts on screen. */
 export const pickOptions = (session: Session, level: Level, perPx: number) => ({
   dims: visibleDims(session, level),
   text: session.store.current().settings.dimTextSize * perPx,
   manual: session.ui.dimensionsVisible(),
   ...stairsHere(session),
+  ...roofsHere(session),
+  roofFirst: session.ui.tool() === "roof",
 });
 
 /** The dimensions on screen. */

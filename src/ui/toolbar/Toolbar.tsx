@@ -86,6 +86,7 @@ const GROUPS: [string, [string, string][]][] = [
     "Display",
     [
       ["view.dimensions", "dims"],
+      ["view.roofs", "roofOff"],
       ["tool.section", "section"],
       ["tool.walk", "walk"],
       ["view.lightTheme", "theme"],

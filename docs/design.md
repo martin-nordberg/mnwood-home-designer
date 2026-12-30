@@ -272,17 +272,20 @@ interface Stair {                        // [STAIR-01..06]
 ```ts
 interface Roof {                         // [ROOF-01..03, ROOF-07]
   name: string; level: LevelId;          // rests on top of this level
-  outline: { follow: RegionRef } | { points: Vec2[] };
-  defaults: { pitch: number; overhang: number; levelEaves: boolean };
-  edges: Record<EdgeKey, RoofEdge>;      // only edges that differ from the defaults
-  thickness: number; finish: FinishRef; kind: 'solid' | 'glass';
+  outline: { seed: Vec2 } | { points: Vec2[] };  // the open part of the level around a point, or its own
+  pitch: number; upper?: { pitch: number; height: number };  // two pitches: gambrel, mansard
+  overhang: number; levelEaves: boolean; thickness: number; raise: number;
+  kind: 'solid' | 'glass';
+  edges: Record<EdgeKey, RoofEdge>;      // only what differs from the roof's own
+  lost?: Record<EdgeKey, RoofEdge>;      // settings whose wall is gone
 }
 interface RoofEdge {
-  type: 'hip' | 'gable' | 'none';        // 'hip' = this edge slopes; 'none' = meets a wall
-  pitch?: number; upperPitch?: number; breakHeight?: number;  // gambrel, mansard
-  eaveHeight?: number; overhang?: number;
+  type?: 'slope' | 'gable' | 'none';     // 'none' = meets a taller wall
+  pitch?: number; upper?: { pitch: number; height: number } | 'none';
+  raise?: number; overhang?: number;     // eaves higher than the others; its own overhang
 }
-interface Dormer { roof: RoofId; edge: EdgeKey; along: number; up: number; width: number; wallHeight: number; type: 'gable' | 'shed' | 'hip'; pitch: number }
+interface Dormer { roof: RoofId; edge: EdgeKey; along: number; up: number; width: number; wallHeight: number; type: 'gable' | 'shed' | 'hip'; pitch: number; windows: {…} }
+interface Chimney { from: LevelId; x: number; y: number; angle: number; width: number; depth: number; top?: number }
 ```
 
 `EdgeKey` is the **ID of the wall under the edge** (plus a number if one wall makes two edges). That's what lets a customized roof adapt: when a wall moves, its key and settings go with it. When a wall is deleted, its settings have no edge, and the roof is flagged [ROOF-07].
@@ -425,6 +428,8 @@ The building's roofs are then **all layers joined, minus all the rooms under the
 ### 8.5 Automatic roofs
 
 **Add roof** looks at what part of each level has no level above it. Each such area gets a roof with the default pitch and overhang. Edges against a taller wall are set to "none", and the other edges to the chosen kind: gable (on the short ends), hip, shed or flat. A flat roof is a shed roof pitched 1/4 : 12.
+
+The part is found again at every change from a point inside it (`derive/regions.ts`): the level's outline minus that of the level above, each edge keyed by the walls along it. In plan the eaves are dashed; ridges, hips, valleys and pitches show while roofs are worked on. Each roof is one mesh of its own, cut where roofs before it and the rooms under others are, so that it can be clicked and only changed roofs are made again. **H** lifts all roofs off in 3-D.
 
 ---
 

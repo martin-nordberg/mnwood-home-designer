@@ -12,6 +12,7 @@ import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openEdges } from "../derive/openBelow.ts";
 import { POST_WIDTH, postsAlong } from "../derive/posts.ts";
+import type { RoofPlan } from "../derive/roofs.ts";
 import { turningPoints } from "../derive/roomSides.ts";
 import type { StairPlan } from "../derive/stairs.ts";
 import type { P2, RoomArea, Segment } from "../derive/wallGraph.ts";
@@ -20,6 +21,7 @@ import type { ItemColor, Level, WallKind } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
 import { dimLines, dimMiddle, itemLabel, manualLine, roomLabel } from "./labels.ts";
 import { openingShapes } from "./openingShapes.ts";
+import { roofPrims } from "./roofShapes.ts";
 import { stairPrims } from "./stairShapes.ts";
 
 export type PathOp =
@@ -35,6 +37,7 @@ export const PLAN_LAYERS = [
   "stairs",
   "walls",
   "openings",
+  "roofs",
   "dims",
   "names",
 ] as const;
@@ -155,6 +158,9 @@ export interface PlanOptions {
   /** The stairs that start here, and those that arrive. */
   stairs?: readonly StairPlan[];
   wells?: readonly StairPlan[];
+  roofs?: readonly RoofPlan[];
+  /** Roofs with their ridges and pitches, while they're worked on. */
+  roofDetail?: boolean;
 }
 
 /** A level's floors, walls, openings, dimensions and room labels. */
@@ -262,6 +268,7 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
         kind: "path",
         d: pathData(ops),
       });
+  out.push(...roofPrims(options.roofs ?? [], !!options.roofDetail, text, prefix));
   if (dims) {
     for (const d of levelDims(level, full)) out.push(...dimPrimitives(d, d.key, text / 13, prefix));
     for (const [id, d] of Object.entries(level.dims.manual))

@@ -1,6 +1,7 @@
 /** What a level gets from the rest of its building, and results remembered by both. */
 
 import type { Building, Level, LevelId } from "../model/types.ts";
+import { levelRoofs, type RoofPlan } from "./roofs.ts";
 import { levelStairs, type StairPlan } from "./stairs.ts";
 
 export interface Beside {
@@ -9,6 +10,9 @@ export interface Beside {
   /** The stairs that start here, and those that arrive. */
   stairs?: readonly StairPlan[];
   wells?: readonly StairPlan[];
+  /** The roofs that stand on it, and those that its walls and ceilings reach. */
+  roofs?: readonly RoofPlan[];
+  covers?: readonly RoofPlan[];
 }
 
 export function besideLevel(b: Building, id: LevelId): Beside {
@@ -17,7 +21,12 @@ export function besideLevel(b: Building, id: LevelId): Beside {
     const key = b.levelOrder[i];
     return key === undefined ? {} : { level: b.levels[key] };
   };
-  return { above: level(at + 1).level, below: level(at - 1).level, ...levelStairs(b, id) };
+  return {
+    above: level(at + 1).level,
+    below: level(at - 1).level,
+    ...levelStairs(b, id),
+    ...levelRoofs(b, id),
+  };
 }
 
 /** Lists are made anew every time: what's in them counts. */

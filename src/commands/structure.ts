@@ -12,6 +12,7 @@ import type {
   Site,
 } from "../model/types.ts";
 import { activeVariant, type CommandCtx, defineCommand } from "./command.ts";
+import { removeRoof } from "./roofs.ts";
 import { removeStairs } from "./stairs.ts";
 
 const GONE = { error: "That building or level isn't there anymore." };
@@ -108,6 +109,9 @@ export const deleteLevel = defineCommand<{ building: BuildingId; id: LevelId }>(
       s.from === a.id || (s.from === top && s.drop === undefined) ? [id] : [],
     );
     removeStairs(b as Building, gone);
+    for (const [id, r] of Object.entries(b.roofs))
+      if (r.level === a.id) removeRoof(b as Building, id);
+    for (const [id, c] of Object.entries(b.chimneys)) if (c.from === a.id) delete b.chimneys[id];
     delete b.levels[a.id];
     b.levelOrder = b.levelOrder.filter((x) => x !== a.id);
     // The next level up becomes the first floor, or the one below if there is none.

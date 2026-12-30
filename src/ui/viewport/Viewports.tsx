@@ -27,7 +27,7 @@ import { type Projection, sameProjection, snapshot } from "../../render/projecti
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { workerMaker } from "../../render/solidSource.ts";
 import { VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
-import { pickOptions, stairsHere, visibleDims } from "../../tools/shared.ts";
+import { pickOptions, roofsHere, stairsHere, visibleDims } from "../../tools/shared.ts";
 import type { ToolPointer } from "../../tools/tool.ts";
 import { PlanView } from "./PlanView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
@@ -107,6 +107,11 @@ export function Viewports() {
       const box = new Box3();
       const { level, levelId, buildingId } = place();
       for (const s of selection.items()) {
+        if ((s.kind === "roof" || s.kind === "roofEdge") && s.building === buildingId) {
+          const plan = roofsHere(session).roofs.find((r) => r.id === s.id.split("/")[0]);
+          for (const e of plan?.edges ?? []) box.expandByPoint(new Vector3(e.a[0], e.a[1], 0));
+          continue;
+        }
         if (s.kind === "stair" && s.building === buildingId) {
           const { stairs = [], wells = [] } = stairsHere(session);
           const plan = [...stairs, ...wells].find((x) => x.id === s.id);
@@ -362,6 +367,7 @@ export function Viewports() {
           dims: ui.dimensionsVisible(),
           full,
           ...stairsHere(session),
+          roofs: roofsHere(session).roofs,
         });
         const at = {
           x: width / 2 - center.x / unitsPerPx,
@@ -445,9 +451,10 @@ export function Viewports() {
       const shown = new Set<string>();
       for (const [b, { levels }] of Object.entries(at.variant.buildings))
         for (const l of Object.keys(levels)) if (ui.levelShown(b, l)) shown.add(`${b}/${l}`);
-      return { live: live(), at, shown };
+      return { live: live(), at, shown, roofs: ui.roofsShown() };
     },
-    ({ live: l, at, shown }) => {
+    ({ live: l, at, shown, roofs }) => {
+      l?.house.showRoofs(roofs);
       l?.house.showLevels((b, x) => shown.has(`${b}/${x}`));
       l?.house.sync(at.variant);
       l?.r.requestRender();
