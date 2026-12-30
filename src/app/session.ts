@@ -6,6 +6,7 @@
 
 import { type Accessor, createContext, createMemo } from "solid-js";
 import { createModelStore, type ModelStore } from "../commands/store.ts";
+import type { Side } from "../derive/dimensions.ts";
 import { newDesign } from "../model/factory.ts";
 import type {
   Building,
@@ -16,6 +17,7 @@ import type {
   Variant,
   VariantId,
 } from "../model/types.ts";
+import type { Lines } from "../outputs/hiddenLines.ts";
 import { createToolHost, type ToolHost } from "../tools/host.ts";
 import { type Clipboard, createClipboard } from "./clipboard.ts";
 import { createDialogs, type Dialogs } from "./dialogs.ts";
@@ -47,6 +49,8 @@ export interface Session {
   files: FileOps;
   tools: ToolHost;
   clipboard: Clipboard;
+  /** The lines of one side of a building, while there's a 3-D view to take them from [OUT-01]. */
+  drawElevation?: ((building: BuildingId, side: Side) => Promise<Lines>) | undefined;
 }
 
 /** The chosen building and level, or the nearest thing that exists. */

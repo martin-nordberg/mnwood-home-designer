@@ -2,10 +2,13 @@
 
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Session } from "../../app/session.ts";
+import type { Side } from "../../derive/dimensions.ts";
 import { headroom } from "../../derive/headroom.ts";
 import { chimneysOn, roofsAt } from "../../derive/roofs.ts";
 import { levelStairs } from "../../derive/stairs.ts";
 import type { Building, Level } from "../../model/types.ts";
+import { ELEVATIONS, elevationPrims } from "../../outputs/elevation.ts";
+import type { Lines } from "../../outputs/hiddenLines.ts";
 import { fileName, savePictures } from "../../persistence/savePicture.ts";
 import { PlanPage } from "../../plan/page.tsx";
 import { PAPERS, type PaperId, paper, SCALES } from "../../plan/paper.ts";
@@ -16,8 +19,12 @@ import { layoutSheet, type PlanSheet, type ScaleChoice, scaleName } from "../../
 interface Drawing {
   key: string;
   building: Building;
-  level: Level;
+  /** One of these. */
+  level?: Level;
+  side?: Side;
 }
+const named = (d: Drawing) =>
+  `${d.building.name}, ${d.level?.name.toLowerCase() ?? `${d.side} elevation`}`;
 interface Choices {
   paper: PaperId;
   scale: ScaleChoice;
@@ -33,39 +40,73 @@ export async function openPrint(session: Session): Promise<void> {
   const { place, store, ui, dialogs } = session;
   const { variant, buildingId } = place();
   const { meta, settings } = store.current();
+  const drawn = ({ level }: Drawing) =>
+    !!level && Object.keys(level.walls).length + Object.keys(level.notes).length > 0;
   const drawings: Drawing[] = variant.buildingOrder.flatMap((id) => {
     const building = variant.buildings[id];
-    return building
-      ? building.levelOrder.flatMap((l) => {
-          const level = building.levels[l];
-          return level ? [{ key: `${id}/${l}`, building, level }] : [];
-        })
-      : [];
+    if (!building) return [];
+    const plans = building.levelOrder.flatMap((l): Drawing[] => {
+      const level = building.levels[l];
+      return level ? [{ key: `${id}/${l}`, building, level }] : [];
+    });
+    const sides = ELEVATIONS.map((side): Drawing => ({ key: `${id}/@${side}`, building, side }));
+    return [...plans, ...(session.drawElevation && plans.some(drawn) ? sides : [])];
   });
-  const drawn = (d: Drawing) =>
-    Object.keys(d.level.walls).length + Object.keys(d.level.notes).length > 0;
   const mine = drawings.filter((d) => d.key.startsWith(`${buildingId}/`) && drawn(d));
   const [ticked, setTicked] = createSignal<ReadonlySet<string>>(new Set(mine.map((d) => d.key)), {
     ownedWrite: true,
   });
   const [choices, setChoices] = createSignal<Choices>(last, { ownedWrite: true });
   const date = new Date().toLocaleDateString("en-US", { dateStyle: "long" });
-  const sheet = (d: Drawing, c: Choices): PlanSheet => ({
-    title: meta.title,
-    subtitle: `${d.building.name}, ${d.level.name.toLowerCase()}`,
-    level: d.level,
-    ...levelStairs(d.building, d.key.split("/")[1] as string),
-    roofs: roofsAt(d.building, d.key.split("/")[1] as string),
-    headroom: headroom(d.building, d.key.split("/")[1] as string),
-    chimneys: chimneysOn(d.building, d.key.split("/")[1] as string),
-    north: variant.site.north - d.building.place.angle,
-    paper: paper(c.paper).size,
-    scale: c.scale,
-    dims: c.dims,
-    full: settings.fullDims,
-    furniture: c.furniture,
-    date,
+  /** The lines of the elevations that were asked for, as they come. */
+  const [lines, setLines] = createSignal<ReadonlyMap<string, Lines>>(new Map(), {
+    ownedWrite: true,
   });
+  const asked = new Map<string, Promise<Lines>>();
+  const wanted = (d: Drawing): Promise<Lines> => {
+    const old = asked.get(d.key);
+    if (old) return old;
+    const id = d.key.split("/")[0] as string;
+    const made = (session.drawElevation as NonNullable<typeof session.drawElevation>)(
+      id,
+      d.side as Side,
+    );
+    asked.set(d.key, made);
+    made.then(
+      (l) => setLines((m) => new Map(m).set(d.key, l)),
+      (e) => ui.notify(`The elevation couldn't be drawn: ${(e as Error).message}`, "error"),
+    );
+    return made;
+  };
+  const sheet = (d: Drawing, c: Choices, drawn = lines().get(d.key)): PlanSheet => {
+    const page = {
+      title: meta.title,
+      subtitle: named(d),
+      paper: paper(c.paper).size,
+      scale: c.scale,
+      dims: c.dims,
+      full: settings.fullDims,
+      furniture: c.furniture,
+      date,
+    };
+    const { level, side } = d;
+    if (!level)
+      return {
+        ...page,
+        draw: (text) =>
+          drawn ? elevationPrims(d.building, side as Side, drawn, { text, dims: c.dims }) : [],
+      };
+    const id = d.key.split("/")[1] as string;
+    return {
+      ...page,
+      level,
+      ...levelStairs(d.building, id),
+      roofs: roofsAt(d.building, id),
+      headroom: headroom(d.building, id),
+      chimneys: chimneysOn(d.building, id),
+      north: variant.site.north - d.building.place.angle,
+    };
+  };
   const chosen = () => drawings.filter((d) => ticked().has(d.key));
   const change = (c: Partial<Choices>) =>
     setChoices((old) => {
@@ -79,13 +120,16 @@ export async function openPrint(session: Session): Promise<void> {
       <PrintForm
         drawings={drawings}
         ticked={ticked()}
-        onTick={(key) =>
+        onTick={(key) => {
+          const d = drawings.find((x) => x.key === key);
+          if (d?.side) void wanted(d);
           setTicked((old) => {
             const next = new Set(old);
             if (!next.delete(key)) next.add(key);
             return next;
-          })
-        }
+          });
+        }}
+        ready={(d) => !d.side || lines().has(d.key)}
         choices={choices()}
         onChange={change}
         sheet={(d) => sheet(d, choices())}
@@ -99,8 +143,15 @@ export async function openPrint(session: Session): Promise<void> {
     dismissValue: "cancel",
   });
   if (answer === "cancel") return;
-  const pages = chosen().map((d) => {
-    const s = sheet(d, choices());
+  const list = chosen();
+  let ready: (Lines | undefined)[];
+  try {
+    ready = await Promise.all(list.map((d) => (d.side ? wanted(d) : undefined)));
+  } catch {
+    return; // said already
+  }
+  const pages = list.map((d, i) => {
+    const s = sheet(d, choices(), ready[i]);
     const layout = layoutSheet(s);
     return {
       name: `${s.title} - ${s.subtitle}`,
@@ -138,6 +189,8 @@ function PrintForm(props: {
   choices: Choices;
   onChange: (c: Partial<Choices>) => void;
   sheet: (d: Drawing) => PlanSheet;
+  /** An elevation takes a moment. */
+  ready: (d: Drawing) => boolean;
 }) {
   const [at, setAt] = createSignal(0);
   const chosen = () => props.drawings.filter((d) => props.ticked.has(d.key));
@@ -146,7 +199,7 @@ function PrintForm(props: {
     const d = list[Math.min(at(), list.length - 1)];
     if (!d) return undefined;
     const sheet = props.sheet(d);
-    return { sheet, layout: layoutSheet(sheet) };
+    return { sheet, layout: layoutSheet(sheet), ready: props.ready(d) };
   });
   const index = () => Math.min(at(), chosen().length - 1);
   return (
@@ -161,7 +214,7 @@ function PrintForm(props: {
                 checked={props.ticked.has(d.key)}
                 onChange={() => props.onTick(d.key)}
               />
-              {`${d.building.name}, ${d.level.name.toLowerCase()}`}
+              {named(d)}
             </label>
           )}
         </For>
@@ -249,6 +302,9 @@ function PrintForm(props: {
             <>
               <div class={["print-page", { upright: s().layout.size[0] < s().layout.size[1] }]}>
                 <PlanPage sheet={s().sheet} layout={s().layout} preview />
+                <Show when={!s().ready}>
+                  <p class="print-wait">Drawing…</p>
+                </Show>
               </div>
               <p class="print-note" role="status">
                 <Show when={chosen().length > 1}>

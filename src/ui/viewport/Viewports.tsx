@@ -12,11 +12,13 @@ import { ActionsContext } from "../../app/context.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import type { ContextItem } from "../../app/ui.ts";
+import { sideRight } from "../../derive/dimensions.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
 import type { P2 } from "../../derive/wallGraph.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
+import { linesOf } from "../../outputs/linesOf.ts";
 import { savePictures } from "../../persistence/savePicture.ts";
 import { PlanShapes } from "../../plan/PlanDrawing.tsx";
 import { itemPoints, type PlanItem, pickPlan, stairParts } from "../../plan/pick.ts";
@@ -27,7 +29,7 @@ import { House, type HouseItem } from "../../render/house.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { workerMaker } from "../../render/solidSource.ts";
-import { isElevation, VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
+import { isElevation, VIEW_DISTANCES, type ViewKind, viewBasis } from "../../render/views.ts";
 import type { FacePointer } from "../../tools/facade.ts";
 import {
   headroomHere,
@@ -51,12 +53,7 @@ interface ViewInfo {
 }
 
 /** What's to the right in each elevation, in the building's coordinates. */
-const RIGHTS: Partial<Record<ViewKind, P2>> = {
-  front: [1, 0],
-  back: [-1, 0],
-  left: [0, -1],
-  right: [0, 1],
-};
+const RIGHTS: Partial<Record<ViewKind, P2>> = sideRight;
 
 /** How near a click has to be to a wall, in CSS px [INPUT-02]. */
 const PICK_PX = 5;
@@ -506,10 +503,26 @@ export function Viewports() {
       else if (inPerspective(vp)) r.stepDistance(vp, req.step);
     });
 
+    session.drawElevation = async (building, side) => {
+      const at = place().variant.buildings[building]?.place;
+      const parts = await house.parts(building);
+      const turn = ((at?.angle ?? 0) * Math.PI) / 180;
+      const b = viewBasis(side, turn);
+      const view = {
+        right: b.right.toArray(),
+        up: b.up.toArray(),
+        dir: b.dir.toArray(),
+      };
+      const lines = await linesOf({ parts, view });
+      // From the building's own zero.
+      const [x, z] = [(at?.x ?? 0) * b.right.x + (at?.y ?? 0) * b.right.y, at?.floorZ ?? 0];
+      return lines.map((v, i) => v - (i % 2 ? z : x));
+    };
     setLive({ r, house });
     if (new URLSearchParams(location.search).has("e2e"))
       (window as unknown as { __mnhd: unknown }).__mnhd = { renderer: r, session, house };
     return () => {
+      session.drawElevation = undefined;
       offRequests();
       offViewport();
       detach();

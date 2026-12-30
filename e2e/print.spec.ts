@@ -128,3 +128,22 @@ test("plans and views are saved as PNG [OUT-01, OUT-02]", async ({ page }) => {
   expect(iso.ink).toBeGreaterThan(800);
   expect(iso.ink).toBeLessThan(7000);
 });
+
+test("an elevation prints as lines, with its floors [OUT-01]", async ({ page }) => {
+  await openPlan(page, "&demo=house");
+  await page.keyboard.press("Control+p");
+  await page.getByRole("checkbox", { name: "House, first floor" }).uncheck();
+  await page.getByRole("checkbox", { name: "House, second floor" }).uncheck();
+  await page.getByRole("checkbox", { name: "House, front elevation" }).check();
+  const drawing = page.getByRole("img", { name: "Sample house, House, front elevation" });
+  await expect(drawing).toContainText("Second floor, +9'");
+  await expect(page.locator(".print-wait")).toHaveCount(0);
+  // Nothing indoors: the lines are few, but the windows are among them.
+  const parts = await drawing
+    .locator("path")
+    .evaluateAll((all) =>
+      Math.max(...all.map((p) => (p.getAttribute("d") ?? "").split("M").length)),
+    );
+  expect(parts).toBeGreaterThan(80);
+  expect(parts).toBeLessThan(400);
+});

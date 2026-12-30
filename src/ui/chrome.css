@@ -381,3 +381,15 @@
 .print-note strong {
   color: var(--danger);
 }
+
+.print-page {
+  position: relative;
+}
+
+.print-wait {
+  position: absolute;
+  inset: 40% 0 auto;
+  margin: 0;
+  text-align: center;
+  color: #555;
+}

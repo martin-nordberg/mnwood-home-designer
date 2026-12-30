@@ -559,7 +559,7 @@ Picking uses Emmenwood Designer's method (three-mesh-bvh, with a tag per triangl
 
 ### 10.7 Elevations as drawings
 
-On screen, elevations are ordinary 3-D views. For paper, the existing hidden-line code turns them into clean lines [OUT-01]. A house has far more edges than a table, so each elevation is first cut down to the pieces that can be seen from that side. How fast this runs on a large colonial is unknown, and it's measured in Phase 2.
+On screen, elevations are ordinary 3-D views. For paper, `outputs/hiddenLines.ts` turns them into clean lines, in a worker of its own [OUT-01]. It isn't Emmenwood Designer's method, which splits every edge where another crosses it: here each edge starts whole, and the faces in front of it take away what they cover, nearest first. Edges indoors are gone after a wall or two, so nothing has to be sorted out beforehand. A large colonial (80 × 40 ft, two floors, 138 doors and windows, 46,000 triangles) takes about 0.12 s a side. The drawing adds the ground, the overall width and height, and the height of each floor (`outputs/elevation.ts`).
 
 ---
 

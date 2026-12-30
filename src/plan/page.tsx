@@ -82,15 +82,17 @@ export function PlanPage(props: {
       <text x={w() - MARGIN - 0.55} y={line() + 0.48} style={right}>
         {props.sheet.date}
       </text>
-      <g
-        class="page-north"
-        transform={`translate(${w() - MARGIN - 0.22} ${line() + 0.34}) rotate(${-props.sheet.north})`}
-      >
-        <path class="page-line" d="M0 0.2V-0.17M-0.06 -0.05L0 -0.17L0.06 -0.05" />
-        <text y="-0.19" transform="translate(0 0)" font-size="0.1">
-          N
-        </text>
-      </g>
+      <Show when={props.sheet.north !== undefined}>
+        <g
+          class="page-north"
+          transform={`translate(${w() - MARGIN - 0.22} ${line() + 0.34}) rotate(${-(props.sheet.north ?? 0)})`}
+        >
+          <path class="page-line" d="M0 0.2V-0.17M-0.06 -0.05L0 -0.17L0.06 -0.05" />
+          <text y="-0.19" transform="translate(0 0)" font-size="0.1">
+            N
+          </text>
+        </g>
+      </Show>
       <Show when={!props.layout.fits}>
         <text class="page-warning" x={w() / 2} y={line() - 0.1}>
           Larger than the page

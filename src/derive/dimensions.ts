@@ -41,6 +41,14 @@ export const sideNormal: Record<Side, P2> = {
   right: [1, 0],
 };
 
+/** What's on the right when you look at that side. */
+export const sideRight: Record<Side, P2> = {
+  front: [1, 0],
+  back: [-1, 0],
+  left: [0, -1],
+  right: [0, 1],
+};
+
 interface Stop {
   /** Along the side. */
   t: number;

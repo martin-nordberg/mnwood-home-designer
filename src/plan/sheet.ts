@@ -22,14 +22,16 @@ export type ScaleChoice = "standard" | "fill" | (typeof SCALES)[number];
 export interface PlanSheet {
   title: string;
   subtitle: string;
-  level: Level;
+  /** What's drawn: a level, or something else at a size of lettering in the building's inches. */
+  level?: Level;
+  draw?: (text: number) => Prim[];
   stairs?: readonly StairPlan[];
   wells?: readonly StairPlan[];
   roofs?: readonly RoofPlan[];
   chimneys?: readonly ChimneyPlan[];
   headroom?: Headroom;
-  /** Degrees counter-clockwise from the top of the drawing. */
-  north: number;
+  /** Degrees counter-clockwise from the top of the drawing. Elevations have none. */
+  north?: number;
   /** The paper, wide side first. It's turned if that suits the drawing better. */
   paper: readonly [number, number];
   scale: ScaleChoice;
@@ -96,16 +98,21 @@ export interface Layout {
 export function layoutSheet(s: PlanSheet): Layout {
   const drawing = (scale: number) => {
     const text = TEXT / scale;
-    const prims = levelPrimitives(s.level, {
-      text,
-      dims: s.dims,
-      full: s.full,
-      stairs: s.stairs,
-      wells: s.wells,
-      roofs: s.roofs,
-      chimneys: s.chimneys,
-      headroom: s.headroom,
-    }).filter((p) => s.furniture || !p.id.startsWith("item:"));
+    const prims = (
+      s.draw?.(text) ??
+      (s.level
+        ? levelPrimitives(s.level, {
+            text,
+            dims: s.dims,
+            full: s.full,
+            stairs: s.stairs,
+            wells: s.wells,
+            roofs: s.roofs,
+            chimneys: s.chimneys,
+            headroom: s.headroom,
+          })
+        : [])
+    ).filter((p) => s.furniture || !p.id.startsWith("item:"));
     return { prims, box: primsBox(prims, text) ?? { min: [0, 0], max: [120, 120] } };
   };
   const room = (size: readonly [number, number]): P2 => [

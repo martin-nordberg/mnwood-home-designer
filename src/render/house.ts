@@ -20,6 +20,7 @@ import { besideLevel } from "../derive/beside.ts";
 import { levelPieces, type Piece } from "../derive/pieces.ts";
 import { floorHeights } from "../model/levels.ts";
 import type { Variant } from "../model/types.ts";
+import type { LinePart } from "../outputs/hiddenLines.ts";
 import type { SolidMaker } from "./solidSource.ts";
 import { SolidSource } from "./solidSource.ts";
 import { type Mark, SlotTable, surfaceMaterial, useSlots } from "./surfaces.ts";
@@ -196,6 +197,28 @@ export class House {
             }
       }
     return box;
+  }
+
+  /** Everything of one building, for its elevations: also what's hidden on screen [OUT-01]. */
+  async parts(building: string): Promise<LinePart[]> {
+    while (!this.settled) await new Promise((done) => setTimeout(done, 30));
+    this.group.updateMatrixWorld(true);
+    const out: LinePart[] = [];
+    for (const [key, { shown }] of this.levels) {
+      if (!key.startsWith(`${building}/`)) continue;
+      for (const { mesh, lines, ready, piece } of shown.values()) {
+        // Ceilings are thin, and indoors.
+        if (!ready || piece.id.startsWith("ceiling:")) continue;
+        const positions = mesh.geometry.getAttribute("position").array as Float32Array;
+        const edges = lines.geometry.getAttribute("position").array as Float32Array;
+        out.push({
+          positions,
+          ...(piece.glass ? {} : { edges }),
+          matrix: mesh.matrixWorld.toArray(),
+        });
+      }
+    }
+    return out;
   }
 
   highlight(state: House["state"], accent: string): void {
