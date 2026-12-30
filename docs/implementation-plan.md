@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.5: Phase 1 is done, and Phase 2 is under way |
+| **Status** | Draft v0.5: Phase 1 is done, and all of Phase 2 is built and waits for a hands-on check |
 | **Implements** | `docs/requirements.md` v0.6, following `docs/design.md` |
 | **Last updated** | 2026-12-30 |
 
@@ -131,8 +131,8 @@ Small commits straight to `main` [DEV-05]. Tags `phase-0` to `phase-4`, then `v1
 
 **Exit criteria**
 
-- The **cabin** and the **two-story house** are complete outside, walkable inside, and kept as test files.
-- Changing the two-story house's width keeps its upper floor, stairs and customized roof intact.
+- The **cabin** and the **two-story house** are complete outside, walkable inside, and kept as test files. *`tests/homes/cabin.test.ts` and `tests/homes/twoStory.test.ts` draw them, build every solid, and walk from the lawn into the rooms.*
+- Changing the two-story house's width keeps its upper floor, stairs and customized roof intact. *Tested 4 ft wider and 3 ft narrower.*
 - Tag `phase-2`, and deploy.
 
 ---

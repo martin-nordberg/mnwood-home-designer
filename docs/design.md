@@ -5,7 +5,7 @@
 | **Status** | Draft v0.3: regular shapes added; all review decisions (R-1 to R-12) recorded |
 | **Implements** | `docs/requirements.md` v0.6 (requirement IDs are cited in brackets, e.g. [WALL-04]) |
 | **Plan** | `docs/implementation-plan.md` |
-| **Last updated** | 2026-12-28 |
+| **Last updated** | 2026-12-30 |
 
 ## 0. Design decisions
 
@@ -360,7 +360,7 @@ Dragging a wall by a distance *d* [WALL-04]:
 - Its line shifts by *d*. Each end node slides along the **neighboring wall's direction**, so the neighbors keep their angles and only change length.
 - A neighbor in the same straight line moves along. With **Ctrl**, it stays, and a short connecting wall fills the jog (R-2).
 - Tees on the moving wall slide along their own walls. Openings keep their distance from the nearer end, and are flagged if the wall becomes too short for them.
-- **Other levels** [LEVEL-09]: outer walls whose outside faces lie on the same line and overlap in length move together, unless Ctrl is held.
+- **Other levels** [LEVEL-09]: outer walls whose outside faces lie on the same line and overlap in length move together, unless Ctrl is held. A match carries on from level to level, so a whole side moves as one, and all levels stop where the first of them has to.
 - The drag stops before a neighbor would reach zero length.
 
 **Typed room sizes** move the right or back wall by the difference (R-1). For rooms that aren't rectangular, each wall's own length is typed instead.
@@ -685,6 +685,8 @@ An assets-only Worker at `home-designer.emmenwood.com`, with the same security h
 Emmenwood Designer **missed its 100 ms edit target** (110–160 ms), and the time went on the interface catching up, not on geometry. Most of it was dimensions, the tree and properties all updating at once. Here, from the start, dimensions belong to the per-item plan primitives, and the tree and the views you aren't working in update a frame later.
 
 A generated benchmark at the size of NFR-02 is checked in each phase [NFR-01, NFR-02].
+
+**At the end of Phase 2**, with five houses of 80 × 40 ft (65 rooms, 690 doors and windows, 230,000 triangles) in a test browser without a graphics card: opening took under half a second, a roof 1 ms, and moving a window 20–120 ms until the 3-D view had it, so the largest design is at the edge of its budget. The program's own work for a frame that shows everything is about 10 ms of the 16.7 there are. Frames per second can only be judged on a real computer.
 
 ---
 
