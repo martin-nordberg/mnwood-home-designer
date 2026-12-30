@@ -49,6 +49,7 @@ const DRAWING: { title: string; rows: [string, string][] }[] = [
       ["X on L- or U-shaped stairs", "Turn to the other side"],
       ["R on a chimney", "A quarter turn"],
       ["Roof: click an edge", "Its own pitch, overhang or gable; Delete takes its settings back"],
+      ["X on a section", "Look the other way; R turns it, Delete takes it away"],
       ["Shift+click", "Add to the selection"],
       ["The eye beside a level", "Hide it in 3-D, to look into the one below"],
     ],

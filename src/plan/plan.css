@@ -279,6 +279,22 @@
 }
 
 /* Another level, under the floors, which let it through [LEVEL-02]. */
+.plan .plan-section-line {
+  fill: none;
+  stroke: var(--plan-accent);
+  stroke-width: 2px;
+  stroke-dasharray: 14px 4px 3px 4px;
+}
+
+.plan .plan-section-arrows {
+  fill: var(--plan-accent);
+  stroke: none;
+}
+
+.plan .plan-section.off {
+  opacity: 0.45;
+}
+
 .plan .plan-underlay {
   fill: var(--plan-accent);
   fill-opacity: 0.3;

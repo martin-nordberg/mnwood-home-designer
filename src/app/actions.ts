@@ -95,7 +95,7 @@ const TOOLS: [ToolId, string, string?, string?][] = [
   ["dimension", "Dimension", "E", "Dimension of your own: click two points, then where it goes"],
   ["note", "Note", "J", "Note: click where it goes, then type"],
   ["measure", "Measure", "M", "Measure between two points. Enter keeps it as a dimension"],
-  ["section", "Section", "S"],
+  ["section", "Section", "S", "Section: click or drag a line to cut the house open along it"],
   ["walk", "Walk", "G"],
 ];
 
@@ -166,6 +166,13 @@ const DEFS: Def[] = [
     label: "Hide walls facing you",
     hint: "In 3-D, leave out the outer walls on your side",
   },
+  {
+    id: "view.section",
+    label: "Cut at the section",
+    shortcut: "Shift+S",
+    hint: "Turn the section off, or on again",
+  },
+  { id: "view.saved", label: "Saved views…", hint: "Keep this view, or go back to one" },
   {
     id: "view.oneBuilding",
     label: "One building in elevations",
@@ -557,6 +564,14 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
     if (on && !three && prefs.current().layout.viewports === "single")
       ui.viewRequests.emit({ kind: "view", view: "iso" });
   };
+  bind("view.section", {
+    run: () => ui.setSection({ on: !ui.section().on }),
+    checked: () => ui.section().on,
+    enabled: () => !!ui.section().line,
+  });
+  bind("view.saved", {
+    run: () => void import("../ui/dialogs/savedViews.tsx").then((m) => m.openSavedViews(session)),
+  });
   bind("view.dollhouse", {
     run: () => inside({ above: !ui.dollhouse().above }),
     checked: () => ui.dollhouse().above,

@@ -15,6 +15,7 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
   UnsignedByteType,
+  type Vector4,
 } from "three";
 
 const WIDTH = 64;
@@ -89,6 +90,8 @@ export interface SurfaceUniforms {
   accent: IUniform<Color>;
   slotBase: IUniform<number>;
   opacity: IUniform<number>;
+  /** The plane of the section: what's in front of it stays. */
+  section: IUniform<Vector4>;
 }
 
 const vertexShader = /* glsl */ `
@@ -97,23 +100,34 @@ const vertexShader = /* glsl */ `
   in float slot;
   flat out vec4 vSurface;
   out vec3 vNormal;
+  out vec3 vWorld;
   void main() {
     int i = slotBase + int(slot + 0.5);
     vSurface = texelFetch(table, ivec2(i % ${WIDTH}, i / ${WIDTH}), 0);
     vNormal = mat3(modelMatrix) * normal;
+    vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
-/** The clean look: flat colors, lit by which way a face looks [VIEW-08]. */
+/**
+ * The clean look: flat colors, lit by which way a face looks [VIEW-08].
+ */
 const fragmentShader = /* glsl */ `
   uniform vec3 accent;
   uniform float opacity;
   flat in vec4 vSurface;
   in vec3 vNormal;
   out vec4 color;
+  in vec3 vWorld;
+  #ifdef SECTION
+    uniform vec4 section;
+  #endif
   #define gl_FragColor color
   void main() {
+    #ifdef SECTION
+      if (dot(section.xyz, vWorld) + section.w < 0.0) discard;
+    #endif
     vec3 n = normalize(gl_FrontFacing ? vNormal : -vNormal);
     float sun = max(0.0, dot(n, normalize(vec3(-0.45, -0.75, 0.9))));
     float sky = 0.5 + 0.5 * n.z;
@@ -128,7 +142,10 @@ const fragmentShader = /* glsl */ `
 `;
 
 /** One for solid things and one for glass. Each mesh says where its run starts as it's drawn. */
-export function surfaceMaterial(shared: Pick<SurfaceUniforms, "table" | "accent">, glass = false) {
+export function surfaceMaterial(
+  shared: Omit<SurfaceUniforms, "slotBase" | "opacity">,
+  { glass = false, section = false } = {},
+) {
   return new ShaderMaterial({
     glslVersion: GLSL3,
     vertexShader,
@@ -138,6 +155,7 @@ export function surfaceMaterial(shared: Pick<SurfaceUniforms, "table" | "accent"
       slotBase: { value: 0 },
       opacity: { value: glass ? 0.35 : 1 },
     } satisfies SurfaceUniforms as unknown as Record<string, IUniform>,
+    defines: section ? { SECTION: 1 } : {},
     transparent: glass,
     depthWrite: !glass,
     ...(glass ? { side: DoubleSide } : {}),

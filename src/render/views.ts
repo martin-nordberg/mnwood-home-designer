@@ -12,6 +12,18 @@ export type StandardView = "front" | "back" | "left" | "right" | "top" | "bottom
 /** A plan is looked at from above, but is a drawing of one level, not a view of the roof. */
 export type ViewKind = StandardView | "plan" | "iso" | "free";
 
+export const VIEW_LABELS: Record<ViewKind, string> = {
+  plan: "Plan",
+  front: "Front",
+  back: "Back",
+  left: "Left",
+  right: "Right",
+  iso: "Iso",
+  top: "From above",
+  bottom: "Underside",
+  free: "3-D",
+};
+
 export const STANDARD_VIEWS: readonly StandardView[] = [
   "front",
   "back",

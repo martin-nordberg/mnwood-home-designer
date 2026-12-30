@@ -9,11 +9,13 @@ import { createEffect, createSignal, For, onSettled, Show, useContext } from "so
 import { Box3, Vector3 } from "three";
 import { VIEWS } from "../../app/actions.ts";
 import { ActionsContext } from "../../app/context.ts";
+import { restoreView } from "../../app/savedViews.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import type { ContextItem } from "../../app/ui.ts";
 import { sideRight } from "../../derive/dimensions.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
+import { intoSection } from "../../derive/section.ts";
 import type { P2 } from "../../derive/wallGraph.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
@@ -29,7 +31,13 @@ import { House, type HouseItem } from "../../render/house.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { workerMaker } from "../../render/solidSource.ts";
-import { isElevation, VIEW_DISTANCES, type ViewKind, viewBasis } from "../../render/views.ts";
+import {
+  isElevation,
+  VIEW_DISTANCES,
+  VIEW_LABELS,
+  type ViewKind,
+  viewBasis,
+} from "../../render/views.ts";
 import type { FacePointer } from "../../tools/facade.ts";
 import {
   headroomHere,
@@ -116,6 +124,7 @@ export function Viewports() {
       const d = r.basisOf(vp).dir;
       const inside = vp.kind === "iso" || vp.kind === "free";
       const order = building?.levelOrder ?? [];
+      const section = ui.section();
       house.cut({
         ...(side && ui.oneBuilding() && buildingId ? { only: buildingId } : {}),
         ...(inside && above && buildingId && levelId
@@ -127,6 +136,7 @@ export function Viewports() {
               },
             }
           : {}),
+        ...(section.on && section.line ? { section: section.line } : {}),
         ...(inside && walls ? { facing: [-d.x, -d.y] as const } : {}),
       });
     };
@@ -215,7 +225,12 @@ export function Viewports() {
         return item && { building: buildingId, level: levelId, ...item };
       }
       cut(vp);
-      return r.raycast(x, y, house.meshes())?.hits[0]?.object.userData.item;
+      const { line, on } = ui.section();
+      const hits = r.raycast(x, y, house.meshes())?.hits ?? [];
+      const first = hits.find(
+        ({ point }) => !on || !line || intoSection(line, [point.x, point.y]) >= 0,
+      );
+      return first?.object.userData.item;
     };
 
     const offViews = r.onViewsChange((vps) =>
@@ -499,8 +514,12 @@ export function Viewports() {
       else if (req.kind === "view") r.setView(vp, req.view);
       else if (req.kind === "fit") r.zoomToFit();
       else if (req.kind === "fitSelection") r.fitBox(selectionBox(), planSelection());
-      else if (req.kind === "perspective") r.setPerspective(vp, req.on);
-      else if (inPerspective(vp)) r.stepDistance(vp, req.step);
+      else if (req.kind === "camera") req.done(r.cameraOf(vp));
+      else if (req.kind === "restoreCamera") {
+        // Going to another building fits its plan; this comes after that.
+        setTimeout(() => r.setCamera(vp, req.camera));
+      } else if (req.kind === "perspective") r.setPerspective(vp, req.on);
+      else if (req.kind === "distance" && inPerspective(vp)) r.stepDistance(vp, req.step);
     });
 
     session.drawElevation = async (building, side) => {
@@ -564,7 +583,7 @@ export function Viewports() {
         at,
         shown,
         roofs: ui.roofsShown(),
-        views: [ui.dollhouse(), ui.oneBuilding()], // the renderer asks for these
+        views: [ui.dollhouse(), ui.oneBuilding(), ui.section()], // the renderer asks for these
       };
     },
     ({ live: l, at, shown, roofs }) => {
@@ -646,6 +665,7 @@ export function Viewports() {
     const vp = r?.getViewports()[id];
     if (!r || !vp) return [];
     const persp = inPerspective(vp);
+    const saved = Object.entries(place().variant.savedViews ?? {});
     return [
       ...VIEWS.map(([view, label, shortcut]) => ({
         label,
@@ -671,17 +691,23 @@ export function Viewports() {
             })),
           ]
         : []),
+      ...(saved.length
+        ? [
+            { heading: "Saved views" },
+            ...saved.map(([view, { name }]) => ({
+              label: name,
+              run: () => {
+                setActive(id);
+                queueMicrotask(() => restoreView(session, view));
+              },
+            })),
+          ]
+        : []),
     ];
   };
 
   const label = (kind: ViewKind) =>
-    kind === "plan"
-      ? (place().level?.name ?? "Plan")
-      : kind === "free"
-        ? "3-D"
-        : kind === "top"
-          ? "From above"
-          : (VIEWS.find(([v]) => v === kind)?.[1] ?? "Underside");
+    kind === "plan" ? (place().level?.name ?? "Plan") : VIEW_LABELS[kind];
 
   return (
     <div

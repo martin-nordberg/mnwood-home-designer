@@ -80,6 +80,8 @@ export const MENUS: MenuDef[] = [
       "view.underlay.above",
       "#Show",
       "view.roofs",
+      "view.saved",
+      "view.section",
       "view.dollhouse",
       "view.facingWalls",
       "view.oneBuilding",

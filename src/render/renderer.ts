@@ -29,6 +29,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import type { SavedView } from "../model/types.ts";
 import { LAYOUT_VIEWS, type Layout, layoutRects, type Rect } from "./layout.ts";
 import {
   type Basis,
@@ -148,6 +149,7 @@ export class Renderer {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); //
     this.renderer.setScissorTest(true);
+    this.renderer.localClippingEnabled = true; // the edge lines at a section
     this.renderer.info.autoReset = false;
 
     this.scene.add(new AmbientLight(0xffffff, 1.1));
@@ -521,7 +523,31 @@ export class Renderer {
     return { vp, hits: this.raycaster.intersectObjects(objects, true) };
   }
 
-  /** The current view state, for tests and saved views. */
+  /** A viewport's camera, to keep with a saved view [VIEW-09]. */
+  cameraOf(vp: Viewport): SavedView["camera"] {
+    const { center, unitsPerPx } = this.frameOf(vp);
+    return {
+      kind: vp.kind,
+      center: [center.x, center.y, center.z],
+      unitsPerPx,
+      q: [vp.q.x, vp.q.y, vp.q.z, vp.q.w],
+      perspective: inPerspective(vp),
+      distance: vp.distance,
+    };
+  }
+
+  setCamera(vp: Viewport, c: SavedView["camera"]): void {
+    vp.kind = c.kind;
+    // The elevations turn with the building, so theirs may have changed.
+    if (c.kind === "free") vp.q.set(...c.q).normalize();
+    else vp.q.copy(basisToQuaternion(viewBasis(c.kind, this.turn)));
+    vp.perspective = c.perspective;
+    vp.distance = clampDistance(c.distance);
+    this.setFrame(vp, { center: new Vector3(...c.center), unitsPerPx: c.unitsPerPx });
+    this.viewsChanged();
+  }
+
+  /** The current view state, for tests. */
   viewState(): {
     shared: { center: number[]; unitsPerPx: number };
     plan: { center: number[]; unitsPerPx: number };

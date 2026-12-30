@@ -4,6 +4,7 @@
 import * as v from "valibot";
 import {
   BUILDING_KINDS,
+  CAMERA_KINDS,
   DOOR_STYLES,
   DORMER_TYPES,
   GARAGE_STYLES,
@@ -250,6 +251,26 @@ const building = v.pipe(
   ),
 );
 
+const point = v.tuple([num, num]);
+const savedView = v.object({
+  name: v.string(),
+  camera: v.object({
+    kind: v.picklist(CAMERA_KINDS),
+    center: v.tuple([num, num, num]),
+    unitsPerPx: positive,
+    q: v.tuple([num, num, num, num]),
+    perspective: v.boolean(),
+    distance: positive,
+  }),
+  building: v.optional(id),
+  level: v.optional(id),
+  hidden: v.array(v.string()),
+  roofs: v.boolean(),
+  dollhouse: v.object({ above: v.boolean(), walls: v.boolean() }),
+  oneBuilding: v.boolean(),
+  section: v.optional(v.object({ a: point, b: point })),
+});
+
 const variant = v.pipe(
   v.object({
     name: v.string(),
@@ -259,6 +280,7 @@ const variant = v.pipe(
     }),
     buildings: v.record(id, building),
     buildingOrder: v.array(id),
+    savedViews: v.optional(v.record(id, savedView)),
   }),
   v.check(
     (x) => inOrder(x.buildings, x.buildingOrder),

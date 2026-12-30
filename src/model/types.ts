@@ -22,6 +22,7 @@ export type StairId = Id;
 export type RoofId = Id;
 export type DormerId = Id;
 export type ChimneyId = Id;
+export type ViewId = Id;
 
 export interface MnhdFile {
   format: "mnhd";
@@ -66,6 +67,49 @@ export interface Variant {
   site: Site;
   buildings: Record<BuildingId, Building>;
   buildingOrder: BuildingId[];
+  /** In the order they were saved [VIEW-09]. */
+  savedViews?: Record<ViewId, SavedView>;
+}
+
+/** An upright cut through the house, in the site's coordinates. What's to the left stays. */
+export interface SectionLine {
+  a: [number, number];
+  b: [number, number];
+}
+
+export const CAMERA_KINDS = [
+  "plan",
+  "front",
+  "back",
+  "left",
+  "right",
+  "top",
+  "bottom",
+  "iso",
+  "free",
+] as const;
+
+/** A view as it was, with what it showed [VIEW-09]. */
+export interface SavedView {
+  name: string;
+  camera: {
+    kind: (typeof CAMERA_KINDS)[number];
+    center: [number, number, number];
+    unitsPerPx: number;
+    /** How the camera is turned: a quaternion. */
+    q: [number, number, number, number];
+    perspective: boolean;
+    distance: number;
+  };
+  /** What was being edited. */
+  building?: BuildingId;
+  level?: LevelId;
+  /** Levels that were hidden, as `building/level`. */
+  hidden: string[];
+  roofs: boolean;
+  dollhouse: { above: boolean; walls: boolean };
+  oneBuilding: boolean;
+  section?: SectionLine;
 }
 
 export interface Site {

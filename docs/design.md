@@ -159,7 +159,7 @@ interface Variant {
   schemes: { interior: SchemeSet; exterior: SchemeSet };  // [COLOR-09]
   suites: Record<SuiteId, { name: string; tint: string }>; // [SUITE-02]
   routines: Record<RoutineId, Routine>;                    // [FLOW-03]
-  savedViews: Record<ViewId, SavedView>;                   // [VIEW-09]
+  savedViews?: Record<ViewId, SavedView>;                  // [VIEW-09]
 }
 ```
 
@@ -509,7 +509,7 @@ The viewport system is Emmenwood Designer's: one canvas divided into viewports, 
 | **Elevation** (exterior side, or interior wall) | 3-D renderer, orthographic | Move and resize openings and cabinets |
 | **3-D** (orbit, dollhouse, walk) | 3-D renderer | Select, paint, properties |
 
-A new window shows one large plan [UI-08]. An **interior elevation** [VIEW-03] stands the camera in the room facing a wall and clips everything behind the viewer. A **section plane** and saved views are copied and adapted [VIEW-09].
+A new window shows one large plan [UI-08]. An **interior elevation** [VIEW-03] stands the camera in the room facing a wall and clips everything behind the viewer. A **section** is an upright cut [VIEW-09]. It's drawn on the plan as a line with arrows for the way you look, which suits a house better than Emmenwood Designer's plane on a face; a level cut is what the dollhouse view is for. The line is in the site's coordinates and belongs to the window, not the design. Every view but the plan leaves out what's before it: the shaders drop those points, and `geometry/slice.ts` closes each solid that's cut, from its own triangles, so no kernel is needed and the cut follows a drag. **Saved views** are in the file, in their variant: the camera, the building and level, what was hidden, and the section.
 
 - **Exterior elevations** face the chosen building's sides squarely, whatever its angle on the site. They show every building, or only that one [VIEW-02]. Doors and windows are dragged along and up, and catch on the lines of the others on that side, on every level; the chosen one has a handle on each side (`tools/facade.ts`) [VIEW-11].
 - **Looking inside** [VIEW-05] has two switches for 3-D views, which also go together: **Dollhouse** leaves out all that's above the chosen level with its ceilings, and **Hide walls facing you** leaves out the outer walls on the viewer's side as the view turns.

@@ -6,6 +6,7 @@ import { SessionContext } from "../../app/session.ts";
 import { underlayLevel } from "../../app/underlay.ts";
 import { headroom } from "../../derive/headroom.ts";
 import { chimneysOn, roofsAt } from "../../derive/roofs.ts";
+import { lineFromSite, looking } from "../../derive/section.ts";
 import { levelStairs, stairPlan } from "../../derive/stairs.ts";
 import { PlanDrawing, type PlanPlace } from "../../plan/PlanDrawing.tsx";
 import { itemPath, type PlanItem, stairParts } from "../../plan/pick.ts";
@@ -126,6 +127,31 @@ export function PlanView(props: { proj: Projection }) {
       "background-position": `${x}px ${y}px`,
     };
   };
+  /** The section's line, with arrows the way you look [VIEW-09]. */
+  const section = () => {
+    const { line, on } = ui.section();
+    const b = building();
+    if (!line || !b || !(on || ui.tool() === "section")) return undefined;
+    const s = lineFromSite(b.place, line);
+    const [nx, ny] = looking(s);
+    const u = 14 / at().scale;
+    const arrow = ([x, y]: [number, number]) =>
+      pathData(
+        polygonOps([
+          [x + ny * 0.4 * u, y - nx * 0.4 * u],
+          [x + nx * u, y + ny * u],
+          [x - ny * 0.4 * u, y + nx * 0.4 * u],
+        ]),
+      );
+    return {
+      on,
+      arrows: arrow(s.a) + arrow(s.b),
+      line: pathData([
+        ["M", ...s.a],
+        ["L", ...s.b],
+      ]),
+    };
+  };
   const shapes = () => tools.tool().shapes?.() ?? [];
   /** Sizes are showing, so the names step back. */
   const measuring = () => shapes().some((s) => s.kind === "label");
@@ -174,6 +200,14 @@ export function PlanView(props: { proj: Projection }) {
       >
         <Show when={outline(ui.hover())}>{(d) => <path class="plan-hover" d={d()} />}</Show>
         <For each={selection.items()}>{(s) => <path class="plan-selected" d={outline(s)} />}</For>
+        <Show when={section()}>
+          {(s) => (
+            <g class={["plan-section", { off: !s().on }]}>
+              <path class="plan-section-line" d={s().line} />
+              <path class="plan-section-arrows" d={s().arrows} />
+            </g>
+          )}
+        </Show>
         <ToolShapes shapes={shapes()} scale={at().scale} />
       </PlanDrawing>
     </div>

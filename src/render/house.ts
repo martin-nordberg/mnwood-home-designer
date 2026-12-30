@@ -6,20 +6,28 @@
 
 import {
   Box3,
+  BufferAttribute,
+  BufferGeometry,
   Color,
+  DoubleSide,
   Group,
   type IUniform,
   LineBasicMaterial,
   LineSegments,
   Mesh,
+  MeshBasicMaterial,
+  Plane,
   type ShaderMaterial,
   Vector3,
+  Vector4,
 } from "three";
 import type { SelItem } from "../app/selection.ts";
 import { besideLevel } from "../derive/beside.ts";
 import { levelPieces, type Piece } from "../derive/pieces.ts";
+import { looking } from "../derive/section.ts";
+import { sliceSolid } from "../geometry/slice.ts";
 import { floorHeights } from "../model/levels.ts";
-import type { Variant } from "../model/types.ts";
+import type { SectionLine, Variant } from "../model/types.ts";
 import type { LinePart } from "../outputs/hiddenLines.ts";
 import type { SolidMaker } from "./solidSource.ts";
 import { SolidSource } from "./solidSource.ts";
@@ -39,6 +47,8 @@ interface Shown {
   /** What it is now, and what it's turning into. */
   piece: Piece;
   next?: Piece;
+  /** Where the section cuts it. */
+  cap?: { key: string; mesh: Mesh; empty: boolean };
 }
 
 interface LevelScene {
@@ -57,7 +67,12 @@ export interface Cutaway {
   under?: { building: string; levels: ReadonlySet<string>; top: string };
   /** The outer walls that face this way, in the world. */
   facing?: readonly [number, number];
+  /** All on the far side of a cut [VIEW-09]. */
+  section?: SectionLine;
 }
+
+/** What a section cuts through. */
+const CUT_COLOR = "#59636f";
 
 export class House {
   readonly group = new Group();
@@ -66,8 +81,19 @@ export class House {
   private readonly slots = new SlotTable();
   private readonly table: IUniform = { value: this.slots.texture };
   private readonly accent: IUniform<Color> = { value: new Color("#6fa8dc") };
-  private readonly solid: ShaderMaterial;
-  private readonly glass: ShaderMaterial;
+  private readonly section: IUniform<Vector4> = { value: new Vector4(0, 0, 0, 1) };
+  /** Each as usual, and as cut by a section. */
+  private readonly solid: [ShaderMaterial, ShaderMaterial];
+  private readonly glass: [ShaderMaterial, ShaderMaterial];
+  private readonly plane = new Plane();
+  private readonly cutFace = new MeshBasicMaterial({
+    color: CUT_COLOR,
+    side: DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+  });
+  private readonly cutEdge = new LineBasicMaterial({ color: "#1c232c" });
   private readonly edges = new LineBasicMaterial({ color: "#39424e" });
   private variant?: Variant;
   private roofsShown = true;
@@ -82,9 +108,17 @@ export class House {
       this.settle();
       onChange();
     });
-    const shared = { table: this.table, accent: this.accent };
-    this.solid = surfaceMaterial(shared);
-    this.glass = surfaceMaterial(shared, true);
+    const shared = {
+      table: this.table,
+      accent: this.accent,
+      section: this.section,
+    };
+    const both = (glass: boolean): [ShaderMaterial, ShaderMaterial] => [
+      surfaceMaterial(shared, { glass }),
+      surfaceMaterial(shared, { glass, section: true }),
+    ];
+    this.solid = both(false);
+    this.glass = both(true);
   }
 
   sync(variant: Variant): void {
@@ -139,6 +173,14 @@ export class House {
 
   /** Sets up the next view to be drawn or picked in. */
   cut(c: Cutaway): void {
+    if (c.section) {
+      const [x, y] = looking(c.section);
+      const w = -(x * c.section.a[0] + y * c.section.a[1]);
+      this.section.value.set(x, y, 0, w);
+      this.plane.set(new Vector3(x, y, 0), w);
+    }
+    const as = c.section ? 1 : 0;
+    this.edges.clippingPlanes = c.section ? [this.plane] : null;
     for (const [key, l] of this.levels) {
       const [building, level] = key.split("/") as [string, string];
       const doll = c.under?.building === building ? c.under : undefined;
@@ -151,12 +193,62 @@ export class House {
       const a = l.group.rotation.z;
       const [x, y] = c.facing ?? [0, 0];
       const f = [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)] as const;
-      for (const { mesh, ready, piece } of l.shown.values())
+      for (const { mesh, ready, piece } of l.shown.values()) {
+        mesh.material = (piece.glass ? this.glass : this.solid)[as];
         mesh.visible =
           ready &&
           !(doll?.top === level && (piece.id.startsWith("ceiling:") || isRoof(piece))) &&
           !(c.facing && piece.out && piece.out[0] * f[0] + piece.out[1] * f[1] > 0.05);
+      }
+      for (const s of l.shown.values()) this.open(s, c.section && s.mesh.visible);
     }
+  }
+
+  /** Closes a solid where the section opens it. */
+  private open(s: Shown, on: boolean | undefined): void {
+    if (!on || s.piece.glass) {
+      if (s.cap) s.cap.mesh.visible = false;
+      return;
+    }
+    const { mesh } = s;
+    // The section, as the piece's own coordinates have it.
+    const m = mesh.matrixWorld.elements;
+    const { x, y, w } = this.section.value;
+    const [cos, sin] = [m[0] as number, m[1] as number];
+    const plane = {
+      normal: [x * cos + y * sin, y * cos - x * sin] as const,
+      w: w + x * (m[12] as number) + y * (m[13] as number),
+    };
+    const key = [...plane.normal, plane.w, mesh.geometry.id].join();
+    if (s.cap?.key !== key) {
+      this.dropCap(s);
+      const g = mesh.geometry;
+      const face = sliceSolid(g.getAttribute("position").array, g.getIndex()?.array, plane);
+      const cap = new Mesh(new BufferGeometry(), this.cutFace);
+      const lines = new LineSegments(new BufferGeometry(), this.cutEdge);
+      const put = (o: Mesh | LineSegments, v = new Float32Array()) =>
+        o.geometry.setAttribute("position", new BufferAttribute(v, 3));
+      put(cap, face?.faces);
+      put(lines, face?.edges);
+      lines.raycast = () => {};
+      cap.add(lines);
+      cap.raycast = (ray, hits) => {
+        if (cap.visible) Mesh.prototype.raycast.call(cap, ray, hits);
+      };
+      cap.userData = mesh.userData;
+      mesh.add(cap);
+      cap.updateMatrixWorld(true);
+      s.cap = { key, mesh: cap, empty: !face };
+    }
+    s.cap.mesh.visible = !s.cap.empty;
+  }
+
+  private dropCap(s: Shown): void {
+    if (!s.cap) return;
+    s.cap.mesh.removeFromParent();
+    s.cap.mesh.geometry.dispose();
+    (s.cap.mesh.children[0] as LineSegments).geometry.dispose();
+    s.cap = undefined;
   }
 
   /** Every mesh that can be clicked. */
@@ -241,9 +333,10 @@ export class House {
   dispose(): void {
     this.source.dispose();
     this.slots.dispose();
-    this.solid.dispose();
-    this.glass.dispose();
+    for (const m of [...this.solid, ...this.glass]) m.dispose();
     this.edges.dispose();
+    this.cutFace.dispose();
+    this.cutEdge.dispose();
   }
 
   private syncLevel(
@@ -273,7 +366,7 @@ export class House {
 
   private add(group: Group, piece: Piece, at: { building: string; level: string }): Shown {
     this.source.hold(piece.key, piece.spec);
-    const mesh = new Mesh(undefined, piece.glass ? this.glass : this.solid);
+    const mesh = new Mesh(undefined, (piece.glass ? this.glass : this.solid)[0]);
     const lines = new LineSegments(undefined, this.edges);
     lines.raycast = () => {};
     lines.visible = !piece.glass;
@@ -294,6 +387,7 @@ export class House {
   }
 
   private drop(s: Shown): void {
+    this.dropCap(s);
     s.mesh.removeFromParent();
     this.source.release(s.piece.key);
     if (s.next) this.source.release(s.next.key);

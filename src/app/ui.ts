@@ -11,6 +11,8 @@ import type {
   DoorType,
   LevelId,
   Opening,
+  SavedView,
+  SectionLine,
   StairShape,
   WallKind,
   WindowType,
@@ -77,7 +79,16 @@ export type ViewRequest =
   | { kind: "picture" }
   | { kind: "perspective"; on: boolean }
   /** The active perspective view's distance, a step closer or farther. */
-  | { kind: "distance"; step: -1 | 1 };
+  | { kind: "distance"; step: -1 | 1 }
+  /** Where the active view's camera is, and putting it back [VIEW-09]. */
+  | { kind: "camera"; done: (camera: SavedView["camera"]) => void }
+  | { kind: "restoreCamera"; camera: SavedView["camera"] };
+
+export interface Section {
+  line?: SectionLine;
+  /** Off, the line is kept for later. */
+  on: boolean;
+}
 
 /** What the active viewport shows, for menus and actions. */
 export interface ActiveView {
@@ -157,6 +168,9 @@ export interface UiState {
   oneBuilding: Accessor<boolean>;
   setOneBuilding(v: boolean): void;
   setDimensionsVisible(v: boolean): void;
+  /** The cut that every view but the plan is seen with [VIEW-09]. */
+  section: Accessor<Section>;
+  setSection(change: Partial<Section>): void;
   /** The light theme is showing, whether chosen or because the computer uses it [UI-02]. */
   lightTheme: Accessor<boolean>;
   setLightTheme(v: boolean): void;
@@ -164,6 +178,9 @@ export interface UiState {
   levelShown(building: BuildingId, level: LevelId): boolean;
   toggleLevel(building: BuildingId, level: LevelId): void;
   showAllLevels(): void;
+  /** As `building/level`. */
+  hiddenLevels: Accessor<ReadonlySet<string>>;
+  setHiddenLevels(levels: Iterable<string>): void;
   anyHidden: Accessor<boolean>;
   /** Which other level shows faintly under the plan [LEVEL-02]. */
   underlay: Accessor<Underlay>;
@@ -213,6 +230,7 @@ export function createUiState(): UiState {
   const [roofsShown, setRoofsShown] = createSignal(true);
   const [dollhouse, setDollhouse] = createSignal({ above: false, walls: false });
   const [oneBuilding, setOneBuilding] = createSignal(false);
+  const [section, setSection] = createSignal<Section>({ on: false });
   const [lightTheme, setLightTheme] = createSignal(false);
   const [prompt, setPrompt] = createSignal("");
   const [notices, setNotices] = createSignal<Notice[]>([]);
@@ -234,6 +252,8 @@ export function createUiState(): UiState {
     setDollhouse: (c) => setDollhouse((d) => ({ ...d, ...c })),
     oneBuilding,
     setOneBuilding: (v) => setOneBuilding(v),
+    section,
+    setSection: (c) => setSection((s) => ({ ...s, ...c })),
     setRoofsShown: (on) => setRoofsShown(on),
     drawing,
     setDrawing: (change) => setDrawing((d) => ({ ...d, ...change })),
@@ -251,6 +271,8 @@ export function createUiState(): UiState {
         return next;
       }),
     showAllLevels: () => setHidden(new Set<string>()),
+    hiddenLevels: hidden,
+    setHiddenLevels: (levels) => setHidden(new Set(levels)),
     anyHidden: () => hidden().size > 0,
     underlay,
     setUnderlay: (u) => setUnderlay(u),
