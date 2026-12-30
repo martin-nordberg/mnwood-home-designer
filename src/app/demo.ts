@@ -139,7 +139,7 @@ export function demoHouse(): Design {
           [3, 32, "doubleHung", undefined, "right"],
           [5, 11, "hinged"],
           [5, 17, "hinged"],
-          [6, 15, "hinged", "end", "right"],
+          [6, 5, "hinged", "end", "right"],
           [6, 21, "hinged", undefined, "right"],
         ],
       ),

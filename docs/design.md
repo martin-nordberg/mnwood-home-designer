@@ -568,7 +568,8 @@ On screen, elevations are ordinary 3-D views. For paper, `outputs/hiddenLines.ts
 One structure serves routes, walking, tight spots and the traffic map: a **walk grid** per level with 3″ cells [FLOW-01]. A 60′ × 40′ level is about 38,000 cells, which is small.
 
 - A cell is open if it's on a floor and not in a wall, cabinet, fixture or size rectangle. Doors are open. Each cell also stores its distance to the nearest obstacle, which is the **clearance**.
-- Levels are linked at stairs. Outside doors link to the site, so routes can include the workshop.
+- Every stair has a grid of its own, with some of the floor before and after it, and so has the ground outside (6″ cells or larger, to 40′ round the buildings). They're linked at one place each: before and after a stair, and outside each outer door that's near the ground. So one route can climb, leave by the back door and end in the workshop.
+- A step of up to 16″ needs no stairs. In an attic, a cell needs 5′ of headroom.
 - **Routes** [FLOW-02] use A\* for a body 20″ wide, preferring some clearance, followed by pulling the path straight. The result has its length, the doors and rooms passed, and the points narrower than 3′.
 - **Routines** [FLOW-03] chain routes through named stops. A stop is a room, a door or an item (`refrigerator`), so it survives redesign. Lengths are shown for each variant.
 - **Traffic map** [FLOW-04]: each routine adds its weight to the cells near its path. The plan shows the total as a tint, with wider bands for busier paths.
@@ -576,7 +577,7 @@ One structure serves routes, walking, tight spots and the traffic map: a **walk 
 - **Sightlines** [FLOW-07]: the area visible from a point, through doors and cased openings.
 - **Kitchen triangle** [FLOW-08]: straight distances between sink, range and refrigerator, shown when a kitchen is selected.
 
-The grid is rebuilt in the worker after a pause in editing, and only for changed levels.
+`flow/grid.ts` builds the grid when it's first asked for, and only for changed levels. The sample house and garage take about 20 ms, and a route up the stairs about 50 ms, so it doesn't need the worker.
 
 ---
 
