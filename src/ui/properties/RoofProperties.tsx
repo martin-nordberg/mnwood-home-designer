@@ -5,6 +5,7 @@ import type { SelItem } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import {
   type EdgeChange,
+  forgetLost,
   type RoofChange,
   styleRoof,
   updateRoof,
@@ -13,9 +14,23 @@ import {
 import { EDGE_NAMES, ROOF_PITCH, ROOF_STYLES } from "../../data/roofs.ts";
 import { roofPlans } from "../../derive/roofs.ts";
 import type { RoofStyle } from "../../geometry/roofs/roof.ts";
+import { formatLength } from "../../model/format.ts";
 import type { RoofEdge } from "../../model/types.ts";
+import { pitchText } from "../../plan/roofShapes.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
+
+/** An edge's settings in words. */
+const settingText = (e: RoofEdge) =>
+  [
+    e.type === "gable" ? "gable" : e.type === "none" ? "against a wall" : "",
+    e.pitch === undefined ? "" : `pitch ${pitchText(e.pitch)}`,
+    e.overhang === undefined ? "" : `overhang ${formatLength(e.overhang, "inches")}`,
+    e.raise ? `eave ${formatLength(e.raise, "inches")} higher` : "",
+    e.upper ? "two pitches" : "",
+  ]
+    .filter(Boolean)
+    .join(", ") || "a slope";
 
 const STYLES = Object.entries(ROOF_STYLES) as [RoofStyle, string][];
 
@@ -44,6 +59,25 @@ export function RoofProperties(props: { item: Extract<SelItem, { kind: "roof" }>
         return (
           <Section title="Roof">
             <Show when={problem()}>{(m) => <p class="prop-warning">{m()}</p>}</Show>
+            <Show when={roof().lost}>
+              {(lost) => (
+                <>
+                  <p class="prop-warning">
+                    Walls under this roof are gone, and with them what was set for their edges:{" "}
+                    {Object.values(lost()).map(settingText).join("; ")}.
+                  </p>
+                  <Row label="">
+                    <button
+                      type="button"
+                      class="prop-button"
+                      onClick={() => edit.run(forgetLost, at())}
+                    >
+                      Fine as it is
+                    </button>
+                  </Row>
+                </>
+              )}
+            </Show>
             <Row label="Name">
               <TextField
                 label="Name"

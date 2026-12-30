@@ -52,7 +52,13 @@ const levelProblems = remember(
         ? []
         : [{ kind: "roof", id: r.id, message: `${r.roof.name}: ${r.result.message}` }],
     );
-    return [...openings, ...rooms, ...nowhere, ...failed];
+    const lost = roofs.flatMap((r): Found[] => {
+      const n = Object.keys(r.roof.lost ?? {}).length;
+      if (!n) return [];
+      const what = n === 1 ? "an edge lost its settings" : `${n} edges lost their settings`;
+      return [{ kind: "roof", id: r.id, message: `${r.roof.name}: ${what}, as the wall is gone` }];
+    });
+    return [...openings, ...rooms, ...nowhere, ...failed, ...lost];
   },
 );
 

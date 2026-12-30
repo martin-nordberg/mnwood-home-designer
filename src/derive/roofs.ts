@@ -248,7 +248,14 @@ function solve(b: Building, id: RoofId, floors: Map<LevelId, number>): Solved | 
   };
   const result: RoofResult = edges.length
     ? buildRoof(spec)
-    : { ok: false, message: "The walls under it no longer close.", edges: [], lid: [] };
+    : {
+        ok: false,
+        message: regionsOf(b, roof.level).length
+          ? "It lost the walls it stood on."
+          : "Nothing under it is open to the sky anymore.",
+        edges: [],
+        lid: [],
+      };
   const body: RoofBody | undefined = result.ok
     ? {
         faces: result.roof.faces.map((f) => f.loops),

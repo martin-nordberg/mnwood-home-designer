@@ -70,6 +70,17 @@ export const styleRoof = defineCommand<{
   },
 });
 
+/** The user has seen that settings were lost. */
+export const forgetLost = defineCommand<{ building: BuildingId; id: RoofId }>({
+  id: "roof.forgetLost",
+  label: () => "Accept roof as it is",
+  apply(draft, a, ctx) {
+    const roof = buildingIn(draft, a.building, ctx)?.roofs[a.id];
+    if (!roof) return GONE;
+    delete roof.lost;
+  },
+});
+
 /** Null takes a setting back to the roof's. */
 export type EdgeChange = { [K in keyof RoofEdge]?: RoofEdge[K] | null };
 

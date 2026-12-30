@@ -290,6 +290,8 @@ interface Chimney { from: LevelId; x: number; y: number; angle: number; width: n
 
 `EdgeKey` is the **ID of the wall under the edge** (plus a number if one wall makes two edges). That's what lets a customized roof adapt: when a wall moves, its key and settings go with it. When a wall is deleted, its settings have no edge, and the roof is flagged [ROOF-07].
 
+The store follows up after **every** command (`commands/roofFollow.ts`), as part of the same undo step. Each setting finds its edge by its walls, or else by an edge in the same place; otherwise it's put aside in `lost`, listed in Problems and in the roof's properties until the user accepts it. A roof moves up when a level is put on top of it. The sides of a drawn outline go along with the walls they lie on, and a side across from one keeps its distance, so a porch keeps its depth.
+
 ### 5.7 Site
 
 The site holds the north angle, latitude, optional lot outline, ground heights, paving (a strip with a width, or an outline, with a surface), beds, lawn, hedges, fences and plants [SITE-04 to SITE-06, SITE-08].

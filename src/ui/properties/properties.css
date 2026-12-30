@@ -144,3 +144,9 @@ textarea.prop-text {
   border: 1px solid var(--border);
   border-radius: 4px;
 }
+
+.prop-warning {
+  margin: 0.25rem 0;
+  font-size: 0.82rem;
+  color: var(--warning, #e0a040);
+}

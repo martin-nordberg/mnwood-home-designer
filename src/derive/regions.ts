@@ -4,9 +4,16 @@
  * they move (design §5.6) [ROOF-07].
  */
 
-import type { Level, WallId } from "../model/types.ts";
-import { levelGraph } from "./levelGraph.ts";
-import { type GraphInput, inPolygon, type P2, polygonArea, wallGraph } from "./wallGraph.ts";
+import type { Level, Wall, WallId } from "../model/types.ts";
+import { levelGraph, wallFaces } from "./levelGraph.ts";
+import {
+  type GraphInput,
+  inPolygon,
+  type P2,
+  polygonArea,
+  type WallGraph,
+  wallGraph,
+} from "./wallGraph.ts";
 
 export interface RegionEdge {
   a: P2;
@@ -52,10 +59,33 @@ export function openRegions(level: Level, above: Level | undefined): Region[] {
   return regions;
 }
 
-/** The outlines with a room in them. */
+const outer = new WeakMap<WallGraph, P2[][]>();
+
+/** The outlines with a room in them, without walls that stick out and enclose nothing. */
 function loops(level: Level): P2[][] {
-  const { outlines, rooms } = levelGraph(level);
-  return outlines.filter((o) => rooms.some((r) => inPolygon(r.polygon[0] as P2, o)));
+  const graph = levelGraph(level);
+  const hit = outer.get(graph);
+  if (hit) return hit;
+  const loose = graph.segments.some((s) => s.leftRoom < 0 && s.rightRoom < 0);
+  const { outlines, rooms } = loose ? closed(level, graph) : graph;
+  const out = outlines.filter((o) => rooms.some((r) => inPolygon(r.polygon[0] as P2, o)));
+  outer.set(graph, out);
+  return out;
+}
+
+function closed(level: Level, graph: WallGraph): WallGraph {
+  const nodes: Record<string, { x: number; y: number }> = {};
+  const walls: Record<string, GraphInput["walls"][string]> = {};
+  const node = (p: P2) => {
+    const id = `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`;
+    nodes[id] ??= { x: p[0], y: p[1] };
+    return id;
+  };
+  graph.segments.forEach((s, i) => {
+    if (s.leftRoom < 0 && s.rightRoom < 0) return;
+    walls[i] = { a: node(s.from), b: node(s.to), ...wallFaces(level.walls[s.wall] as Wall) };
+  });
+  return wallGraph({ nodes, walls });
 }
 
 /** Where a level is, seen from above. */
