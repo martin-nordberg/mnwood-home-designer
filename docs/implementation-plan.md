@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.4: Phase 1 is built, and its hands-on checks (✋) are open |
+| **Status** | Draft v0.5: Phase 1 is done, and Phase 2 is under way |
 | **Implements** | `docs/requirements.md` v0.6, following `docs/design.md` |
-| **Last updated** | 2026-12-28 |
+| **Last updated** | 2026-12-30 |
 
 ## 1. Approach
 
