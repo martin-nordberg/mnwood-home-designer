@@ -25,6 +25,7 @@ import {
   overRoom,
   regionPolygon,
   regionsOf,
+  roofBase,
   roofPlans,
   styled,
 } from "../derive/roofs.ts";
@@ -66,7 +67,7 @@ export function roofTool(session: Session): Tool {
     const id = newId();
     if ("dormer" in s) {
       if (run(session, addDormer, { building, id, dormer: s.dormer }))
-        selection.set([{ kind: "dormer", building, level, id }]);
+        selection.set([{ kind: "dormer", building, level: base()?.level ?? level, id }]);
     } else if (run(session, addChimney, { building, id, chimney: s.chimney }))
       selection.set([{ kind: "chimney", building, level, id }]);
   };
@@ -75,22 +76,31 @@ export function roofTool(session: Session): Tool {
   const bare = (p: P2): Region | undefined => {
     const h = here(session);
     const b = buildingHere(session);
-    if (!h || !b) return undefined;
-    const region = regionsOf(b, h.at.level).find((r) => inPolygon(p, regionPolygon(r)));
+    const on = base()?.level;
+    if (!h || !b || !on) return undefined;
+    const region = regionsOf(b, on).find((r) => inPolygon(p, regionPolygon(r)));
     const done =
       region &&
       [...roofPlans(b).values()].some(
         (r) =>
-          r.level === h.at.level &&
+          r.level === on &&
           !("points" in r.roof.outline) &&
           r.edges.some((e) => region.edges.some((x) => x.keys[0] === e.keys[0])),
       );
     return done ? undefined : region;
   };
+  /** Where the level's roofs stand: an attic's on the level below. */
+  const base = () => {
+    const h = here(session);
+    const b = buildingHere(session);
+    const level = b && h && roofBase(b, h.at.level);
+    return level && b.levels[level] ? { level, model: b.levels[level] } : undefined;
+  };
   const put = (outline: Roof["outline"], edges: readonly RegionEdge[]) => {
     const h = here(session);
     const b = buildingHere(session);
-    if (!h || !b) return;
+    const on = base();
+    if (!h || !b || !on) return;
     const style = ui.drawing().roof;
     const id = newId();
     const count = Object.keys(b.roofs).length;
@@ -98,10 +108,10 @@ export function roofTool(session: Session): Tool {
     const porch =
       "points" in outline &&
       edges.some((e) => e.against) &&
-      !overRoom(h.level, regionPolygon({ edges }));
+      !overRoom(on.model, regionPolygon({ edges }));
     const roof: Roof = {
       name: count ? `Roof ${count + 1}` : "Roof",
-      level: h.at.level,
+      level: on.level,
       outline,
       overhang: ROOF_OVERHANG,
       levelEaves: true,
@@ -112,7 +122,7 @@ export function roofTool(session: Session): Tool {
       ...(porch ? { pitch: PORCH_PITCH, raise: -PORCH_DROP } : {}),
     };
     if (run(session, addRoof, { building: h.at.building, id, roof }))
-      selection.set([{ kind: "roof", ...h.at, id }]);
+      selection.set([{ kind: "roof", building: h.at.building, level: on.level, id }]);
   };
   const corners = (p: ToolPointer) => {
     const h = here(session);
@@ -128,7 +138,7 @@ export function roofTool(session: Session): Tool {
         [x1, y1],
         [x0, y1],
       ],
-      h.level,
+      base()?.model ?? h.level,
     );
   };
   return {
@@ -178,7 +188,7 @@ export function roofTool(session: Session): Tool {
       setGhost(() => undefined);
       if (!h || !start) return;
       if (!click) {
-        if (box) put({ points: box.map(([x, y]) => ({ x, y })) }, drawnEdges(box, h.level));
+        if (box) put({ points: box.map(([x, y]) => ({ x, y })) }, drawnEdges(box, base()?.model));
         return;
       }
       const hit = p.hit();
@@ -190,8 +200,7 @@ export function roofTool(session: Session): Tool {
       if (hit?.kind.startsWith("roof") || hit?.kind === "dormer" || hit?.kind === "chimney")
         return selection.set([{ ...hit, building: h.at.building } as SelItem]);
       const b = buildingHere(session);
-      const last = b?.levelOrder.at(-1) === h.at.level;
-      if (!last && b && !regionsOf(b, h.at.level).length)
+      if (b && !regionsOf(b, base()?.level ?? h.at.level).length)
         ui.notify("There's a level above all of this one. Roofs go on the top level.");
       selection.clear();
     },

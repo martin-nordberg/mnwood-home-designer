@@ -107,6 +107,7 @@ export const MENUS: MenuDef[] = [
       "#Levels",
       "level.addAbove",
       "level.addBelow",
+      "level.addAttic",
       "level.addEmpty",
       "level.duplicate",
       "level.raise",

@@ -456,7 +456,7 @@ Each opening gives the wall a **cutter** (rectangular or arched) and a **unit**:
   - Its edges get a railing where they're dividers next to a floor. Four dividers in the middle of a room make a gallery. Edges with a wall don't.
   - It's left out of the level's floor area, and the walk grid treats it as closed.
   - It isn't tied to the room below. If a change leaves it over more than one room, a hint says so.
-- **Attics** [LEVEL-08]: the roof trims the walls, and knee walls are ordinary half walls.
+- **Attics** [LEVEL-08]: a level marked `attic` is inside the roof of the level below, always on top, and only one per building. The roof trims its walls, floors and ceilings; its gable walls carry on from those below. Knee walls are ordinary half walls. Its plan shows the roof over it, so that dormers can be placed there.
 
 ### 9.3 Stairs
 
@@ -605,7 +605,7 @@ Things that are actually **broken** (an opening off the end of its wall, a roof 
 - **Room labels**: name, clear size and area. A room that isn't rectangular shows its largest width × depth, marked "max" [DIM-01, DIM-05]. Labels that don't fit shrink, and then drop the size. A label dragged out of its room gets a leader. Labels don't move outside by themselves: they'd land on other rooms and dimensions.
 - **Overall** dimensions run outside the house. The optional full strings run in three rows, as on a builder's plan: openings, wall positions, overall [DIM-06].
 - Dimensions are generated, and only changes to them are stored (moved, deleted), using stable keys as in Emmenwood Designer [DIM-02]. Double-clicking one types a new value, which runs the wall-move command [DIM-03]. Manual dimensions, notes and the measuring tool are adapted [DIM-04].
-- **Attic area** counts only where the headroom is at least 5′ (R-8).
+- **Attic area** counts only where the headroom is at least 5′ (R-8). The label says "usable", and a dashed line in the plan shows where that begins (`derive/headroom.ts`).
 
 ### 13.3 Printing and export
 

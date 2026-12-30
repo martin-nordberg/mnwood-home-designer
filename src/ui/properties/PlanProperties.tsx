@@ -19,6 +19,7 @@ import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
 import { COLOR_NAMES, sizePreset } from "../../data/sizes.ts";
 import { besideLevel } from "../../derive/beside.ts";
 import { levelDims } from "../../derive/dimensions.ts";
+import { headroom } from "../../derive/headroom.ts";
 import { levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
 import { formatAbout, formatArea } from "../../model/format.ts";
@@ -79,6 +80,12 @@ export function RoomProperties(props: { item: Of<"room"> }) {
     const [l, a] = [level(), area()];
     return l && a && roomSides(levelGraph(l), a);
   };
+  /** In an attic. */
+  const usable = () => {
+    const b = session.place().variant.buildings[props.item.building];
+    const found = b && headroom(b, props.item.level)?.areas.get(props.item.id);
+    return found === undefined ? undefined : formatArea(found);
+  };
   const below = () => {
     const b = session.place().variant.buildings[props.item.building];
     return b && besideLevel(b, props.item.level).below;
@@ -138,9 +145,18 @@ export function RoomProperties(props: { item: Of<"room"> }) {
           </Show>
           <Show when={area()}>
             {(a) => (
-              <Row label="Area">
-                <span class="prop-readonly">{formatArea(a().area)}</span>
-              </Row>
+              <>
+                <Row label="Area">
+                  <span class="prop-readonly">{formatArea(a().area)}</span>
+                </Row>
+                <Show when={usable()}>
+                  {(u) => (
+                    <Row label="Usable" hint="With at least 5 ft of headroom">
+                      <span class="prop-readonly">{u()}</span>
+                    </Row>
+                  )}
+                </Show>
+              </>
             )}
           </Show>
           <Row label="Ceiling" hint="Above this level's floor. Usually the same as the level's">

@@ -27,7 +27,13 @@ import { type Projection, sameProjection, snapshot } from "../../render/projecti
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { workerMaker } from "../../render/solidSource.ts";
 import { VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
-import { pickOptions, roofsHere, stairsHere, visibleDims } from "../../tools/shared.ts";
+import {
+  headroomHere,
+  pickOptions,
+  roofsHere,
+  stairsHere,
+  visibleDims,
+} from "../../tools/shared.ts";
 import type { ToolPointer } from "../../tools/tool.ts";
 import { PlanView } from "./PlanView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
@@ -213,6 +219,10 @@ export function Viewports() {
       // A stair shows on two levels: stay on the one that's shown.
       const { buildingId, levelId } = place();
       const shown =
+        // An attic shows the roofs over it, which belong to the level below.
+        ((item?.kind === "roof" || item?.kind === "roofEdge" || item?.kind === "dormer") &&
+          item.building === buildingId &&
+          roofsHere(session).roofs.some((r) => r.level === item.level)) ||
         (item?.kind === "chimney" &&
           item.building === buildingId &&
           roofsHere(session).chimneys.some((c) => c.id === item.id)) ||
@@ -379,6 +389,7 @@ export function Viewports() {
           ...stairsHere(session),
           roofs: roofsHere(session).roofs,
           chimneys: roofsHere(session).chimneys,
+          ...headroomHere(session),
         });
         const at = {
           x: width / 2 - center.x / unitsPerPx,

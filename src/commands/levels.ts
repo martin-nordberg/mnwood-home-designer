@@ -44,21 +44,27 @@ export const addLevel = defineCommand<{
   name: string;
   at: "top" | "bottom";
   walls?: boolean;
+  /** Within the roof over the top level [LEVEL-08]. */
+  attic?: boolean;
 }>({
   id: "level.add",
   label: (a) => `Add ${a.name}`,
   apply(draft, a, ctx) {
     const b = activeVariant(draft, ctx).buildings[a.building];
     if (!b) return GONE;
-    const beside = b.levels[(a.at === "top" ? b.levelOrder.at(-1) : b.levelOrder[0]) as LevelId];
+    const top = b.levels[b.levelOrder.at(-1) as LevelId];
+    if (a.attic && top?.attic) return { error: "There's an attic already." };
+    const last = a.at === "top" && top?.attic ? -2 : -1; // an attic stays on top
+    const beside = b.levels[(a.at === "top" ? b.levelOrder.at(last) : b.levelOrder[0]) as LevelId];
     const level = newLevel(a.name);
     if (a.walls && beside) {
       const empty = newLevel(a.name);
       for (const w of outerWalls(beside as Level)) addLine(level, w, ctx);
       settle(level, empty, ctx);
     }
+    if (a.attic) level.attic = true;
     b.levels[a.id] = level;
-    if (a.at === "top") b.levelOrder.push(a.id);
+    if (a.at === "top") b.levelOrder.splice(b.levelOrder.length + last + 1, 0, a.id);
     else b.levelOrder.unshift(a.id);
   },
 });
@@ -116,6 +122,7 @@ export const duplicateLevel = defineCommand<{
     const b = activeVariant(draft, ctx).buildings[a.building] as Building | undefined;
     const level = b?.levels[a.from];
     if (!b || !level) return GONE;
+    if (level.attic) return { error: "A house has one attic." };
     b.levels[a.id] = { ...copyLevel(level, ctx), name: a.name };
     b.levelOrder.splice(b.levelOrder.indexOf(a.from) + 1, 0, a.id);
   },
@@ -131,6 +138,8 @@ export const moveLevel = defineCommand<{ building: BuildingId; id: LevelId; by: 
     if (!b || at < 0) return GONE;
     const other = b.levelOrder[at + a.by];
     if (other === undefined) return { error: "There's no level there to change places with." };
+    if (b.levels[a.id]?.attic || b.levels[other]?.attic)
+      return { error: "The attic stays on top." };
     const first = b.levelOrder.indexOf(b.firstFloor);
     b.levelOrder[at] = other;
     b.levelOrder[at + a.by] = a.id;

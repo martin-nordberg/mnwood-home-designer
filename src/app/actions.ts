@@ -184,6 +184,11 @@ const DEFS: Def[] = [
     label: "Add level at the bottom",
     hint: "Starts with the outer walls of the one above",
   },
+  {
+    id: "level.addAttic",
+    label: "Add attic",
+    hint: "Rooms within the roof: walls, floor and ceilings end at the slopes",
+  },
   { id: "level.addEmpty", label: "Add empty level on top" },
   { id: "level.duplicate", label: "Duplicate level", hint: "A full copy, right above this one" },
   { id: "level.raise", label: "Move level up", hint: "Changes places with the level above" },
@@ -566,6 +571,7 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   for (const [id, at, walls] of [
     ["level.addAbove", "top", true],
     ["level.addBelow", "bottom", true],
+    ["level.addAttic", "top", true],
     ["level.addEmpty", "top", false],
   ] as const)
     bind(id, {
@@ -573,9 +579,10 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
         const { building, buildingId } = place();
         if (!building || !buildingId) return;
         const level = newId();
-        const name = levelName(building, at);
-        if (!report(store.dispatch(addLevel, { building: buildingId, id: level, name, at, walls })))
-          return;
+        const attic = id === "level.addAttic";
+        const name = attic ? "Attic" : levelName(building, at);
+        const args = { building: buildingId, id: level, name, at, walls, attic };
+        if (!report(store.dispatch(addLevel, args))) return;
         ui.choose(buildingId, level);
         selection.set([{ kind: "level", building: buildingId, level }]);
       },

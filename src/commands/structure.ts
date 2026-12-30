@@ -85,12 +85,24 @@ export const updateLevel = defineCommand<{
   name?: string;
   ceiling?: number;
   floorThickness?: number;
+  /** Within the roof of the level below, or a full story. */
+  attic?: boolean;
 }>({
   id: "level.update",
-  label: (a) => (a.name === undefined ? "Change level heights" : "Rename level"),
-  apply(draft, { building: b, id, ...rest }, ctx) {
-    const level = building(draft, b, ctx)?.levels[id];
-    if (!level) return GONE;
+  label: (a) =>
+    a.name !== undefined
+      ? "Rename level"
+      : a.attic === undefined
+        ? "Change level heights"
+        : "Change level",
+  apply(draft, { building: b, id, attic, ...rest }, ctx) {
+    const own = building(draft, b, ctx);
+    const level = own?.levels[id];
+    if (!own || !level) return GONE;
+    if (attic && (own.levelOrder.at(-1) !== id || own.levelOrder.length < 2))
+      return { error: "Only the top level can be an attic." };
+    if (attic) level.attic = true;
+    else if (attic === false) delete level.attic;
     Object.assign(level, rest);
   },
 });

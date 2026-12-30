@@ -90,6 +90,12 @@ function place(
   const score = (r: { edges: RegionEdge[] }) =>
     r.edges.filter((e) => e.keys.some((k) => mine.has(wallOf(k)))).length * 2 +
     (inPolygon([seed.x, seed.y], regionPolygon(r)) ? 1 : 0);
+  // Its level became an attic, so that it stands on the one below.
+  const under = now.levelOrder[now.levelOrder.indexOf(roof.level) - 1];
+  if (now.levels[roof.level]?.attic && under) {
+    const region = regionsOf(now, under).find((r) => edges.some((e) => alike(e, r.edges)));
+    if (region) return { level: under, edges: region.edges };
+  }
   const best = regionsOf(now, roof.level)
     .map((r) => ({ level: roof.level, edges: r.edges, score: score(r) }))
     .filter((r) => r.score > 0)
@@ -97,7 +103,7 @@ function place(
   if (best) return best;
   // A level was put on top: the roof moves up onto it.
   const up = now.levelOrder[now.levelOrder.indexOf(roof.level) + 1] as LevelId;
-  if (!now.levels[up] || was.levels[up]) return undefined;
+  if (!now.levels[up] || (was.levels[up] && !was.levels[up].attic)) return undefined;
   const taken = Object.entries(now.roofs).some(([other, r]) => other !== id && r.level === up);
   const region = regionsOf(now, up).find((r) => edges.some((e) => alike(e, r.edges)));
   return region && !taken ? { level: up, edges: region.edges } : undefined;

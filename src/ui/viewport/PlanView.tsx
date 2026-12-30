@@ -3,7 +3,8 @@
 import { createMemo, For, Show, useContext } from "solid-js";
 import type { SelItem } from "../../app/selection.ts";
 import { SessionContext, underlayLevel } from "../../app/session.ts";
-import { chimneysOn, levelRoofs } from "../../derive/roofs.ts";
+import { headroom } from "../../derive/headroom.ts";
+import { chimneysOn, roofsAt } from "../../derive/roofs.ts";
 import { levelStairs, stairPlan } from "../../derive/stairs.ts";
 import { PlanDrawing, type PlanPlace } from "../../plan/PlanDrawing.tsx";
 import { itemPath, type PlanItem, stairParts } from "../../plan/pick.ts";
@@ -43,7 +44,11 @@ export function PlanView(props: { proj: Projection }) {
   };
   const roofs = () => {
     const [b, id] = [building(), place().levelId];
-    return b && id ? levelRoofs(b, id).roofs : [];
+    return b && id ? roofsAt(b, id) : [];
+  };
+  const high = () => {
+    const [b, id] = [building(), place().levelId];
+    return b && id ? headroom(b, id) : undefined;
   };
   const chimneys = () => {
     const [b, id] = [building(), place().levelId];
@@ -66,6 +71,7 @@ export function PlanView(props: { proj: Projection }) {
             ...stairs(),
             roofs: roofs(),
             chimneys: chimneys(),
+            headroom: high(),
             roofDetail: roofing(),
           })
         : [],

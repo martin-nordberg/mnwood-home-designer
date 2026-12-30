@@ -51,7 +51,8 @@ export function eaveLine(r: RoofPlan, index: number): [P2, P2] {
   return [e.a, e.b];
 }
 
-const drawn = ([a, b]: Line): PathOp[] => [
+/** A line as part of a path. */
+export const drawn = ([a, b]: Line): PathOp[] => [
   ["M", a[0], a[1]],
   ["L", b[0], b[1]],
 ];

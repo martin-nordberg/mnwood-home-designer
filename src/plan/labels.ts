@@ -42,11 +42,16 @@ export function roomLabel(
   text: number,
   sizes: boolean,
   change?: DimChange,
+  usable?: number,
 ): RoomLabel | undefined {
   if (change?.hidden) return undefined;
   const at: P2 = [room.seed.x + (change?.dx ?? 0), room.seed.y + (change?.dy ?? 0)];
   const name: RoomLabel["lines"][number] = ["name", room.name];
-  const floorText = room.openToBelow ? "Open to below" : formatArea(area.area);
+  const floorText = room.openToBelow
+    ? "Open to below"
+    : usable === undefined
+      ? formatArea(area.area)
+      : `${formatArea(usable)} usable`;
   const full: RoomLabel["lines"] = [
     name,
     ...(sizes ? [["size", sizeText(graph, area)] as RoomLabel["lines"][number]] : []),

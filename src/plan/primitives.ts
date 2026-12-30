@@ -9,6 +9,7 @@
 
 import type { ChimneyPlan } from "../derive/chimneys.ts";
 import { type Dim, levelDims } from "../derive/dimensions.ts";
+import type { Headroom } from "../derive/headroom.ts";
 import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openEdges } from "../derive/openBelow.ts";
@@ -22,7 +23,7 @@ import type { ItemColor, Level, WallKind } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
 import { dimLines, dimMiddle, itemLabel, manualLine, roomLabel } from "./labels.ts";
 import { openingShapes } from "./openingShapes.ts";
-import { chimneyPrims, roofPrims } from "./roofShapes.ts";
+import { chimneyPrims, drawn, roofPrims } from "./roofShapes.ts";
 import { stairPrims } from "./stairShapes.ts";
 
 export type PathOp =
@@ -161,6 +162,8 @@ export interface PlanOptions {
   wells?: readonly StairPlan[];
   roofs?: readonly RoofPlan[];
   chimneys?: readonly ChimneyPlan[];
+  /** In an attic. */
+  headroom?: Headroom;
   /** Roofs with their ridges and pitches, while they're worked on. */
   roofDetail?: boolean;
 }
@@ -192,7 +195,15 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
         kind: "path",
         d: pathData(crossOver(area)),
       });
-    const label = roomLabel(graph, room, area, text, dims, level.dims.changes[`room:${known}`]);
+    const label = roomLabel(
+      graph,
+      room,
+      area,
+      text,
+      dims,
+      level.dims.changes[`room:${known}`],
+      known === undefined ? undefined : options.headroom?.areas.get(known),
+    );
     if (!label) continue;
     const { at, lines, scale, upright, leader } = label;
     if (leader)
@@ -270,6 +281,14 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
         kind: "path",
         d: pathData(ops),
       });
+  if (options.headroom?.lines.length)
+    out.push({
+      id: `${prefix}headroom`,
+      layer: "roofs",
+      style: "dashed",
+      kind: "path",
+      d: pathData(options.headroom.lines.flatMap(drawn)),
+    });
   out.push(...chimneyPrims(options.chimneys ?? [], prefix));
   out.push(...roofPrims(options.roofs ?? [], !!options.roofDetail, text, prefix));
   if (dims) {

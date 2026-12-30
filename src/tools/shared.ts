@@ -4,7 +4,8 @@ import { type Session, underlayLevel } from "../app/session.ts";
 import type { Command } from "../commands/command.ts";
 import type { At } from "../commands/walls.ts";
 import { type Dim, levelDims } from "../derive/dimensions.ts";
-import { chimneysOn, levelRoofs } from "../derive/roofs.ts";
+import { type Headroom, headroom } from "../derive/headroom.ts";
+import { chimneysOn, roofsAt } from "../derive/roofs.ts";
 import { levelStairs } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
@@ -129,10 +130,18 @@ export function roofsHere(session: Session) {
         ? b?.dormers[mine.id]?.roof
         : undefined;
   return {
-    roofs: b && levelId ? levelRoofs(b, levelId).roofs : [],
+    roofs: b && levelId ? roofsAt(b, levelId) : [],
     chimneys: b && levelId ? chimneysOn(b, levelId) : [],
     ...(roof ? { roof } : {}),
   };
+}
+
+export function headroomHere(session: Session): { headroom?: Headroom } {
+  const { buildingId, levelId } = session.place();
+  const { store } = session;
+  const b = store.current().variants[store.currentVariant()]?.buildings[buildingId as string];
+  const found = b && levelId ? headroom(b, levelId) : undefined;
+  return found ? { headroom: found } : {};
 }
 
 /** What picking needs to know about the texts on screen. */

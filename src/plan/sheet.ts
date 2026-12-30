@@ -1,6 +1,7 @@
 /** Fits a floor plan on a page: to scale, or as large as it goes [OUT-01]. */
 
 import type { ChimneyPlan } from "../derive/chimneys.ts";
+import type { Headroom } from "../derive/headroom.ts";
 import type { RoofPlan } from "../derive/roofs.ts";
 import type { StairPlan } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
@@ -26,6 +27,7 @@ export interface PlanSheet {
   wells?: readonly StairPlan[];
   roofs?: readonly RoofPlan[];
   chimneys?: readonly ChimneyPlan[];
+  headroom?: Headroom;
   /** Degrees counter-clockwise from the top of the drawing. */
   north: number;
   /** The paper, wide side first. It's turned if that suits the drawing better. */
@@ -102,6 +104,7 @@ export function layoutSheet(s: PlanSheet): Layout {
       wells: s.wells,
       roofs: s.roofs,
       chimneys: s.chimneys,
+      headroom: s.headroom,
     }).filter((p) => s.furniture || !p.id.startsWith("item:"));
     return { prims, box: primsBox(prims, text) ?? { min: [0, 0], max: [120, 120] } };
   };

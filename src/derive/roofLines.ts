@@ -191,3 +191,88 @@ export function roofLines(r: Surface, all: readonly Surface[]): RoofLines {
     ],
   };
 }
+
+/** Surfaces, each with the height that counts on it. */
+type Marked = readonly { surface: Surface; z: number }[];
+
+const above = (list: Marked, p: P2, but?: Surface) =>
+  list.some((o) => o.surface !== but && (roofHeight(o.surface, p) ?? -1e9) > o.z + LOW);
+
+/** In an area, the lines beyond which the surfaces are higher than that. */
+export const contours = (list: Marked, loops: readonly P2[][]): Line[] =>
+  list.flatMap(({ surface, z }) =>
+    planesOf(surface).flatMap((s) => {
+      const l = s.b * s.b + s.c * s.c;
+      if (l < 1e-9) return [];
+      const k = 1e5 / Math.sqrt(l);
+      const p: P2 = [((z - s.a) * s.b) / l, ((z - s.a) * s.c) / l];
+      const line: Line = [
+        [p[0] - s.c * k, p[1] + s.b * k],
+        [p[0] + s.c * k, p[1] - s.b * k],
+      ];
+      return clipLine(line, s.loops)
+        .flatMap((part) => clipLine(part, loops))
+        .flatMap((part) =>
+          parts(
+            part,
+            list.flatMap((o) =>
+              o.surface === surface
+                ? []
+                : planesOf(o.surface).flatMap((q) => [
+                    ...crossings(part, q.loops),
+                    ...at0(part, (x) => height(q, x) - o.z),
+                  ]),
+            ),
+            (x) => !above(list, x, surface),
+          ),
+        );
+    }),
+  );
+
+/** Where something that changes evenly along a line is nothing. */
+function at0(line: Line, f: (p: P2) => number): number[] {
+  const [a, b] = [f(line[0]), f(line[1])];
+  return a * b < 0 ? [a / (a - b)] : [];
+}
+
+/** How much of an area has a surface over it that's higher than that. */
+export function areaAbove(list: Marked, loops: readonly P2[][]): number {
+  // In strips that run up the slopes: over a rectangular room that's exact.
+  const slopes = list.flatMap((o) => planesOf(o.surface));
+  const across = slopes.reduce((n, s) => n + Math.abs(s.c) - Math.abs(s.b), 0) > 0 ? 1 : 0;
+  const all = loops.flat();
+  const ends = (axis: 0 | 1) => {
+    const v = all.map((p) => p[axis]);
+    return [Math.min(...v), Math.max(...v)] as const;
+  };
+  const [y0, y1] = ends(across ? 0 : 1);
+  const [x0, x1] = ends(across);
+  const n = Math.max(1, Math.ceil((y1 - y0) / 2));
+  const step = (y1 - y0) / n;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const y = y0 + (i + 0.5) * step;
+    const line: Line = across
+      ? [
+          [y, x0 - 1],
+          [y, x1 + 1],
+        ]
+      : [
+          [x0 - 1, y],
+          [x1 + 1, y],
+        ];
+    const stops = list.flatMap((o) =>
+      planesOf(o.surface).flatMap((q) => [
+        ...crossings(line, q.loops),
+        ...at0(line, (x) => height(q, x) - o.z),
+      ]),
+    );
+    for (const [a, b] of parts(
+      line,
+      [...stops, ...crossings(line, loops)],
+      (p) => within(p, loops) && above(list, p),
+    ))
+      sum += (b[across] - a[across]) * step;
+  }
+  return sum;
+}

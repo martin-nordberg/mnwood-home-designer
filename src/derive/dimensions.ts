@@ -174,9 +174,15 @@ export interface FloorArea {
 }
 
 /** Floor area of a level [DIM-05]. */
-export function levelArea(level: Level, areas: ReadonlyMap<string, RoomArea>): FloorArea {
+export function levelArea(
+  level: Level,
+  areas: ReadonlyMap<string, RoomArea>,
+  /** In an attic, where there's enough headroom. */
+  usable?: ReadonlyMap<string, number>,
+): FloorArea {
   let rooms = 0;
-  for (const [id, a] of areas) if (!level.rooms[id]?.openToBelow) rooms += a.area;
+  for (const [id, a] of areas)
+    if (!level.rooms[id]?.openToBelow) rooms += usable?.get(id) ?? a.area;
   let outside = 0;
   for (const p of levelGraph(level).outlines)
     for (let i = 0; i < p.length; i++) {

@@ -10,13 +10,13 @@ import type { Building, Level, Variant } from "../model/types.ts";
 import type { Problem } from "./problems.ts";
 
 interface Found {
-  kind: "opening" | "room" | "stair" | "roof" | "dormer";
+  kind: "opening" | "room" | "stair" | "roof" | "dormer" | "level";
   id: string;
   message: string;
 }
 
 const levelProblems = remember(
-  (level: Level, { above, below, stairs = [], roofs = [] }: Beside): Found[] => {
+  (level: Level, { above, below, stairs = [], roofs = [], covers = [] }: Beside): Found[] => {
     const over = new Set(overlappingOpenings(level));
     const openings = Object.entries(level.openings).flatMap(([id, o]): Found[] => {
       const name = openingKind(o.type).name;
@@ -47,6 +47,16 @@ const levelProblems = remember(
         ? [{ kind: "stair", id: s.id, message: "Stairs: there's no level above to lead to" }]
         : [],
     );
+    const bare: Found[] =
+      level.attic && !covers.length
+        ? [
+            {
+              kind: "level",
+              id: "",
+              message: `${level.name}: no roof over it. Add one with the roof tool`,
+            },
+          ]
+        : [];
     const failed = roofs.flatMap((r): Found[] =>
       r.result.ok
         ? []
@@ -63,7 +73,7 @@ const levelProblems = remember(
         d.problem ? [{ kind: "dormer", id: d.id, message: `Dormer: ${d.problem}` }] : [],
       ),
     );
-    return [...openings, ...rooms, ...nowhere, ...failed, ...lost, ...dormers];
+    return [...openings, ...rooms, ...nowhere, ...failed, ...lost, ...dormers, ...bare];
   },
 );
 
@@ -77,7 +87,7 @@ export function planProblems(variant: Variant): Problem[] {
           kind: kind === "roof" || kind === "dormer" ? "roof" : "wall",
           severity: "warning",
           message,
-          items: [{ kind, building, level, id }],
+          items: [kind === "level" ? { kind, building, level } : { kind, building, level, id }],
         }),
       ),
     );

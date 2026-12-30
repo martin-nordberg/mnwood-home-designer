@@ -416,7 +416,8 @@ const fillColor = (o: Opening, wall: Wall) =>
       : SURFACES.door;
 
 /** A slab in every room, at its own height. One that's open to below has none [LEVEL-06, LEVEL-10]. */
-function* floors(level: Level, { wells = [] }: Beside): Generator<Piece> {
+function* floors(level: Level, beside: Beside): Generator<Piece> {
+  const { wells = [], covers = [] } = beside;
   const graph = levelGraph(level);
   const names = new Map([...roomAreas(level)].map(([id, a]) => [a, id]));
   const roomAt = (i: number) => {
@@ -452,11 +453,17 @@ function* floors(level: Level, { wells = [] }: Beside): Generator<Piece> {
       .flatMap((s) => s.well.map(ring))
       .filter((o) => overlap(o, x1 - x0, y1 - y0))
       .map((o) => ({ outline: o, z: [bottom - 1, 1] as [number, number], slot: 2 }));
+    // An attic's floor ends at the slopes.
+    const up = (covers[0]?.floor ?? 0) + atticFloor(level, beside) + z;
+    const roofs = level.attic ? covers.map((c) => placed(c.body as RoofBody, [x0, y0, up])) : [];
+    const under = roofs.length ? { under: { roofs, rises: false, keeps: false } } : {};
     yield piece({
       id: `room:${id ?? `#${i}`}`,
       ...(id === undefined ? {} : { item: { kind: "room", id } as const }),
       spec: {
-        prisms: [{ outline, z: [bottom, 0], slot: 1, top: 0, ...(cuts.length ? { cuts } : {}) }],
+        prisms: [
+          { outline, z: [bottom, 0], slot: 1, top: 0, ...under, ...(cuts.length ? { cuts } : {}) },
+        ],
       },
       at: [x0, y0, z],
       angle: 0,

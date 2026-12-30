@@ -12,10 +12,17 @@ import {
   updateLevel,
 } from "../../commands/structure.ts";
 import { type FloorArea, levelArea } from "../../derive/dimensions.ts";
+import { headroom } from "../../derive/headroom.ts";
 import { roomAreas } from "../../derive/levelGraph.ts";
 import { formatArea, formatLength } from "../../model/format.ts";
 import { floorHeights } from "../../model/levels.ts";
-import { BUILDING_KINDS, type BuildingId, type Level, type LevelId } from "../../model/types.ts";
+import {
+  BUILDING_KINDS,
+  type Building,
+  type BuildingId,
+  type Level,
+  type LevelId,
+} from "../../model/types.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { BUILDING_NAMES } from "./labels.ts";
@@ -224,7 +231,7 @@ function BuildingProperties(props: { id: BuildingId }) {
           <Row label="Levels">
             <span class="prop-readonly">{building().levelOrder.length}</span>
           </Row>
-          <AreaRows levels={Object.values(building().levels)} />
+          <AreaRows building={building()} levels={building().levelOrder} />
         </Section>
       )}
     </Show>
@@ -232,12 +239,20 @@ function BuildingProperties(props: { id: BuildingId }) {
 }
 
 /** Floor area of one level, or of a whole building [DIM-05]. */
-function AreaRows(props: { levels: Level[] }) {
-  const areas = () => props.levels.map((l) => levelArea(l, roomAreas(l)));
+function AreaRows(props: { building: Building; levels: readonly LevelId[] }) {
+  const areas = () =>
+    props.levels.map((id) => {
+      const l = props.building.levels[id] as Level;
+      return levelArea(l, roomAreas(l), headroom(props.building, id)?.areas);
+    });
+  const attic = () => props.levels.some((id) => props.building.levels[id]?.attic);
   const total = (key: keyof FloorArea) => formatArea(areas().reduce((sum, a) => sum + a[key], 0));
   return (
     <>
-      <Row label="Rooms" hint="The clear floor area inside the walls">
+      <Row
+        label="Rooms"
+        hint={`The clear floor area inside the walls${attic() ? ". In an attic, only with 5 ft of headroom" : ""}`}
+      >
         <span class="prop-readonly">{total("rooms")}</span>
       </Row>
       <Row label="With walls" hint="The area to the outside faces of the walls">
@@ -257,6 +272,11 @@ function LevelProperties(props: { building: BuildingId; id: LevelId }) {
     return formatLength(b ? (floorHeights(b).get(props.id) ?? 0) : 0, "feet");
   };
   const at = () => ({ building: props.building, id: props.id });
+  /** The top one, over another. */
+  const atop = () => {
+    const order = building()?.levelOrder ?? [];
+    return order.length > 1 && order.at(-1) === props.id;
+  };
   return (
     <Show when={level()}>
       {(l) => (
@@ -292,7 +312,16 @@ function LevelProperties(props: { building: BuildingId; id: LevelId }) {
           <Row label="Floor height" hint="Above the first floor">
             <span class="prop-readonly">{floor()}</span>
           </Row>
-          <AreaRows levels={[l()]} />
+          <Show when={atop() || l().attic}>
+            <Row label="" hint="Its walls, floor and ceilings end at the roof of the level below">
+              <Check
+                label="Attic, within the roof"
+                checked={!!l().attic}
+                onChange={(attic) => edit.run(updateLevel, { ...at(), attic })}
+              />
+            </Row>
+          </Show>
+          <Show when={building()}>{(b) => <AreaRows building={b()} levels={[props.id]} />}</Show>
           <Row label="3-D">
             <Check
               label="Show this level"

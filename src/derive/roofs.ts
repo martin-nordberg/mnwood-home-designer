@@ -385,6 +385,16 @@ function touches(a: Pick<RoofPlan, "result">, b: Pick<RoofPlan, "result">): bool
   return p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
 }
 
+/** The roofs to show and work on in a level's plan. In an attic, those are the ones over it. */
+export function roofsAt(b: Building, id: LevelId): RoofPlan[] {
+  const base = roofBase(b, id);
+  return [...roofPlans(b).values()].filter((r) => r.level === id || r.level === base);
+}
+
+/** The level that this one's roofs stand on: for an attic, the one below. */
+export const roofBase = (b: Building, id: LevelId): LevelId =>
+  (b.levels[id]?.attic && b.levelOrder[b.levelOrder.indexOf(id) - 1]) || id;
+
 /** The roofs that stand on a level, and those that its walls and ceilings reach. */
 export function levelRoofs(b: Building, id: LevelId): { roofs: RoofPlan[]; covers: RoofPlan[] } {
   if (!Object.keys(b.roofs).length) return { roofs: [], covers: [] };
