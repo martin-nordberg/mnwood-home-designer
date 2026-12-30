@@ -4,11 +4,16 @@
 import * as v from "valibot";
 import {
   BUILDING_KINDS,
+  DOOR_STYLES,
   DORMER_TYPES,
+  GARAGE_STYLES,
+  GRILLES,
   ITEM_COLORS,
   type MnhdFile,
+  OPENING_HEADS,
   OPENING_TYPES,
   ROOM_USES,
+  SIDELIGHTS,
   STAIR_SHAPES,
   STAIR_SIDES,
   WALL_KINDS,
@@ -53,6 +58,11 @@ export const opening = v.object({
   type: v.picklist(OPENING_TYPES),
   hinge: v.picklist(["start", "end"]),
   swing: v.picklist(["left", "right"]),
+  style: v.optional(v.picklist([...DOOR_STYLES, ...GARAGE_STYLES])),
+  grille: v.optional(v.picklist(GRILLES)),
+  head: v.optional(v.picklist(OPENING_HEADS)),
+  sidelights: v.optional(v.picklist(SIDELIGHTS)),
+  transom: v.optional(v.literal(true)),
 });
 
 export const item = v.object({
@@ -186,6 +196,7 @@ const dormer = v.object({
     count: v.pipe(num, v.integer(), v.minValue(0), v.maxValue(20)),
     width: positive,
     height: positive,
+    grille: v.optional(v.picklist(GRILLES)),
   }),
 });
 

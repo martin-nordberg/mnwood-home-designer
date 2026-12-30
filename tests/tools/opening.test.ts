@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { demoHouse } from "../../src/app/demo.ts";
 import { moveWall } from "../../src/commands/moveWall.ts";
-import { updateOpening } from "../../src/commands/openings.ts";
+import { type OpeningChange, updateOpening } from "../../src/commands/openings.ts";
 import { deleteItems } from "../../src/commands/walls.ts";
 import { clearSpan, openingFits } from "../../src/derive/openings.ts";
 import { wrapFile } from "../../src/model/factory.ts";
 import { validateFile } from "../../src/model/schema.ts";
 import { OPENING_TYPES, type Opening } from "../../src/model/types.ts";
+import { openingShapes } from "../../src/plan/openingShapes.ts";
 import { levelPrimitives } from "../../src/plan/primitives.ts";
 import { FLIPS, openingHandles } from "../../src/tools/openingDrag.ts";
 import { drive } from "./drive.ts";
@@ -221,5 +222,60 @@ describe("beside a divider, and in a short wall", () => {
     const level = structuredClone(d.level());
     (level.walls[solid as string] as { kind: string }).kind = "interior";
     expect(openingFits(level, only(d))).toBe(false);
+  });
+});
+
+describe("styles [OPEN-05, OPEN-06]", () => {
+  const change = (d: D, c: OpeningChange) =>
+    d.session.store.dispatch(updateOpening, {
+      ...at(d),
+      ids: Object.keys(d.level().openings),
+      change: c,
+    });
+
+  test("the tool puts in what's chosen, and only what suits the type", () => {
+    const d = room();
+    d.session.ui.setDrawing({ style: "craftsman", grille: "6/6", head: "arched" });
+    d.use("door");
+    d.click([5, 0]);
+    expect(only(d)).toMatchObject({ style: "craftsman", head: "arched" });
+    expect(only(d).grille).toBeUndefined();
+    d.use("window");
+    d.click([14, 0]);
+    expect(all(d)[1]).toMatchObject({ grille: "6/6" });
+    expect(all(d)[1]?.style).toBeUndefined();
+    expect(validateFile(wrapFile(d.session.store.current()))).toBeDefined();
+  });
+
+  test("sidelights and a transom add to the opening, and give it back", () => {
+    const d = room();
+    d.use("door");
+    d.click([10, 0]);
+    change(d, { sidelights: "both" });
+    expect(only(d)).toMatchObject({ width: 36 + 32, height: 80 });
+    change(d, { sidelights: "hinge", transom: true });
+    expect(only(d)).toMatchObject({ width: 36 + 16, height: 96 });
+    // The swing arc is the door's own.
+    const parts = openingShapes(d.level(), only(d)).map(([part]) => part);
+    expect(parts).toContain(":lights");
+    change(d, { sidelights: null, transom: null });
+    expect(only(d)).toMatchObject({ width: 36, height: 80 });
+    expect(only(d)).not.toHaveProperty("sidelights");
+    d.undo();
+    expect(only(d)).toMatchObject({ width: 52, height: 96, transom: true });
+  });
+
+  test("another type keeps what it can have", () => {
+    const d = room();
+    d.use("door");
+    d.click([10, 0]);
+    change(d, { style: "panel2", sidelights: "both", head: "segmental" });
+    change(d, { type: "double" });
+    expect(only(d)).toMatchObject({ style: "panel2", head: "segmental", width: 60 });
+    expect(only(d).sidelights).toBeUndefined();
+    change(d, { type: "garage" });
+    expect(only(d).style).toBe("paneled");
+    change(d, { type: "slidingGlass" });
+    expect(only(d).style).toBeUndefined();
   });
 });

@@ -127,7 +127,7 @@ export function* dormerPieces(r: RoofPlan, d: DormerPlan): Generator<Piece> {
   const t = DORMER_WALL;
   const low = r3(d.base - r.floor - 2 * r.body.thickness - 24);
   const under = { roofs: [own], rises: true, keeps: false, over: host };
-  const { width, height, type } = d.dormer.windows;
+  const { width, height, type, grille } = d.dormer.windows;
   const sill = r3(d.sill - r.floor);
   const rect = (x0: number, x1: number, y0: number, y1: number): P2[] => [
     [x0, y0],
@@ -168,7 +168,13 @@ export function* dormerPieces(r: RoofPlan, d: DormerPlan): Generator<Piece> {
     spec: { prisms: [walls] },
     colors: [SURFACES.wall, SURFACES.siding, SURFACES.trim],
   });
-  const { solid, glass } = unitSpec(type, width, height, t);
+  const { solid, glass } = unitSpec({
+    type,
+    width,
+    height,
+    thickness: t,
+    ...(grille ? { grille } : {}),
+  });
   for (const [i, x] of d.windows.entries()) {
     const spot: [number, number, number] = [
       at[0] + d.u[0] * x + (d.w[0] * t) / 2,

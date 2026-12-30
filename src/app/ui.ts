@@ -10,6 +10,7 @@ import type {
   BuildingId,
   DoorType,
   LevelId,
+  Opening,
   StairShape,
   WallKind,
   WindowType,
@@ -56,6 +57,10 @@ export interface Drawing {
   /** The next stairs. */
   stair: StairShape | "outdoor";
   turn: "left" | "right";
+  /** Of the next doors and windows; nothing is the usual one. */
+  style?: Opening["style"];
+  grille?: Opening["grille"];
+  head?: Opening["head"];
   roof: RoofStyle;
   roofPart: "roof" | "gable" | "shed" | "hip" | "chimney";
   /** The next door or window's width, if it isn't the usual one. */

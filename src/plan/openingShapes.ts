@@ -1,5 +1,6 @@
 /** Plan symbols of doors and windows, as builders draw them [OPEN-02, OPEN-03]. */
 
+import { BAR, doorSpan } from "../data/openingStyles.ts";
 import { onWall, openingAxes } from "../derive/openings.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, Opening } from "../model/types.ts";
@@ -48,15 +49,42 @@ export function openingShapes(
   ];
   const add = (part: string, style: PlanStyle, ops: PathOp[]) => parts.push([part, style, ops]);
 
+  const [from, to] = doorSpan(o);
+  if (to - from < width) {
+    // Sidelights: glass on both sides of the bar.
+    const lights = [
+      [0, from - BAR],
+      [to + BAR, width],
+    ] as const;
+    add(
+      ":lights",
+      "thin",
+      lights.flatMap(([a, b]) =>
+        b - a > 1
+          ? [
+              ...line(inside(a, 0), inside(b, 0)),
+              ...line(inside(a, 1), inside(b, 1)),
+              ...line(inside(a, 0.5), inside(b, 0.5)),
+            ]
+          : [],
+      ),
+    );
+    add(
+      ":bars",
+      "line",
+      [from, to].flatMap((t) => (t > 0 && t < width ? line(inside(t, 0), inside(t, 1)) : [])),
+    );
+  }
   switch (o.type) {
     case "hinged": {
-      const l = leaf(0, 1, width);
+      const l = leaf(from, 1, to - from);
       add(":leaf", "line", l.leaf);
       add(":arc", "thin", l.arc);
       break;
     }
     case "double": {
-      const [a, b] = [leaf(0, 1, width / 2), leaf(width, -1, width / 2)];
+      const half = (to - from) / 2;
+      const [a, b] = [leaf(from, 1, half), leaf(to, -1, half)];
       add(":leaf", "line", [...a.leaf, ...b.leaf]);
       add(":arc", "thin", [...a.arc, ...b.arc]);
       break;

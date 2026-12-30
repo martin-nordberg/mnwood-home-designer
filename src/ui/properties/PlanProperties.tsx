@@ -14,6 +14,14 @@ import { setDim } from "../../commands/setDim.ts";
 import { updateTracing } from "../../commands/tracing.ts";
 import { deleteItems, updateWall, wallEnds } from "../../commands/walls.ts";
 import { WALL_DEFAULTS } from "../../data/defaults.ts";
+import {
+  GRILLE_NAMES,
+  HEAD_NAMES,
+  SIDELIGHT_NAMES,
+  stylesOf,
+  takesGrille,
+  takesLights,
+} from "../../data/openingStyles.ts";
 import { HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
 import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
 import { COLOR_NAMES, sizePreset } from "../../data/sizes.ts";
@@ -332,6 +340,98 @@ export function WallProperties(props: { item: Of<"wall"> }) {
   );
 }
 
+/** Style, grille, top, sidelights and transom, as far as these can have them [OPEN-05, OPEN-06]. */
+function LookRows(props: {
+  openings: readonly Opening[];
+  onChange: (change: OpeningChange) => void;
+}) {
+  const all = (test: (t: OpeningType) => boolean) => props.openings.every((o) => test(o.type));
+  const styles = () => {
+    const [first, ...rest] = props.openings.map((o) => stylesOf(o.type));
+    return rest.every((s) => s === first) ? first : undefined;
+  };
+  /** What they share, "" for nothing, or a dash if they differ. */
+  const one = (key: "style" | "grille" | "head" | "sidelights") => {
+    const values = new Set(props.openings.map((o) => o[key] ?? ""));
+    return values.size === 1 ? ([...values][0] as string) : "-";
+  };
+  const Pick = (p: {
+    label: string;
+    hint?: string;
+    what: "style" | "grille" | "head" | "sidelights";
+    none?: string;
+    names: Record<string, string>;
+  }) => (
+    <Row label={p.label} hint={p.hint}>
+      <select
+        class="prop-select"
+        aria-label={p.label}
+        onChange={(e) =>
+          props.onChange({ [p.what]: e.currentTarget.value || null } as OpeningChange)
+        }
+      >
+        <Show when={one(p.what) === "-"}>
+          <option value="-" selected disabled>
+            Different
+          </option>
+        </Show>
+        <Show when={p.none}>
+          <option value="" selected={one(p.what) === ""}>
+            {p.none}
+          </option>
+        </Show>
+        <For each={Object.entries(p.names)}>
+          {([value, name]) => (
+            <option value={value} selected={one(p.what) === value}>
+              {name}
+            </option>
+          )}
+        </For>
+      </select>
+    </Row>
+  );
+  return (
+    <>
+      <Show when={styles()}>
+        {(names) => (
+          <Pick
+            label="Style"
+            what="style"
+            names={names()}
+            none={one("style") === "" && !("flush" in names()) ? "Ribbed" : undefined}
+          />
+        )}
+      </Show>
+      <Show when={all(takesGrille)}>
+        <Pick label="Grille" what="grille" none="None" names={GRILLE_NAMES} />
+      </Show>
+      <Pick
+        label="Top"
+        what="head"
+        none="Flat"
+        names={HEAD_NAMES}
+        hint="An arch is within the height"
+      />
+      <Show when={all(takesLights)}>
+        <Pick
+          label="Sidelights"
+          what="sidelights"
+          none="None"
+          names={SIDELIGHT_NAMES}
+          hint="Narrow windows beside the door. They make the opening wider"
+        />
+        <Row label="" hint="A window over the door. It makes the opening higher">
+          <Check
+            label="Transom"
+            checked={props.openings.every((o) => o.transom)}
+            onChange={(on) => props.onChange({ transom: on ? true : null })}
+          />
+        </Row>
+      </Show>
+    </>
+  );
+}
+
 export function OpeningProperties(props: { item: Of<"opening"> }) {
   const edit = useEdit();
   const { at, level } = useLevel(() => props.item);
@@ -386,6 +486,7 @@ export function OpeningProperties(props: { item: Of<"opening"> }) {
               />
             </Row>
           </Show>
+          <LookRows openings={[o()]} onChange={(c) => edit.run(updateOpening, args(c))} />
           <Show when={FLIPS[o().type].length}>
             <Row label="Flip">
               <For each={FLIPS[o().type]}>
@@ -775,6 +876,10 @@ export function ManyProperties(props: { items: readonly SelItem[] }) {
             />
           </Row>
         </Show>
+        <LookRows
+          openings={openings()}
+          onChange={(change) => edit.run(updateOpening, { ...at(), ids: ids(), change })}
+        />
       </Show>
       <Show when={!walls().length && !openings().length}>
         <p class="prop-empty">

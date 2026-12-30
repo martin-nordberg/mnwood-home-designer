@@ -6,7 +6,8 @@
 
 import { createSignal } from "solid-js";
 import { type SelItem, selKey } from "../app/selection.ts";
-import { type Session, underlayLevel } from "../app/session.ts";
+import type { Session } from "../app/session.ts";
+import { underlayLevel } from "../app/underlay.ts";
 import { updateItem } from "../commands/items.ts";
 import { moveWall } from "../commands/moveWall.ts";
 import { updateChimney } from "../commands/roofParts.ts";

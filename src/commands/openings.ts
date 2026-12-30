@@ -1,5 +1,14 @@
 /** Doors, windows and cased openings [OPEN-01 to OPEN-04]. */
 
+import {
+  BAR,
+  doorSpan,
+  LIGHT,
+  stylesOf,
+  takesGrille,
+  takesLights,
+  usualStyle,
+} from "../data/openingStyles.ts";
 import { openingKind, usualSize } from "../data/openings.ts";
 import type { Opening, OpeningId, OpeningType } from "../model/types.ts";
 import { defineCommand } from "./command.ts";
@@ -19,7 +28,18 @@ export const addOpening = defineCommand<At & { opening: Opening; id?: OpeningId 
   },
 });
 
-export type OpeningChange = Partial<Omit<Opening, "host">> & { wall?: string };
+type Extras = "style" | "grille" | "head" | "sidelights" | "transom";
+
+/** Null takes something away again. */
+export type OpeningChange = Partial<Omit<Opening, "host" | Extras>> & {
+  [K in Extras]?: Opening[K] | null;
+} & { wall?: string };
+
+/** Sidelights and a transom come on top of the door's own size. */
+const lights = (o: Opening): [wide: number, high: number] => [
+  o.width - (([from, to]) => to - from)(doorSpan(o)),
+  o.transom && takesLights(o.type) ? LIGHT + BAR : 0,
+];
 
 export const updateOpening = defineCommand<
   At & { ids: OpeningId[]; change: OpeningChange; label?: string }
@@ -37,8 +57,23 @@ export const updateOpening = defineCommand<
         // Another type comes in its own sizes.
         const kind = level.walls[o.host.wall]?.kind ?? "interior";
         Object.assign(o, usualSize(change.type, kind));
+        const sorts = [stylesOf(o.type), stylesOf(change.type)];
+        for (const key of ["sidelights", "transom"] as const) delete o[key];
+        if (!takesGrille(change.type)) delete o.grille;
+        if (sorts[0] !== sorts[1]) {
+          delete o.style;
+          const style = usualStyle(change.type);
+          if (style) o.style = style;
+        }
       }
-      Object.assign(o, change);
+      const before = lights(o as Opening);
+      for (const [key, value] of Object.entries(change)) {
+        if (value === null) delete o[key as Extras];
+        else Object.assign(o, { [key]: value });
+      }
+      const after = lights(o as Opening);
+      if (change.width === undefined) o.width += after[0] - before[0];
+      if (change.height === undefined) o.height += after[1] - before[1];
       if (wall && level.walls[wall]) o.host.wall = wall;
     }
   },

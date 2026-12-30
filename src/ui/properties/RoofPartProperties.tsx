@@ -4,12 +4,14 @@ import { For, Show, useContext } from "solid-js";
 import type { SelItem } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import { updateChimney, updateDormer } from "../../commands/roofParts.ts";
+import { GRILLE_NAMES } from "../../data/openingStyles.ts";
 import { openingKind } from "../../data/openings.ts";
 import { chimneysOn, roofPlans } from "../../derive/roofs.ts";
 import {
   type Chimney,
   DORMER_TYPES,
   type Dormer,
+  type Grille,
   WINDOW_TYPES,
   type WindowType,
 } from "../../model/types.ts";
@@ -115,6 +117,31 @@ export function DormerProperties(props: { item: Extract<SelItem, { kind: "dormer
                     }))}
                     onChange={(type: WindowType) => edit.run(updateDormer, windows({ type }))}
                   />
+                </Row>
+                <Row label="Grille">
+                  <select
+                    class="prop-select"
+                    aria-label="Grille"
+                    onChange={(e) => {
+                      const { grille: _, ...rest } = d().windows;
+                      const grille = e.currentTarget.value as Grille | "";
+                      edit.run(
+                        updateDormer,
+                        args({ windows: { ...rest, ...(grille ? { grille } : {}) } }),
+                      );
+                    }}
+                  >
+                    <option value="" selected={!d().windows.grille}>
+                      None
+                    </option>
+                    <For each={Object.entries(GRILLE_NAMES)}>
+                      {([value, name]) => (
+                        <option value={value} selected={value === d().windows.grille}>
+                          {name}
+                        </option>
+                      )}
+                    </For>
+                  </select>
                 </Row>
                 <Row label="Width">
                   <MeasureInput label="Window width" kind="opening" min={12} {...pane("width")} />

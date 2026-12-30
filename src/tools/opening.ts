@@ -7,6 +7,7 @@ import { createSignal } from "solid-js";
 import type { Session } from "../app/session.ts";
 import type { ToolId } from "../app/ui.ts";
 import { addOpening } from "../commands/openings.ts";
+import { stylesOf, takesGrille, usualStyle } from "../data/openingStyles.ts";
 import { isWindow, openingKind, usualSize } from "../data/openings.ts";
 import { levelGraph } from "../derive/levelGraph.ts";
 import { clearSpan, onWall, openingOutline, toWall, wallAxes } from "../derive/openings.ts";
@@ -94,6 +95,17 @@ const openingTool =
     let flipped = false;
     let last: ToolPointer | undefined;
 
+    /** The style, grille and top chosen for what comes next, as far as it can have them. */
+    const finish = (t: OpeningType): Pick<Opening, "style" | "grille" | "head"> => {
+      const { style, grille, head } = session.ui.drawing();
+      const styles = stylesOf(t);
+      const own = style && styles && style in styles ? style : usualStyle(t);
+      return {
+        ...(own ? { style: own } : {}),
+        ...(grille && takesGrille(t) ? { grille } : {}),
+        ...(head ? { head } : {}),
+      };
+    };
     const make = (level: Level, wall: WallId, p: ToolPointer): Opening | undefined => {
       const w = wallAxes(level, level.walls[wall] as Wall);
       if (!w) return undefined;
@@ -126,6 +138,7 @@ const openingTool =
         type: t,
         hinge: nearStart !== flipped ? "start" : "end",
         swing,
+        ...finish(t),
       };
     };
     const look = (p: ToolPointer | undefined) => {

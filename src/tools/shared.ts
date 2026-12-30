@@ -1,6 +1,7 @@
 /** What the plan's tools have in common. */
 
-import { type Session, underlayLevel } from "../app/session.ts";
+import type { Session } from "../app/session.ts";
+import { underlayLevel } from "../app/underlay.ts";
 import type { Command } from "../commands/command.ts";
 import type { At } from "../commands/walls.ts";
 import { type Dim, levelDims } from "../derive/dimensions.ts";

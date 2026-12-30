@@ -171,7 +171,7 @@ describe("floors [LEVEL-06, LEVEL-10]", () => {
 describe("doors and windows [OPEN-01]", () => {
   test("every kind makes solid parts within its hole and trim", () => {
     for (const type of OPENING_TYPES) {
-      const { solid, glass } = unitSpec(type, 48, 60, 7);
+      const { solid, glass } = unitSpec({ type, width: 48, height: 60, thickness: 7 });
       const m = buildSolid(k, solid);
       expect(volume(m)).toBeGreaterThan(100);
       for (let i = 0; i < m.positions.length; i += 3) {

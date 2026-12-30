@@ -3,6 +3,7 @@
 import { For, Show, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
 import type { Drawing, DrawKind } from "../../app/ui.ts";
+import { GRILLE_NAMES, HEAD_NAMES, stylesOf, takesGrille } from "../../data/openingStyles.ts";
 import { openingKind } from "../../data/openings.ts";
 import { ROOF_STYLES } from "../../data/roofs.ts";
 import { STAIR_NAMES } from "../../data/stairs.ts";
@@ -11,6 +12,7 @@ import { formatLength } from "../../model/format.ts";
 import {
   DOOR_TYPES,
   type DoorType,
+  type Opening,
   type OpeningType,
   STAIR_SHAPES,
   type StairShape,
@@ -217,6 +219,72 @@ function OpeningOptions() {
             {(w) => (
               <option value={String(w)} selected={w === ui.drawing().width}>
                 {formatLength(w, "inches")}
+              </option>
+            )}
+          </For>
+        </select>
+      </label>
+      <Show when={stylesOf(type())}>
+        {(styles) => (
+          <label class="place-pick">
+            <span>Style</span>
+            <select
+              aria-label="Style"
+              onChange={(e) =>
+                ui.setDrawing({ style: (e.currentTarget.value || undefined) as Opening["style"] })
+              }
+            >
+              <option value="" selected={!((ui.drawing().style ?? "") in styles())}>
+                Usual
+              </option>
+              <For each={Object.entries(styles())}>
+                {([value, name]) => (
+                  <option value={value} selected={value === ui.drawing().style}>
+                    {name}
+                  </option>
+                )}
+              </For>
+            </select>
+          </label>
+        )}
+      </Show>
+      <Show when={takesGrille(type())}>
+        <label class="place-pick">
+          <span>Grille</span>
+          <select
+            aria-label="Grille"
+            onChange={(e) =>
+              ui.setDrawing({ grille: (e.currentTarget.value || undefined) as Opening["grille"] })
+            }
+          >
+            <option value="" selected={!ui.drawing().grille}>
+              None
+            </option>
+            <For each={Object.entries(GRILLE_NAMES)}>
+              {([value, name]) => (
+                <option value={value} selected={value === ui.drawing().grille}>
+                  {name}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+      </Show>
+      <label class="place-pick">
+        <span>Top</span>
+        <select
+          aria-label="Top"
+          onChange={(e) =>
+            ui.setDrawing({ head: (e.currentTarget.value || undefined) as Opening["head"] })
+          }
+        >
+          <option value="" selected={!ui.drawing().head}>
+            Flat
+          </option>
+          <For each={Object.entries(HEAD_NAMES)}>
+            {([value, name]) => (
+              <option value={value} selected={value === ui.drawing().head}>
+                {name}
               </option>
             )}
           </For>

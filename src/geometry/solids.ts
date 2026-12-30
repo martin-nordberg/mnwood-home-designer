@@ -58,8 +58,11 @@ export interface Prism {
     /** The roof it stands on, for the walls of a dormer. */
     over?: RoofBody;
   };
-  /** Taken away. What's left shows the cutter's surface. */
-  cuts?: { outline: Vec2[]; z: [number, number]; slot: number }[];
+  /**
+   * Taken away. What's left shows the cutter's surface. With a `rise`, the top is an arch along X
+   * that starts this far below it.
+   */
+  cuts?: { outline: Vec2[]; z: [number, number]; slot: number; rise?: number }[];
 }
 
 /** A ceiling: only its surface, seen from below. From above one looks into the room. */
@@ -155,7 +158,27 @@ const prismMesh = (k: Kernel, p: Prism, height: number): MeshData =>
       if (over) body = a.own(k.subtract(body, [a.own(below(k, over, over.thickness - EMBED))]));
     }
     if (!p.cuts?.length) return k.toMesh(body);
-    const tools = p.cuts.map((c) => block([c.outline], c.z[0], c.z[1] - c.z[0], c.slot));
+    const tools = p.cuts.map((c) => {
+      const box = block([c.outline], c.z[0], c.z[1] - c.z[0], c.slot);
+      if (!c.rise) return box;
+      const [xs, ys] = [c.outline.map((q) => q[0]), c.outline.map((q) => q[1])];
+      const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+      const [y0, y1] = [Math.min(...ys), Math.max(...ys)];
+      const half = (x1 - x0) / 2;
+      const r = (half * half + c.rise * c.rise) / (2 * c.rise);
+      const middle = (x0 + x1) / 2;
+      const ring: Vec2[] = [
+        [x0, c.z[0]],
+        [x1, c.z[0]],
+      ];
+      const n = Math.max(8, Math.ceil((x1 - x0) / 2.5));
+      for (let i = n; i >= 0; i--) {
+        const x = x0 + ((x1 - x0) * i) / n;
+        ring.push([x, c.z[1] - r + Math.sqrt(Math.max(0, r * r - (x - middle) ** 2))]);
+      }
+      const flat = block([ring], 0, y1 - y0, c.slot);
+      return a.own(k.transform(flat, [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, y1, 0, 1]));
+    });
     return k.toMesh(a.own(k.subtract(body, tools)));
   });
 

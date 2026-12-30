@@ -232,12 +232,15 @@ Room **outlines are derived** from the walls (§7.1). The record holds only what
 interface Opening {
   host: { wall: WallId };
   at: number;                            // distance along the wall to the opening's center
-  width: number; height: number; sill: number; head: 'flat' | 'arched' | 'segmental'; // [OPEN-06]
+  width: number; height: number; sill: number;
+  head?: 'arched' | 'segmental';         // flat if left out; the arch is within the height [OPEN-06]
   type: DoorType | WindowType | 'cased' | 'bay';
-  style: string;
+  style?: DoorStyle | GarageStyle;       // plain if left out
+  grille?: Grille;                       // of windows
   hinge: 'start' | 'end';                // the end of the wall that the hinges or pocket are nearer to
   swing: 'left' | 'right';               // the side it opens toward, looking along the wall
-  sidelights?: 'none' | 'left' | 'right' | 'both'; transom?: boolean; bay?: { depth: number; angle: number };
+  sidelights?: 'both' | 'hinge' | 'latch'; transom?: true; // within the width and height
+  bay?: { depth: number; angle: number };
 }
 
 interface CabinetRun {                   // [FIX-01, FIX-12]
@@ -446,7 +449,7 @@ Every piece is evaluated in the worker and cached by a **key** made from its inp
 
 ### 9.1 Openings
 
-Each opening gives the wall a **cutter** (rectangular or arched) and a **unit**: frame, sash or panels, grilles, glass and casing. Units are generated from style data (`data/doors.json`, `data/windows.json`) such as "2 columns × 3 rows of raised panels" or "6 over 6" [OPEN-01 to OPEN-06]. A **bay** cuts a wide opening and adds angled wall pieces, windows and a small roof from the same roof solver [OPEN-08].
+Each opening gives the wall a **cutter** (rectangular or arched) and a **unit**: frame, sash or panels, grilles, glass and casing. `derive/units.ts` makes the unit for each style from a few areas of panels, planks or glass that share one arch, so every style works with every top; the names and usual choices are in `data/openingStyles.ts` [OPEN-01 to OPEN-06]. Sidelights and a transom make the opening larger, so that the door keeps its size. A **bay** cuts a wide opening and adds angled wall pieces, windows and a small roof from the same roof solver [OPEN-08].
 
 ### 9.2 Floors, ceilings and open spaces
 

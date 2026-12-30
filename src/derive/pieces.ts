@@ -8,6 +8,7 @@
 
 import { WALL_DEFAULTS } from "../data/defaults.ts";
 import { floorColor, SURFACES } from "../data/looks.ts";
+import { headRise } from "../data/openingStyles.ts";
 import { isWindow } from "../data/openings.ts";
 import type { Prism, RoofBody, SolidSpec } from "../geometry/solids.ts";
 import type { Level, Opening, Room, Wall } from "../model/types.ts";
@@ -28,7 +29,7 @@ import {
   wallUnder,
 } from "./roofPieces.ts";
 import { guardPieces, stairPieces } from "./stairPieces.ts";
-import { unitSpec } from "./units.ts";
+import { unitOf, unitSpec } from "./units.ts";
 import type { P2, RoomArea, Segment } from "./wallGraph.ts";
 
 export interface PieceItem {
@@ -149,7 +150,13 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
     const holes = Object.values(level.openings).flatMap((o) => {
       const [x0, x1] = [o.at - o.width / 2 - s.start, o.at + o.width / 2 - s.start];
       return o.host.wall === s.wall && x1 > 0.1 && x0 < length - 0.1
-        ? [{ x: [r3(x0), r3(x1)] as P2, z: [o.sill, o.sill + o.height] as P2 }]
+        ? [
+            {
+              x: [r3(x0), r3(x1)] as P2,
+              z: [o.sill, o.sill + o.height] as P2,
+              rise: r3(headRise(o)),
+            },
+          ]
         : [];
     });
     const base = {
@@ -201,7 +208,8 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
       ],
       ...(holes.length
         ? {
-            cuts: holes.map(({ x, z }) => ({
+            cuts: holes.map(({ x, z, rise }) => ({
+              ...(rise ? { rise } : {}),
               outline: rect(x, [y0, y1]),
               z: [z[0], z[1]],
               slot: 3,
@@ -385,7 +393,7 @@ function* openings(level: Level): Generator<Piece> {
     if (!w || !wall || wall.kind === "divider") continue;
     const middle = (w.left + w.right) / 2;
     const [x, y] = onWall(w, o.at, middle);
-    const { solid, glass } = unitSpec(o.type, r3(o.width), r3(o.height), r3(w.left - w.right));
+    const { solid, glass } = unitSpec(unitOf(o, w.left - w.right));
     const base = {
       item: { kind: "opening", id } as const,
       at: [x, y, o.sill] as [number, number, number],

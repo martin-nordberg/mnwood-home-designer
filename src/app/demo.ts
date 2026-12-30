@@ -1,6 +1,7 @@
 /** A small two-story house with a garage, opened by `?demo=house`, to try the views with. */
 
 import { tidyNodes } from "../commands/walls.ts";
+import { usualStyle } from "../data/openingStyles.ts";
 import { usualSize } from "../data/openings.ts";
 import { newDesign, newLevel } from "../model/factory.ts";
 import type {
@@ -52,6 +53,7 @@ type Hole = [wall: number, at: number, type: OpeningType, hinge?: "end", swing?:
 function withOpenings(l: Level, holes: Hole[]): Level {
   for (const [i, [wall, at, type, hinge, swing]] of holes.entries()) {
     const kind = l.walls[`w${wall}`]?.kind ?? "interior";
+    const style = usualStyle(type);
     l.openings[`o${i + 1}`] = {
       host: { wall: `w${wall}` },
       at: at * 12,
@@ -59,6 +61,7 @@ function withOpenings(l: Level, holes: Hole[]): Level {
       type,
       hinge: hinge ?? "start",
       swing: swing ?? "left",
+      ...(style ? { style } : {}),
     };
   }
   return l;

@@ -2,7 +2,8 @@
 
 import { createMemo, For, Show, useContext } from "solid-js";
 import type { SelItem } from "../../app/selection.ts";
-import { SessionContext, underlayLevel } from "../../app/session.ts";
+import { SessionContext } from "../../app/session.ts";
+import { underlayLevel } from "../../app/underlay.ts";
 import { headroom } from "../../derive/headroom.ts";
 import { chimneysOn, roofsAt } from "../../derive/roofs.ts";
 import { levelStairs, stairPlan } from "../../derive/stairs.ts";

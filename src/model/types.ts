@@ -149,7 +149,7 @@ export interface Dormer {
   type: (typeof DORMER_TYPES)[number];
   pitch: number;
   /** In its front wall, evenly spaced. */
-  windows: { type: WindowType; count: number; width: number; height: number };
+  windows: { type: WindowType; count: number; width: number; height: number; grille?: Grille };
 }
 
 export interface Chimney {
@@ -317,6 +317,25 @@ export type WindowType = (typeof WINDOW_TYPES)[number];
 export const OPENING_TYPES = [...DOOR_TYPES, ...WINDOW_TYPES, "cased"] as const;
 export type OpeningType = (typeof OPENING_TYPES)[number];
 
+export const DOOR_STYLES = [
+  "flush",
+  "panel2",
+  "panel5",
+  "panel6",
+  "french",
+  "halfGlass",
+  "craftsman",
+] as const;
+export type DoorStyle = (typeof DOOR_STYLES)[number];
+export const GARAGE_STYLES = ["ribbed", "paneled", "carriage"] as const;
+export type GarageStyle = (typeof GARAGE_STYLES)[number];
+export const GRILLES = ["2/2", "6/6", "9/9", "diamond", "prairie"] as const;
+export type Grille = (typeof GRILLES)[number];
+export const OPENING_HEADS = ["arched", "segmental"] as const;
+export type OpeningHead = (typeof OPENING_HEADS)[number];
+export const SIDELIGHTS = ["both", "hinge", "latch"] as const;
+export type Sidelights = (typeof SIDELIGHTS)[number];
+
 /** A door, a window, or an opening with nothing in it [OPEN-01]. */
 export interface Opening {
   host: { wall: WallId };
@@ -331,6 +350,15 @@ export interface Opening {
   hinge: "start" | "end";
   /** The side it opens toward, looking along the wall from its start. */
   swing: "left" | "right";
+  /** Of a door: plain if left out [OPEN-05]. */
+  style?: DoorStyle | GarageStyle;
+  /** Of a window: clear if left out [OPEN-05]. */
+  grille?: Grille;
+  /** An arched top, within its height. Flat if left out [OPEN-06]. */
+  head?: OpeningHead;
+  /** Narrow windows beside a door, and one above it, within its width and height [OPEN-05]. */
+  sidelights?: Sidelights;
+  transom?: true;
 }
 
 export const ROOM_USES = [
