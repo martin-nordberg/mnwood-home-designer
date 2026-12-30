@@ -8,13 +8,15 @@ import {
   type MnhdFile,
   OPENING_TYPES,
   ROOM_USES,
+  STAIR_SHAPES,
+  STAIR_SIDES,
   WALL_KINDS,
 } from "./types.ts";
 
 export const MEDIA_TYPE = "application/vnd.emmenwood.mnhd+json";
 export const EXTENSION = ".mnhd";
 /** Goes up with every change that needs a migration. */
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 export const num = v.pipe(v.number(), v.finite());
 const nonNeg = v.pipe(num, v.minValue(0));
@@ -120,6 +122,23 @@ const level = v.pipe(
   ),
 );
 
+const side = v.picklist(STAIR_SIDES);
+
+const stair = v.object({
+  from: id,
+  shape: v.picklist(STAIR_SHAPES),
+  turn: v.picklist(["left", "right"]),
+  x: num,
+  y: num,
+  angle: num,
+  width: positive,
+  tread: positive,
+  split: v.optional(v.pipe(num, v.integer(), v.minValue(1))),
+  sides: v.object({ left: side, right: side }),
+  under: v.optional(id),
+  drop: v.optional(positive),
+});
+
 /** The order lists every key once. */
 const inOrder = (record: object, order: readonly string[]) =>
   order.length === Object.keys(record).length &&
@@ -134,10 +153,18 @@ const building = v.pipe(
     levels: v.record(id, level),
     levelOrder: v.array(id),
     firstFloor: id,
+    stairs: v.record(id, stair),
   }),
   v.check(
     (b) => inOrder(b.levels, b.levelOrder) && b.firstFloor in b.levels,
     "A building's list of levels doesn't match its levels.",
+  ),
+  v.check(
+    (b) =>
+      Object.values(b.stairs).every(
+        (s) => b.levels[s.from] && (s.under === undefined || b.stairs[s.under]),
+      ),
+    "Stairs refer to a level or to other stairs that aren't there.",
   ),
 );
 

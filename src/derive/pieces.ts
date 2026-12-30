@@ -17,11 +17,12 @@ import { levelGraph, roomAreas } from "./levelGraph.ts";
 import { openAreas, openEdges } from "./openBelow.ts";
 import { onWall, openingAxes } from "./openings.ts";
 import { POST_WIDTH, postsAlong } from "./posts.ts";
+import { stairPieces } from "./stairPieces.ts";
 import { unitSpec } from "./units.ts";
 import type { P2, RoomArea, Segment } from "./wallGraph.ts";
 
 export interface PieceItem {
-  kind: "wall" | "opening" | "room";
+  kind: "wall" | "opening" | "room" | "stair";
   id: string;
 }
 
@@ -41,10 +42,11 @@ export interface Piece {
 }
 
 const remembered = remember((level: Level, beside: Beside): readonly Piece[] => [
-  ...floors(level),
+  ...floors(level, beside),
   ...walls(level, beside),
   ...openings(level),
   ...ceilings(level, beside),
+  ...(beside.stairs ?? []).flatMap((s) => [...stairPieces(s)]),
 ]);
 
 export const levelPieces = (level: Level, beside: Beside = {}) => remembered(level, beside);
@@ -52,10 +54,10 @@ export const levelPieces = (level: Level, beside: Beside = {}) => remembered(lev
 const LAP = 0.03;
 
 /** To a thousandth of an inch, so that equal pieces have equal keys. */
-const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
+export const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
 
 type Raw = Omit<Piece, "key">;
-const piece = (p: Raw): Piece => ({ ...p, key: JSON.stringify(p.spec) });
+export const piece = (p: Raw): Piece => ({ ...p, key: JSON.stringify(p.spec) });
 
 /** Of its own, or up to the higher of the ceilings beside it. */
 function wallHeight(level: Level, s: Segment, beside: Beside): number {
@@ -364,7 +366,7 @@ const fillColor = (o: Opening, wall: Wall) =>
       : SURFACES.door;
 
 /** A slab in every room, at its own height. One that's open to below has none [LEVEL-06, LEVEL-10]. */
-function* floors(level: Level): Generator<Piece> {
+function* floors(level: Level, { wells = [] }: Beside): Generator<Piece> {
   const graph = levelGraph(level);
   const names = new Map([...roomAreas(level)].map(([id, a]) => [a, id]));
   const roomAt = (i: number) => {
@@ -391,20 +393,34 @@ function* floors(level: Level): Generator<Piece> {
     }
     const ring = (ps: P2[]) => ps.map(([x, y]): P2 => [r3(x - x0), r3(y - y0)]);
     const outline = [area.polygon, ...area.holes].map(ring);
+    const [x1, y1] = [
+      Math.max(...area.polygon.map((p) => p[0])),
+      Math.max(...area.polygon.map((p) => p[1])),
+    ];
+    const bottom = r3(low - z - level.floorThickness);
+    const cuts = wells
+      .flatMap((s) => s.well.map(ring))
+      .filter((o) => overlap(o, x1 - x0, y1 - y0))
+      .map((o) => ({ outline: o, z: [bottom - 1, 1] as [number, number], slot: 2 }));
     yield piece({
       id: `room:${id ?? `#${i}`}`,
       ...(id === undefined ? {} : { item: { kind: "room", id } as const }),
-      spec: { prisms: [{ outline, z: [r3(low - z - level.floorThickness), 0], slot: 1, top: 0 }] },
+      spec: {
+        prisms: [{ outline, z: [bottom, 0], slot: 1, top: 0, ...(cuts.length ? { cuts } : {}) }],
+      },
       at: [x0, y0, z],
       angle: 0,
-      colors: [floorColor(room?.use ?? "other"), SURFACES.slab],
+      colors: [floorColor(room?.use ?? "other"), SURFACES.slab, SURFACES.trim],
     });
   }
 }
 
 /** The surface over every room, less what's open to the level above [LEVEL-05 to LEVEL-07]. */
 function* ceilings(level: Level, beside: Beside): Generator<Piece> {
-  const holes = beside.above ? openAreas(beside.above) : [];
+  const holes: Pick<RoomArea, "polygon" | "holes">[] = [
+    ...(beside.above ? openAreas(beside.above) : []),
+    ...(beside.stairs ?? []).flatMap((s) => s.well.map((polygon) => ({ polygon, holes: [] }))),
+  ];
   for (const [i, area] of levelGraph(level).rooms.entries()) {
     const named = roomOf(level, area);
     const z = ceilingHeight(level, named?.room, area, beside);

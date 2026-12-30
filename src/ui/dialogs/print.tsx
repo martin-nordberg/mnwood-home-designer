@@ -2,6 +2,7 @@
 
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Session } from "../../app/session.ts";
+import { levelStairs } from "../../derive/stairs.ts";
 import type { Building, Level } from "../../model/types.ts";
 import { fileName, savePictures } from "../../persistence/savePicture.ts";
 import { PlanPage } from "../../plan/page.tsx";
@@ -51,6 +52,7 @@ export async function openPrint(session: Session): Promise<void> {
     title: meta.title,
     subtitle: `${d.building.name}, ${d.level.name.toLowerCase()}`,
     level: d.level,
+    ...levelStairs(d.building, d.key.split("/")[1] as string),
     north: variant.site.north - d.building.place.angle,
     paper: paper(c.paper).size,
     scale: c.scale,

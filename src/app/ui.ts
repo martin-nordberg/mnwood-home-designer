@@ -5,7 +5,14 @@
  */
 
 import { type Accessor, createSignal } from "solid-js";
-import type { BuildingId, DoorType, LevelId, WallKind, WindowType } from "../model/types.ts";
+import type {
+  BuildingId,
+  DoorType,
+  LevelId,
+  StairShape,
+  WallKind,
+  WindowType,
+} from "../model/types.ts";
 import type { SelItem } from "./selection.ts";
 
 export type ToolId =
@@ -45,6 +52,9 @@ export interface Drawing {
   window: WindowType;
   /** The size rectangle to place: a common size's ID. */
   size: string;
+  /** The next stairs. */
+  stair: StairShape;
+  turn: "left" | "right";
   /** The next door or window's width, if it isn't the usual one. */
   width?: number;
 }
@@ -175,6 +185,8 @@ export function createUiState(): UiState {
     door: "hinged",
     window: "doubleHung",
     size: "king-bed",
+    stair: "straight",
+    turn: "left",
   });
   const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);

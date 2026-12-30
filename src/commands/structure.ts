@@ -12,6 +12,7 @@ import type {
   Site,
 } from "../model/types.ts";
 import { activeVariant, type CommandCtx, defineCommand } from "./command.ts";
+import { removeStairs } from "./stairs.ts";
 
 const GONE = { error: "That building or level isn't there anymore." };
 
@@ -101,6 +102,12 @@ export const deleteLevel = defineCommand<{ building: BuildingId; id: LevelId }>(
     if (!b?.levels[a.id]) return GONE;
     if (b.levelOrder.length === 1) return { error: "A building needs at least one level." };
     const at = b.levelOrder.indexOf(a.id);
+    // Stairs that start here, and those that would lead nowhere.
+    const top = b.levelOrder.at(-1) === a.id ? b.levelOrder[at - 1] : undefined;
+    const gone = Object.entries(b.stairs).flatMap(([id, s]) =>
+      s.from === a.id || (s.from === top && s.drop === undefined) ? [id] : [],
+    );
+    removeStairs(b as Building, gone);
     delete b.levels[a.id];
     b.levelOrder = b.levelOrder.filter((x) => x !== a.id);
     // The next level up becomes the first floor, or the one below if there is none.

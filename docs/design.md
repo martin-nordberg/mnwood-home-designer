@@ -253,10 +253,14 @@ type FrontNode =                         // a front divided freely [FIX-13]
   | { split: 'rows' | 'columns'; sizes: (number | 'auto')[]; parts: FrontNode[] }
   | { fill: 'door' | 'pair' | 'drawer' | 'shelves' | 'open' | 'panel' | 'glass' };
 
-interface Stair {                        // [STAIR-01..03]
+interface Stair {                        // [STAIR-01..06]
   from: LevelId; shape: 'straight' | 'L' | 'U'; turn: 'left' | 'right';
-  at: Vec2; angle: number; width: number; split: number; tread: number;
-  sides: { left: 'open' | 'closed'; right: 'open' | 'closed' }; railing: string;
+  x: number; y: number;                  // the middle of the first step's front
+  angle: number; width: number; tread: number;
+  split?: number;                        // steps up to the landing; halfway if left out
+  sides: { left: Side; right: Side };    // 'auto' | 'closed' | 'railing' | 'open'
+  under?: StairId;                       // the stair above whose place and shape it takes
+  drop?: number;                         // outdoor steps: how far down to the ground
 }
 ```
 
@@ -444,7 +448,7 @@ Each opening gives the wall a **cutter** (rectangular or arched) and a **unit**:
 
 ### 9.3 Stairs
 
-Steps = floor-to-floor height ÷ 7 3/4″, rounded up, which gives the exact step height [STAIR-01]. The opening above is the part of the stair with less than 6′ 8″ of headroom, extended to the full width [STAIR-02]. A basement stair takes its position from the one above unless it's moved [STAIR-06]. Railings, newels and balusters come from the style data and are shared with lofts, porches and decks [STAIR-03, STAIR-05].
+Steps = floor-to-floor height ÷ 7 3/4″, rounded up, which gives the exact step height [STAIR-01]. The opening above is the part of the stair with less than 6′ 8″ of headroom, extended to the full width [STAIR-02]. A basement stair takes its position and shape from the one above (`under`) until it's moved [STAIR-06]. Placing a stair on one of the next level links them. `derive/stairs.ts` works a stair out once, and the plan, 3-D and picking all use that. A plan is cut 4 ft up: a stair is solid below the cut and dashed above, and the level above shows what's in its opening. An opening is only in the floor; walls over it are the user's own. Railings, newels and balusters come from the style data and are shared with lofts, porches and decks [STAIR-03, STAIR-05].
 
 ### 9.4 Trim
 

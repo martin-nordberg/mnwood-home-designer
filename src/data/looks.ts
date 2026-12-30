@@ -9,6 +9,7 @@ export const SURFACES = {
   /** The tops and ends of walls. */
   cut: "#b3ada1",
   trim: "#f7f5f0",
+  tread: "#b98a5a",
   door: "#e4dccd",
   entryDoor: "#7d4f3c",
   sash: "#fbfaf7",

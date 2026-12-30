@@ -18,7 +18,7 @@ import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
 import { savePictures } from "../../persistence/savePicture.ts";
 import { PlanShapes } from "../../plan/PlanDrawing.tsx";
-import { itemPoints, type PlanItem, pickPlan } from "../../plan/pick.ts";
+import { itemPoints, type PlanItem, pickPlan, stairParts } from "../../plan/pick.ts";
 import { canvasPicture, svgPicture } from "../../plan/picture.tsx";
 import { levelPrimitives } from "../../plan/primitives.ts";
 import { tracingCorners } from "../../plan/tracing.ts";
@@ -27,7 +27,7 @@ import { type Projection, sameProjection, snapshot } from "../../render/projecti
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { workerMaker } from "../../render/solidSource.ts";
 import { VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
-import { pickOptions, visibleDims } from "../../tools/shared.ts";
+import { pickOptions, stairsHere, visibleDims } from "../../tools/shared.ts";
 import type { ToolPointer } from "../../tools/tool.ts";
 import { PlanView } from "./PlanView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
@@ -107,6 +107,13 @@ export function Viewports() {
       const box = new Box3();
       const { level, levelId, buildingId } = place();
       for (const s of selection.items()) {
+        if (s.kind === "stair" && s.building === buildingId) {
+          const { stairs = [], wells = [] } = stairsHere(session);
+          const plan = [...stairs, ...wells].find((x) => x.id === s.id);
+          for (const [x, y] of plan ? stairParts(plan, levelId).flat() : [])
+            box.expandByPoint(new Vector3(x, y, 0));
+          continue;
+        }
         if (!level || !("level" in s) || s.level !== levelId || s.building !== buildingId) continue;
         const asset = level.tracing && session.store.current().assets[level.tracing.asset];
         const points =
@@ -151,7 +158,7 @@ export function Viewports() {
           PICK_PX * unitsPerPx,
           pickOptions(session, level, unitsPerPx),
         );
-        return item && { ...item, building: buildingId, level: levelId };
+        return item && { building: buildingId, level: levelId, ...item };
       }
       return r.raycast(x, y, house.meshes())?.hits[0]?.object.userData.item;
     };
@@ -191,7 +198,17 @@ export function Viewports() {
       return { x: box.left + x, y: box.top + y };
     };
     const choose = (item: SelItem | undefined) => {
-      if (item && "level" in item) ui.choose(item.building, item.level);
+      // A stair shows on two levels: stay on the one that's shown.
+      const { buildingId, levelId } = place();
+      const shown =
+        item?.kind === "stair" &&
+        item.building === buildingId &&
+        [stairsHere(session)].some(({ stairs = [], wells = [] }) =>
+          [...stairs, ...wells].some(
+            (s) => s.id === item.id && (s.from === levelId || s.to === levelId),
+          ),
+        );
+      if (item && "level" in item && !shown) ui.choose(item.building, item.level);
     };
     let ctrl = false;
     /** The pointer as the plan's tools see it; none over other views. */
@@ -344,6 +361,7 @@ export function Viewports() {
           text: dimTextSize * unitsPerPx,
           dims: ui.dimensionsVisible(),
           full,
+          ...stairsHere(session),
         });
         const at = {
           x: width / 2 - center.x / unitsPerPx,

@@ -13,12 +13,14 @@ import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openEdges } from "../derive/openBelow.ts";
 import { POST_WIDTH, postsAlong } from "../derive/posts.ts";
 import { turningPoints } from "../derive/roomSides.ts";
+import type { StairPlan } from "../derive/stairs.ts";
 import type { P2, RoomArea, Segment } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
 import type { ItemColor, Level, WallKind } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
 import { dimLines, dimMiddle, itemLabel, manualLine, roomLabel } from "./labels.ts";
 import { openingShapes } from "./openingShapes.ts";
+import { stairPrims } from "./stairShapes.ts";
 
 export type PathOp =
   | readonly ["M" | "L", x: number, y: number]
@@ -27,7 +29,15 @@ export type PathOp =
   | readonly ["Z"];
 
 /** From the back to the front. */
-export const PLAN_LAYERS = ["floors", "items", "walls", "openings", "dims", "names"] as const;
+export const PLAN_LAYERS = [
+  "floors",
+  "items",
+  "stairs",
+  "walls",
+  "openings",
+  "dims",
+  "names",
+] as const;
 export type PlanLayer = (typeof PLAN_LAYERS)[number];
 
 export type PlanStyle =
@@ -142,6 +152,9 @@ export interface PlanOptions {
   dims?: boolean;
   /** Also the strings to each opening and partition [DIM-06]. */
   full?: boolean;
+  /** The stairs that start here, and those that arrive. */
+  stairs?: readonly StairPlan[];
+  wells?: readonly StairPlan[];
 }
 
 /** A level's floors, walls, openings, dimensions and room labels. */
@@ -221,6 +234,7 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
       });
     });
   }
+  out.push(...stairPrims(options, text, prefix));
   const parts = new Map<string, number>();
   const edges = openEdges(level);
   for (const s of graph.segments) {

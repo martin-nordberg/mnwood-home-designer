@@ -30,6 +30,7 @@ import {
   TracingProperties,
   WallProperties,
 } from "./PlanProperties.tsx";
+import { StairProperties } from "./StairProperties.tsx";
 
 export function PropertiesPane() {
   const { selection } = useContext(SessionContext);
@@ -69,6 +70,9 @@ export function PropertiesPane() {
         </Match>
         <Match when={one("item")}>
           {(s) => <ItemProperties item={s() as Extract<SelItem, { kind: "item" }>} />}
+        </Match>
+        <Match when={one("stair")}>
+          {(s) => <StairProperties item={s() as Extract<SelItem, { kind: "stair" }>} />}
         </Match>
         <Match when={one("note")}>
           {(s) => <NoteProperties item={s() as Extract<SelItem, { kind: "note" }>} />}

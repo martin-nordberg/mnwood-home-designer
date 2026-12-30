@@ -3,8 +3,9 @@
 import { createMemo, For, Show, useContext } from "solid-js";
 import type { SelItem } from "../../app/selection.ts";
 import { SessionContext, underlayLevel } from "../../app/session.ts";
+import { levelStairs, stairPlan } from "../../derive/stairs.ts";
 import { PlanDrawing, type PlanPlace } from "../../plan/PlanDrawing.tsx";
-import { itemPath, type PlanItem } from "../../plan/pick.ts";
+import { itemPath, type PlanItem, stairParts } from "../../plan/pick.ts";
 import {
   createKeeper,
   levelPrimitives,
@@ -33,18 +34,33 @@ export function PlanView(props: { proj: Projection }) {
     const size = textSize() / at().scale;
     return 2 ** (Math.ceil(Math.log2(size) * 4) / 4);
   });
+  const building = () => place().variant.buildings[place().buildingId ?? ""];
+  const stairs = () => {
+    const [b, id] = [building(), place().levelId];
+    return b && id ? levelStairs(b, id) : {};
+  };
   const prims = createMemo(() => {
     const level = place().level;
     const { fullDims } = store.model().settings;
     return keep(
       level
-        ? levelPrimitives(level, { text: text(), dims: ui.dimensionsVisible(), full: fullDims })
+        ? levelPrimitives(level, {
+            text: text(),
+            dims: ui.dimensionsVisible(),
+            full: fullDims,
+            ...stairs(),
+          })
         : [],
     );
   });
   /** The item's outline, if it's on the level shown. */
   const outline = (s: SelItem | undefined) => {
     const { level, levelId, buildingId } = place();
+    if (s?.kind === "stair") {
+      const b = s.building === buildingId ? building() : undefined;
+      const plan = b && stairPlan(b, s.id);
+      return plan ? pathData(stairParts(plan, levelId).flatMap(polygonOps)) : "";
+    }
     if (!level || !s || !("level" in s) || s.level !== levelId || s.building !== buildingId)
       return "";
     if (s.kind === "tracing") {

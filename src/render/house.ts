@@ -24,7 +24,7 @@ import type { SolidMaker } from "./solidSource.ts";
 import { SolidSource } from "./solidSource.ts";
 import { type Mark, SlotTable, surfaceMaterial, useSlots } from "./surfaces.ts";
 
-export type HouseItem = Extract<SelItem, { kind: "wall" | "opening" | "room" }>;
+export type HouseItem = Extract<SelItem, { kind: "wall" | "opening" | "room" | "stair" }>;
 
 interface Shown {
   mesh: Mesh;
@@ -130,9 +130,10 @@ export class House {
         const { spec, at, angle, glass } = s.next ?? s.piece;
         const item = s.mesh.userData.item as HouseItem | undefined;
         if (glass || (of && !(item && of(item)))) continue;
-        for (const { outline, z } of spec.prisms)
-          for (const [x, y] of outline[0] ?? [])
-            for (const h of z)
+        for (const { outline, z: span, upright } of spec.prisms)
+          for (const [x, v] of outline[0] ?? [])
+            for (const w of span) {
+              const [y, h] = upright ? [w, v] : [v, w];
               box.expandByPoint(
                 p
                   .set(x, y, h)
@@ -140,6 +141,7 @@ export class House {
                   .add(new Vector3(...at))
                   .applyMatrix4(group.matrixWorld),
               );
+            }
       }
     return box;
   }

@@ -10,6 +10,7 @@ import { changeDim, restoreDims } from "../commands/dims.ts";
 import { updateItem } from "../commands/items.ts";
 import { addLevel, duplicateLevel, moveLevel } from "../commands/levels.ts";
 import { updateRoom } from "../commands/roomEdits.ts";
+import { deleteStairs } from "../commands/stairs.ts";
 import {
   addBuilding,
   deleteBuilding,
@@ -84,7 +85,7 @@ const TOOLS: [ToolId, string, string?, string?][] = [
   ["door", "Door", "D", "Door: point at a wall and click. X changes the hinge side"],
   ["window", "Window", "N", "Window: point at a wall and click"],
   ["opening", "Opening", undefined, "Opening without a door: point at a wall and click"],
-  ["stairs", "Stairs", "A"],
+  ["stairs", "Stairs", "A", "Stairs: click where they start, or drag the way they go up"],
   ["cabinet", "Cabinet run", "C"],
   ["furniture", "Size rectangle", "U", "Size rectangle: shows if a bed, sofa or car fits"],
   ["roof", "Roof"],
@@ -361,6 +362,13 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
         const keys = dims.filter((d) => d.level === level).map((d) => d.id);
         return report(store.dispatch(changeDim, { building, level, keys, hidden: true }));
       }
+      const stairs = selection.items().flatMap((s) => (s.kind === "stair" ? [s] : []));
+      const [stair] = stairs;
+      if (stair && stairs.length === selection.items().length) {
+        const { building } = stair;
+        const ids = stairs.flatMap((s) => (s.building === building ? [s.id] : []));
+        return report(store.dispatch(deleteStairs, { building, ids }));
+      }
       const standing = selection
         .items()
         .flatMap((s) =>
@@ -412,7 +420,9 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       selection
         .items()
         .some((s) =>
-          ["room", "wall", "opening", "dim", "manual", "note", "item", "tracing"].includes(s.kind),
+          ["room", "wall", "opening", "dim", "manual", "note", "item", "stair", "tracing"].includes(
+            s.kind,
+          ),
         ),
   });
   bind("edit.preferences", {

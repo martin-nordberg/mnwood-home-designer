@@ -126,10 +126,10 @@ test("menus and help work from the keyboard [UI-07]", async ({ page }) => {
     true,
   ]);
   // Tools of later phases have no keys yet, and their buttons say so.
-  await expect(dialog).not.toContainText("Stairs");
+  await expect(dialog).not.toContainText("Cabinet run");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Stairs" })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: "Cabinet run" })).toHaveAttribute(
     "title",
     /not in this version/,
   );

@@ -8,6 +8,7 @@ import { placeTool } from "./place.ts";
 import { roomTool } from "./room.ts";
 import { scaleImageTool } from "./scaleImage.ts";
 import { selectTool } from "./select.ts";
+import { stairTool } from "./stairs.ts";
 import type { ToolFactory } from "./tool.ts";
 import { wallTool } from "./wall.ts";
 
@@ -21,6 +22,7 @@ export const TOOLS: Partial<Record<ToolId, ToolFactory>> = {
   dimension: dimensionTool,
   note: noteTool,
   measure: measureTool,
+  stairs: stairTool,
   place: placeTool,
   furniture: furnitureTool,
   scaleImage: scaleImageTool,

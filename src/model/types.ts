@@ -18,6 +18,7 @@ export type DimId = Id;
 export type NoteId = Id;
 export type AssetId = Id;
 export type ItemId = Id;
+export type StairId = Id;
 
 export interface MnhdFile {
   format: "mnhd";
@@ -83,6 +84,37 @@ export interface Building {
   levelOrder: LevelId[];
   /** The level whose floor is at the building's zero. */
   firstFloor: LevelId;
+  stairs: Record<StairId, Stair>;
+}
+
+export const STAIR_SHAPES = ["straight", "L", "U"] as const;
+export type StairShape = (typeof STAIR_SHAPES)[number];
+
+/** "auto" has a railing where no wall stands beside it. */
+export const STAIR_SIDES = ["auto", "closed", "railing", "open"] as const;
+export type StairSide = (typeof STAIR_SIDES)[number];
+
+/** From one level up to the next [STAIR-01]. How many steps it has follows from the height. */
+export interface Stair {
+  from: LevelId;
+  shape: StairShape;
+  /** Which way it turns, going up. */
+  turn: "left" | "right";
+  /** The middle of its first step's front. */
+  x: number;
+  y: number;
+  /** The way it starts to climb, in degrees counter-clockwise from +X. */
+  angle: number;
+  width: number;
+  /** The depth of each step. */
+  tread: number;
+  /** How many steps up the landing is. Otherwise it's halfway. */
+  split?: number;
+  sides: { left: StairSide; right: StairSide };
+  /** The stair of the level above whose place and shape it takes [STAIR-06]. */
+  under?: StairId;
+  /** Outdoor steps: how far down they go from their level, to the ground [STAIR-05]. */
+  drop?: number;
 }
 
 export interface Level {

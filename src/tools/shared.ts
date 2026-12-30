@@ -4,6 +4,7 @@ import { type Session, underlayLevel } from "../app/session.ts";
 import type { Command } from "../commands/command.ts";
 import type { At } from "../commands/walls.ts";
 import { type Dim, levelDims } from "../derive/dimensions.ts";
+import { levelStairs } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
 import type { Level } from "../model/types.ts";
@@ -105,11 +106,20 @@ export const angleOf = (a: P2, b: P2) => {
   return (Math.round((d + 360) * 10) % 3600) / 10;
 };
 
+/** The stairs that show on the level being edited. */
+export function stairsHere(session: Session) {
+  const { buildingId, levelId } = session.place();
+  const { store } = session;
+  const b = store.current().variants[store.currentVariant()]?.buildings[buildingId as string];
+  return b && levelId ? levelStairs(b, levelId) : { stairs: [], wells: [] };
+}
+
 /** What picking needs to know about the texts on screen. */
 export const pickOptions = (session: Session, level: Level, perPx: number) => ({
   dims: visibleDims(session, level),
   text: session.store.current().settings.dimTextSize * perPx,
   manual: session.ui.dimensionsVisible(),
+  ...stairsHere(session),
 });
 
 /** The dimensions on screen. */

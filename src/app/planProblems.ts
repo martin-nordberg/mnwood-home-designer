@@ -10,12 +10,12 @@ import type { Building, Level, Variant } from "../model/types.ts";
 import type { Problem } from "./problems.ts";
 
 interface Found {
-  kind: "opening" | "room";
+  kind: "opening" | "room" | "stair";
   id: string;
   message: string;
 }
 
-const levelProblems = remember((level: Level, { above, below }: Beside): Found[] => {
+const levelProblems = remember((level: Level, { above, below, stairs = [] }: Beside): Found[] => {
   const over = new Set(overlappingOpenings(level));
   const openings = Object.entries(level.openings).flatMap(([id, o]): Found[] => {
     const name = openingKind(o.type).name;
@@ -41,7 +41,12 @@ const levelProblems = remember((level: Level, { above, below }: Beside): Found[]
       out.push(say("its ceiling is higher than the floor above allows"));
     return out;
   });
-  return [...openings, ...rooms];
+  const nowhere = stairs.flatMap((s): Found[] =>
+    s.to === undefined && s.stair.drop === undefined
+      ? [{ kind: "stair", id: s.id, message: "Stairs: there's no level above to lead to" }]
+      : [],
+  );
+  return [...openings, ...rooms, ...nowhere];
 });
 
 export function planProblems(variant: Variant): Problem[] {

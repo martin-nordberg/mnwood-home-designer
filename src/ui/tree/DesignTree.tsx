@@ -55,6 +55,10 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
   const walls = () => Object.keys(level()?.walls ?? {});
   const openings = () => Object.keys(level()?.openings ?? {});
   const items = () => Object.keys(level()?.items ?? {});
+  const stairs = () =>
+    Object.entries(place().variant.buildings[props.building]?.stairs ?? {}).flatMap(([id, s]) =>
+      s.from === props.id ? [id] : [],
+    );
   const inWall = (id: string) => openings().filter((o) => level()?.openings[o]?.host.wall === id);
   const openingName = (id: string) => {
     const type = level()?.openings[id]?.type;
@@ -71,7 +75,13 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
       current={place().levelId === props.id}
       rename
       extra={<Eye {...at()} name={level()?.name ?? ""} />}
-      count={(level()?.tracing ? 1 : 0) + rooms().length + walls().length + items().length}
+      count={
+        (level()?.tracing ? 1 : 0) +
+        rooms().length +
+        walls().length +
+        items().length +
+        stairs().length
+      }
       holds={(s) => "level" in s && s.level === props.id && s.building === props.building}
     >
       <Show when={level()?.tracing}>
@@ -83,6 +93,14 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
             item={{ kind: "room", ...at(), id }}
             name={level()?.rooms[id]?.name || "Room"}
             rename
+          />
+        )}
+      </For>
+      <For each={stairs()}>
+        {(id, i) => (
+          <Row
+            item={{ kind: "stair", ...at(), id }}
+            name={stairs().length > 1 ? `Stairs ${i() + 1}` : "Stairs"}
           />
         )}
       </For>

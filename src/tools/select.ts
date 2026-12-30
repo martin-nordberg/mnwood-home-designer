@@ -10,9 +10,11 @@ import { type Session, underlayLevel } from "../app/session.ts";
 import { updateItem } from "../commands/items.ts";
 import { moveWall } from "../commands/moveWall.ts";
 import { setDim } from "../commands/setDim.ts";
+import { updateStair } from "../commands/stairs.ts";
 import { type At, against, wallEnds } from "../commands/walls.ts";
 import { levelGraph, wallFaces } from "../derive/levelGraph.ts";
 import { acrossRoom } from "../derive/roomSides.ts";
+import { resolveStair } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, Wall, WallId } from "../model/types.ts";
 import { labelAt, type PlanItem } from "../plan/pick.ts";
@@ -31,6 +33,7 @@ import {
   slideOpening,
 } from "./openingDrag.ts";
 import { feet, here, lengthLabel, run, segment, visibleDims } from "./shared.ts";
+import { buildingHere, moveStair, turnStair } from "./stairs.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
 
 interface WallDrag {
@@ -109,6 +112,12 @@ export function selectTool(session: Session): Tool {
     const i = h.level.items[s.id];
     return i && { ...h, id: s.id, i };
   };
+  /** The only thing selected, if it's a stair of this building. */
+  const chosenStair = () => {
+    const s = selection.one();
+    const at = here(session)?.at;
+    return s?.kind === "stair" && s.building === at?.building ? s : undefined;
+  };
   /** The only thing selected, if it's a dimension that shows. */
   const chosenDim = () => {
     const h = here(session);
@@ -147,7 +156,9 @@ export function selectTool(session: Session): Tool {
             ? "Drag it, or a side to resize it. R: turn"
             : chosenDim()
               ? "Type a new size, or click it again. Drag it to move it. Delete hides it"
-              : "",
+              : chosenStair()
+                ? "Drag it to move it. R: turn. X: turn to the other side"
+                : "",
     highlights: true,
     onDown(p) {
       pressed = { item: p.hit(), p: p.p, handle: handleAt(handles(), p) };
@@ -165,6 +176,11 @@ export function selectTool(session: Session): Tool {
         } else if (item?.kind === "item") {
           sliding = moveItem(session, h.at, h.level, item.id, pressed.p);
           selection.set([{ kind: "item", ...h.at, id: item.id }]);
+        } else if (item?.kind === "stair") {
+          const b = buildingHere(session);
+          const { building } = h.at;
+          if (b) sliding = moveStair(session, building, b, h.level, item.id, pressed.p);
+          selection.set([{ ...item, building }]);
         } else if (item?.kind === "opening") {
           sliding = slideOpening(session, h.at, h.level, item.id, pressed.p);
           selection.set([{ kind: "opening", ...h.at, id: item.id }]);
@@ -228,7 +244,7 @@ export function selectTool(session: Session): Tool {
         const under = t && asset && !t.locked && !t.hidden && onTracing(p.p, t, asset);
         const item =
           h && hit
-            ? ({ ...hit, ...h.at } as SelItem)
+            ? ({ ...h.at, ...hit } as SelItem)
             : h && under
               ? ({ kind: "tracing", ...h.at } as const)
               : undefined;
@@ -254,6 +270,20 @@ export function selectTool(session: Session): Tool {
         const what = e.key === "X" ? (second ?? first) : first;
         if (what) flip(session, c.at, c.id, what);
         return !!what;
+      }
+      const s = dragging() ? undefined : chosenStair();
+      const key = e.key.toLowerCase();
+      if (s && key === "r") {
+        turnStair(session, s.building, s.id, e.key === "R" ? -90 : 90);
+        return true;
+      }
+      const b = buildingHere(session);
+      const stair = s && b && resolveStair(b, s.id);
+      if (s && key === "x" && stair && stair.shape !== "straight") {
+        const turn = stair.turn === "left" ? "right" : "left";
+        const { building, id } = s;
+        run(session, updateStair, { building, id, change: { turn }, label: "Turn stairs" });
+        return true;
       }
       const i = chosenItem();
       if (i && !dragging() && (e.key === "r" || e.key === "R")) {

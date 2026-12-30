@@ -13,6 +13,7 @@ import type {
   NoteId,
   OpeningId,
   RoomId,
+  StairId,
   Variant,
   WallId,
 } from "../model/types.ts";
@@ -30,6 +31,8 @@ export type SelItem =
   | { kind: "manual"; building: BuildingId; level: LevelId; id: DimId }
   | { kind: "note"; building: BuildingId; level: LevelId; id: NoteId }
   | { kind: "item"; building: BuildingId; level: LevelId; id: ItemId }
+  /** The level is the one it starts from. */
+  | { kind: "stair"; building: BuildingId; level: LevelId; id: StairId }
   | { kind: "tracing"; building: BuildingId; level: LevelId };
 
 export const selKey = (s: SelItem): string =>
@@ -45,6 +48,7 @@ function exists(v: Variant, s: SelItem): boolean {
   if (s.kind === "level") return !!level;
   if (s.kind === "tracing") return !!level?.tracing;
   if (s.kind === "dim") return !!level && !level.dims.changes[s.id]?.hidden;
+  if (s.kind === "stair") return building?.stairs[s.id]?.from === s.level;
   const group = {
     room: level?.rooms,
     wall: level?.walls,

@@ -4,11 +4,14 @@ import { For, Show, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
 import type { Drawing, DrawKind } from "../../app/ui.ts";
 import { openingKind } from "../../data/openings.ts";
+import { STAIR_NAMES } from "../../data/stairs.ts";
 import { formatLength } from "../../model/format.ts";
 import {
   DOOR_TYPES,
   type DoorType,
   type OpeningType,
+  STAIR_SHAPES,
+  type StairShape,
   WALL_KINDS,
   WINDOW_TYPES,
   type WindowType,
@@ -32,10 +35,54 @@ export function ToolOptions() {
       <Show when={ui.tool() === "door" || ui.tool() === "window" || ui.tool() === "opening"}>
         <OpeningOptions />
       </Show>
+      <Show when={ui.tool() === "stairs"}>
+        <StairOptions />
+      </Show>
       <Show when={ui.tool() === "furniture"}>
         <FurnitureOptions />
       </Show>
     </>
+  );
+}
+
+/** The shape, and the way it turns [STAIR-01]. */
+function StairOptions() {
+  const { ui } = useContext(SessionContext);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
+    <div class="tool-options" role="group" aria-label="Tool options">
+      <label class="place-pick">
+        <span>Shape</span>
+        <select
+          aria-label="Shape"
+          onChange={(e) => ui.setDrawing({ stair: e.currentTarget.value as StairShape })}
+        >
+          <For each={STAIR_SHAPES}>
+            {(s) => (
+              <option value={s} selected={s === ui.drawing().stair}>
+                {STAIR_NAMES[s]}
+              </option>
+            )}
+          </For>
+        </select>
+      </label>
+      <Show when={ui.drawing().stair !== "straight"}>
+        <label class="place-pick" title="Looking up the stairs. X changes it too">
+          <span>Turns</span>
+          <select
+            aria-label="Turns"
+            onChange={(e) => ui.setDrawing({ turn: e.currentTarget.value as "left" | "right" })}
+          >
+            <option value="left" selected={ui.drawing().turn === "left"}>
+              Left
+            </option>
+            <option value="right" selected={ui.drawing().turn === "right"}>
+              Right
+            </option>
+          </select>
+        </label>
+      </Show>
+    </div>
   );
 }
 

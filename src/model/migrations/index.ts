@@ -11,8 +11,28 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 export type JsonObject = { [key: string]: Json };
 export type MigrationStep = (file: JsonObject) => JsonObject;
 
-/** Keyed by the version a step upgrades *from*. Empty while version 1 is current. */
-export const migrations: Record<number, MigrationStep> = {};
+const object = (x: Json | undefined): JsonObject =>
+  typeof x === "object" && x !== null && !Array.isArray(x) ? x : {};
+const mapValues = (x: Json | undefined, f: (v: JsonObject) => JsonObject): JsonObject =>
+  Object.fromEntries(Object.entries(object(x)).map(([k, v]) => [k, f(object(v))]));
+
+/** Changes every building of every variant. */
+const eachBuilding =
+  (change: (b: JsonObject) => JsonObject): MigrationStep =>
+  (file) => {
+    const design = object(file.design);
+    const variants = mapValues(design.variants, (variant) => ({
+      ...variant,
+      buildings: mapValues(variant.buildings, change),
+    }));
+    return { ...file, design: { ...design, variants } };
+  };
+
+/** Keyed by the version a step upgrades *from*. */
+export const migrations: Record<number, MigrationStep> = {
+  // Stairs.
+  1: eachBuilding((b) => ({ ...b, stairs: {} })),
+};
 
 export type MigrationResult =
   { ok: true; file: JsonObject; from: number } | { ok: false; message: string };

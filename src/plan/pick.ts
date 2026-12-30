@@ -7,8 +7,19 @@ import type { Dim } from "../derive/dimensions.ts";
 import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openingOutline } from "../derive/openings.ts";
+import { type StairPlan, stairAt } from "../derive/stairs.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
-import type { DimId, ItemId, Level, NoteId, OpeningId, RoomId, WallId } from "../model/types.ts";
+import type {
+  DimId,
+  ItemId,
+  Level,
+  LevelId,
+  NoteId,
+  OpeningId,
+  RoomId,
+  StairId,
+  WallId,
+} from "../model/types.ts";
 import { dimMiddle, labelBox, labelKey, manualLine, noteBox, roomLabel } from "./labels.ts";
 import { pathData, polygonOps } from "./primitives.ts";
 
@@ -19,7 +30,9 @@ export type PlanItem =
   | { kind: "dim"; id: string }
   | { kind: "manual"; id: DimId }
   | { kind: "note"; id: NoteId }
-  | { kind: "item"; id: ItemId };
+  | { kind: "item"; id: ItemId }
+  /** It starts on this level, which isn't always the one that's shown. */
+  | { kind: "stair"; id: StairId; level: LevelId };
 
 /** From a point to a line between two others. */
 export function distanceTo(p: P2, a: P2, b: P2): number {
@@ -81,13 +94,15 @@ export interface PickOptions {
   text?: number;
   /** The user's own dimensions show too. */
   manual?: boolean;
+  stairs?: readonly StairPlan[];
+  wells?: readonly StairPlan[];
 }
 
 export function pickPlan(
   level: Level,
   p: P2,
   tolerance: number,
-  { dims = [], text = 0, manual = false }: PickOptions = {},
+  { dims = [], text = 0, manual = false, ...stairs }: PickOptions = {},
 ): PlanItem | undefined {
   for (const [id, n] of Object.entries(level.notes)) {
     const { width, height } = noteBox(n, text);
@@ -118,9 +133,15 @@ export function pickPlan(
   // The last one drawn is on top.
   const item = Object.entries(level.items).findLast(([, i]) => inPolygon(p, itemCorners(i)));
   if (item) return { kind: "item", id: item[0] };
+  const stair = stairAt(p, stairs);
+  if (stair) return { kind: "stair", id: stair.id, level: stair.from };
   const room = roomAt(level, p);
   return room === undefined ? undefined : { kind: "room", id: room };
 }
+
+/** The part of a stair that shows on a level. */
+export const stairParts = (s: StairPlan, level: LevelId | undefined): readonly P2[][] =>
+  s.from === level ? s.outline : s.to === level ? s.well : [];
 
 /** An item's outline, to highlight it. */
 export function itemPath(
@@ -193,7 +214,7 @@ export function labelAt(level: Level, p: P2, text: number, sizes: boolean): Room
   return undefined;
 }
 
-/** Points around an item, to zoom to it. */
+/** Points around an item, to zoom to it. Stairs belong to the building: see `stairParts`. */
 export function itemPoints(level: Level, item: PlanItem, dims: readonly Dim[]): P2[] {
   switch (item.kind) {
     case "room":
@@ -215,6 +236,8 @@ export function itemPoints(level: Level, item: PlanItem, dims: readonly Dim[]): 
       const l = d && manualLine(d);
       return l ? [l.a, l.b, ...l.from] : [];
     }
+    case "stair":
+      return [];
     case "item": {
       const i = level.items[item.id];
       return i ? itemCorners(i) : [];

@@ -17,6 +17,11 @@ export interface Prism {
   faces?: { line: [Vec2, Vec2]; slot: number }[];
   /** The top, if it's another surface. */
   top?: number;
+  /**
+   * Stands on edge: the outline is along X and up, and `z` is where it is across, along Y. For
+   * the sides of stairs.
+   */
+  upright?: true;
   /** Taken away. What's left shows the cutter's surface. */
   cuts?: { outline: Vec2[]; z: [number, number]; slot: number }[];
 }
@@ -93,7 +98,10 @@ const prismMesh = (k: Kernel, p: Prism, height: number): MeshData =>
   withArena(k, (a) => {
     const block = (outline: readonly (readonly Vec2[])[], z: number, h: number, slot: number) =>
       a.own(k.tag(a.own(k.translate(a.own(k.extrude(outline, h)), [0, 0, z])), slot + 1));
-    const body = block(p.outline, p.z[0], height, p.slot);
+    const flat = block(p.outline, p.upright ? 0 : p.z[0], height, p.slot);
+    const body = p.upright
+      ? a.own(k.transform(flat, [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, p.z[1], 0, 1]))
+      : flat;
     if (!p.cuts?.length) return k.toMesh(body);
     const tools = p.cuts.map((c) => block([c.outline], c.z[0], c.z[1] - c.z[0], c.slot));
     return k.toMesh(a.own(k.subtract(body, tools)));

@@ -128,6 +128,19 @@ export function demoHouse(): Design {
     },
     levelOrder: ["first", "second"],
     firstFloor: "first",
+    stairs: {
+      main: {
+        from: "first",
+        shape: "straight",
+        turn: "left",
+        x: 20 * 12 + 27.75,
+        y: 10 * 12,
+        angle: 90,
+        width: 36,
+        tread: 10,
+        sides: { left: "auto", right: "auto" },
+      },
+    },
   };
   const garage: Building = {
     name: "Garage",
@@ -142,6 +155,7 @@ export function demoHouse(): Design {
     },
     levelOrder: ["first"],
     firstFloor: "first",
+    stairs: {},
   };
   variant.buildings = { [id]: house, garage };
   variant.buildingOrder = [id, "garage"];

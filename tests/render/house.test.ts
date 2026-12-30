@@ -61,7 +61,7 @@ describe("the scene (design §10.3) [VIEW-04]", () => {
     expect(changes).toBe(1);
     expect(house.meshes().length).toBeGreaterThan(50);
     const kinds = new Set(house.meshes().map((m) => m.userData.item?.kind));
-    expect(kinds).toEqual(new Set(["wall", "opening", "room"]));
+    expect(kinds).toEqual(new Set(["wall", "opening", "room", "stair"]));
   });
 
   test("an edit makes only what changed, and the old shape stays until then", () => {

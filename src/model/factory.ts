@@ -35,6 +35,7 @@ export function newBuilding(name: string, kind: BuildingKind, ids: Ids = newId):
     levels: { [first]: newLevel("First floor") },
     levelOrder: [first],
     firstFloor: first,
+    stairs: {},
   };
 }
 

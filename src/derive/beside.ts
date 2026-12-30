@@ -1,10 +1,14 @@
 /** What a level gets from the rest of its building, and results remembered by both. */
 
 import type { Building, Level, LevelId } from "../model/types.ts";
+import { levelStairs, type StairPlan } from "./stairs.ts";
 
 export interface Beside {
   above?: Level;
   below?: Level;
+  /** The stairs that start here, and those that arrive. */
+  stairs?: readonly StairPlan[];
+  wells?: readonly StairPlan[];
 }
 
 export function besideLevel(b: Building, id: LevelId): Beside {
@@ -13,12 +17,17 @@ export function besideLevel(b: Building, id: LevelId): Beside {
     const key = b.levelOrder[i];
     return key === undefined ? {} : { level: b.levels[key] };
   };
-  return { above: level(at + 1).level, below: level(at - 1).level };
+  return { above: level(at + 1).level, below: level(at - 1).level, ...levelStairs(b, id) };
 }
+
+/** Lists are made anew every time: what's in them counts. */
+const sameValue = (a: unknown, b: unknown) =>
+  a === b ||
+  (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]));
 
 const alike = (a: object, b: object) => {
   const [x, y] = [a, b] as Record<string, unknown>[];
-  return [...Object.keys(a), ...Object.keys(b)].every((k) => x?.[k] === y?.[k]);
+  return [...Object.keys(a), ...Object.keys(b)].every((k) => sameValue(x?.[k], y?.[k]));
 };
 
 /** Keeps the last result for each level, for as long as nothing beside it changes either. */

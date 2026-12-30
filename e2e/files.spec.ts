@@ -59,7 +59,7 @@ test("Save As, Save and Open keep the design, and the title marks changes [FILE-
   await saveAs(page, "lake.mnhd");
   await expect(page).toHaveTitle("lake — Emmenwood Home Designer");
   const first = JSON.parse(await read(page, "lake.mnhd"));
-  expect(first).toMatchObject({ format: "mnhd", formatVersion: 1 });
+  expect(first).toMatchObject({ format: "mnhd", formatVersion: 2 });
   expect(first.design.meta.title).toBe("Sample house");
 
   await deleteGarage(page);
