@@ -3,6 +3,7 @@
  * also the ridges, hips and valleys, and what each edge does.
  */
 
+import { type Line, roofLines } from "../derive/roofLines.ts";
 import type { RoofEdgePlan, RoofPlan } from "../derive/roofs.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import { readableAngle } from "../render/projection.ts";
@@ -49,6 +50,11 @@ export function eaveLine(r: RoofPlan, index: number): [P2, P2] {
   return [e.a, e.b];
 }
 
+const drawn = ([a, b]: Line): PathOp[] => [
+  ["M", a[0], a[1]],
+  ["L", b[0], b[1]],
+];
+
 export function roofPrims(
   roofs: readonly RoofPlan[],
   detail: boolean,
@@ -58,45 +64,17 @@ export function roofPrims(
   const out: Prim[] = [];
   for (const r of roofs) {
     const id = `${prefix}roof:${r.id}`;
-    const outline = r.result.ok ? r.result.roof.outline : r.result.lid;
-    if (outline.length < 3) continue;
-    out.push({
-      id,
-      layer: "roofs",
-      style: "dashed",
-      kind: "path",
-      d: pathData(polygonOps(outline)),
-    });
-    if (!detail) continue;
+    const add = (style: "dashed" | "line", d: string, more = "") =>
+      out.push({ id: id + more, layer: "roofs", style, kind: "path", d });
     if (r.result.ok) {
-      // Sides that two sloping faces share.
-      const lines = new Map<string, PathOp[]>();
-      const seen = new Map<string, number>();
-      const name = (p: readonly number[]) => p.map((v) => Math.round(v * 10)).join();
-      for (const f of r.result.roof.faces) {
-        if (!f.speed && f.edge !== -2) continue;
-        for (const loop of f.loops)
-          loop.forEach((a, i) => {
-            const b = loop[(i + 1) % loop.length] as (typeof loop)[number];
-            const key = [name(a), name(b)].sort().join("|");
-            seen.set(key, (seen.get(key) ?? 0) + 1);
-            lines.set(key, [
-              ["M", a[0], a[1]],
-              ["L", b[0], b[1]],
-            ]);
-          });
-      }
-      const ridges = [...lines].flatMap(([key, ops]) => ((seen.get(key) ?? 0) > 1 ? ops : []));
-      if (ridges.length)
-        out.push({
-          id: `${id}:ridges`,
-          layer: "roofs",
-          style: "line",
-          kind: "path",
-          d: pathData(ridges),
-        });
-    }
-    r.edges.forEach((e, i) => {
+      const { eaves, folds } = roofLines(r, roofs);
+      add("dashed", pathData(eaves.flatMap(drawn)));
+      if (detail && folds.length) add("line", pathData(folds.flatMap(drawn)), ":ridges");
+    } else if (r.result.lid.length > 2) add("dashed", pathData(polygonOps(r.result.lid)));
+    if (!detail) continue;
+    r.edges.forEach((e) => {
+      // Nothing to see where it runs into another roof.
+      if (e.joins !== undefined && e.spec.kind === "gable") return;
       // Inside the walls: the dimensions are outside.
       const { a, b } = e;
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;

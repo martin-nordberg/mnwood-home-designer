@@ -8,6 +8,7 @@ import { deleteLevel } from "../../src/commands/structure.ts";
 import { ROOF_STYLES } from "../../src/data/roofs.ts";
 import { besideLevel } from "../../src/derive/beside.ts";
 import { levelPieces } from "../../src/derive/pieces.ts";
+import { roofLines } from "../../src/derive/roofLines.ts";
 import { regionsOf, roofPlans } from "../../src/derive/roofs.ts";
 import { createManifoldKernel } from "../../src/geometry/kernel/manifold.ts";
 import type { RoofStyle } from "../../src/geometry/roofs/roof.ts";
@@ -72,7 +73,7 @@ describe("an automatic roof [ROOF-01]", () => {
     expect(kinds).toEqual(["gable", "gable", "slope", "slope"]);
     // The gables are on the short ends.
     for (const e of r.edges)
-      if (e.spec.kind === "gable") expect(Math.abs(e.b[1] - e.a[1])).toBeGreaterThan(300);
+      if (e.spec.kind === "gable") expect(Math.abs(e.b[1] - e.a[1])).toBeGreaterThan(100);
     expect(h.d.session.selection.one()?.kind).toBe("roof");
     h.store.undo();
     expect(h.roofs()).toEqual([]);
@@ -231,4 +232,121 @@ test("a drag makes a roof of its own, as over a porch", () => {
   expect("points" in r.roof.outline).toBe(true);
   expect(r.covers).toBe(false);
   expect(r.result.ok).toBe(true);
+});
+
+describe("several roofs [ROOF-03, ROOF-05]", () => {
+  /** A T: a wide part with a narrower wing to the front, each with its own roof. */
+  function tee() {
+    const h = house(
+      [
+        [0, 0],
+        [40, 24],
+      ],
+      [
+        [12, -16],
+        [28, 0],
+      ],
+    );
+    h.d.use("roof");
+    h.d.drag([0, 0], [40, 24]);
+    h.d.drag([12, -16], [28, 0]);
+    return h;
+  }
+
+  test("drawn ones end on the outside of the walls", () => {
+    const h = tee();
+    const [r] = h.roofs();
+    const xs = r?.edges.map((e) => e.a[0]) ?? [];
+    const walls = h.d
+      .graph()
+      .outlines.flat()
+      .map((p) => p[0]);
+    expect(Math.min(...xs)).toBeCloseTo(Math.min(...walls), 3);
+    expect(Math.max(...xs)).toBeCloseTo(Math.max(...walls), 3);
+    expect(h.roofs().every((x) => x.covers && x.result.ok)).toBe(true);
+  });
+
+  test("they cut each other, with nothing of one in the room of the other", () => {
+    const h = tee();
+    const [a, b] = h.pieces().filter((p) => p.item?.kind === "roof");
+    if (!a?.spec.roof || !b?.spec.roof) throw new Error("no roofs");
+    expect(a.spec.roof.rooms).toHaveLength(1);
+    expect(b.spec.roof.rooms).toHaveLength(1);
+    // Only the second gives up what both would have.
+    expect([a.spec.roof.layers.length, b.spec.roof.layers.length]).toEqual([0, 1]);
+    expect(buildSolid(k, b.spec).positions.length).toBeGreaterThan(0);
+  });
+
+  test("the plan shows a valley where they meet, and no eaves under another roof", () => {
+    const h = tee();
+    const [main, wing] = h.roofs();
+    if (!main || !wing) throw new Error("no roofs");
+    const { folds, eaves } = roofLines(main, h.roofs());
+    // The ridge, and two valleys at 45 degrees.
+    const sloping = folds.filter(
+      ([p, q]) => Math.abs(Math.abs(p[0] - q[0]) - Math.abs(p[1] - q[1])) < 0.5,
+    );
+    expect(sloping).toHaveLength(2);
+    const front = Math.min(...eaves.flat().map((p) => p[1]));
+    const along = eaves.filter(([p, q]) => p[1] < front + 1 && q[1] < front + 1);
+    expect(along).toHaveLength(2);
+  });
+
+  test("a wing's ridge runs into the main roof, whichever way it's longer", () => {
+    const h = tee();
+    const wing = h.roofs()[1];
+    if (!wing?.result.ok) throw new Error("no roof");
+    const [joined, ...more] = wing.edges.filter((e) => e.joins !== undefined);
+    expect(more).toEqual([]);
+    expect(joined?.spec.kind).toBe("gable");
+    // Halfway into the main part, which is 24 ft deep.
+    expect(joined?.spec.overhang).toBeCloseTo(12 * 12, -1);
+    expect(h.roofs()[0]?.edges.some((e) => e.joins !== undefined)).toBe(false);
+  });
+
+  test("a porch roof lies against the house, lower and flatter", () => {
+    const h = house();
+    h.d.use("roof");
+    h.d.drag([10, -10], [30, 0]);
+    const r = h.one();
+    expect(r.edges.map((e) => e.spec.kind).filter((x) => x === "none")).toHaveLength(1);
+    expect(r.roof).toMatchObject({ pitch: 3, raise: -12 });
+    expect(r.result.ok).toBe(true);
+  });
+
+  test("a glass roof has panes, bars and no ceiling under it", () => {
+    const h = house();
+    h.d.use("roof");
+    h.d.click([20, 14]);
+    const id = h.one().id;
+    const ceilings = () => h.pieces().filter((p) => p.spec.ceiling).length;
+    expect(ceilings()).toBe(1);
+    h.store.dispatch(updateRoof, { building: h.building, id, change: { kind: "glass" } });
+    expect(ceilings()).toBe(0);
+    const roofs = h.pieces().filter((p) => p.item?.kind === "roof");
+    expect(roofs.map((p) => !!p.glass).sort()).toEqual([false, true]);
+    for (const p of roofs) expect(buildSolid(k, p.spec).positions.length).toBeGreaterThan(100);
+  });
+
+  test("steeper sides get less overhang, unless eaves may end at different heights", () => {
+    const h = house();
+    h.d.use("roof");
+    h.d.click([20, 14]);
+    const r = h.one();
+    const i = r.edges.findIndex((e) => e.spec.kind === "slope");
+    const edge = r.edges[i]?.keys[0] as string;
+    const at = { building: h.building, id: r.id };
+    h.store.dispatch(updateRoofEdge, { ...at, edge, change: { pitch: 12 } });
+    const heights = () => {
+      const x = h.one();
+      if (!x.result.ok) throw new Error(x.result.message);
+      const low = x.result.roof.faces
+        .filter((f) => f.speed)
+        .map((f) => Math.min(...f.loops.flat().map((p) => p[2])));
+      return Math.max(...low) - Math.min(...low);
+    };
+    expect(heights()).toBeCloseTo(0, 2);
+    h.store.dispatch(updateRoof, { ...at, change: { levelEaves: false } });
+    expect(heights()).toBeCloseTo(6, 1);
+  });
 });

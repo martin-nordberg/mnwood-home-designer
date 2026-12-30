@@ -166,7 +166,7 @@ const roof = v.object({
   overhang: nonNeg,
   levelEaves: v.boolean(),
   thickness: positive,
-  raise: nonNeg,
+  raise: num,
   kind: v.picklist(["solid", "glass"]),
   edges: roofEdges,
   lost: v.optional(roofEdges),

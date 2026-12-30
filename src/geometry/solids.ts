@@ -30,6 +30,8 @@ export interface RoofSolid {
   rooms: RoofBody[];
   /** Taller parts of the building, and chimneys. */
   cuts: { outline: Vec2[]; z: [number, number] }[];
+  /** Only these strips of it, seen from above: the bars of a glass roof. */
+  only?: Vec2[][];
 }
 
 /** An upright block with a flat top and bottom. */
@@ -186,7 +188,14 @@ function roof(k: Kernel, spec: RoofSolid): SolidMesh {
         a.own(k.translate(a.own(k.extrude([outline], z[1] - z[0])), [0, 0, z[0]])),
       ),
     ];
-    return k.toMesh(a.own(k.subtract(layer(spec.own), tools)));
+    const cut = a.own(k.subtract(layer(spec.own), tools));
+    if (!spec.only) return k.toMesh(cut);
+    const deep = spec.own.eave - FAR;
+    const strips = spec.only.map((s) =>
+      a.own(k.translate(a.own(k.extrude([s], 2 * FAR)), [0, 0, deep])),
+    );
+    const bars = a.own(k.tag(a.own(k.union(strips)), 2));
+    return k.toMesh(a.own(k.intersect(cut, bars)));
   });
   const out = part(mesh, { outline: [], z: [0, 0], slot: -1 }, []);
   for (let i = 0; i < out.slots.length; i++)

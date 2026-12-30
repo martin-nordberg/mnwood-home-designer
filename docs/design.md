@@ -431,6 +431,10 @@ The building's roofs are then **all layers joined, minus all the rooms under the
 
 The part is found again at every change from a point inside it (`derive/regions.ts`): the level's outline minus that of the level above, each edge keyed by the walls along it. In plan the eaves are dashed; ridges, hips, valleys and pitches show while roofs are worked on. Each roof is one mesh of its own, cut where roofs before it and the rooms under others are, so that it can be clicked and only changed roofs are made again. **H** lifts all roofs off in 3-D.
 
+**Drawing** a rectangle with the roof tool makes a roof with an outline of its own, for a wing or a porch [ROOF-03]. Its sides move onto the outside of walls within 9″. A side that lies on the outside of a wall meets that wall. A side inside the building, all of it, joins another roof: it's a gable that reaches halfway into the part beyond, and the other roof's room cuts off what's too much, so that valleys come out right. A porch starts out at 3:12 and 12″ lower, below the windows upstairs. In plan every line shows only where no other roof is higher, and valleys between roofs are where their planes cross.
+
+A **glass roof** is drawn twice from the same cut solid: thin panes, and the solid cut down to strips along the edges of its faces and up the slopes, every 30″. Rooms under it have no ceiling, and glazed walls get glass gables [ROOF-05].
+
 ---
 
 ## 9. Other geometry

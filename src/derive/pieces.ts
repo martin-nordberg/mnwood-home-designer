@@ -18,7 +18,8 @@ import { openAreas, openEdges } from "./openBelow.ts";
 import { onWall, openingAxes } from "./openings.ts";
 import { POST_WIDTH, postsAlong } from "./posts.ts";
 import { newel } from "./railings.ts";
-import { placed, roofPieces, wallUnder } from "./roofPieces.ts";
+import { inside } from "./regions.ts";
+import { placed, roofPieces, underGlass, wallUnder } from "./roofPieces.ts";
 import { guardPieces, stairPieces } from "./stairPieces.ts";
 import { unitSpec } from "./units.ts";
 import type { P2, RoomArea, Segment } from "./wallGraph.ts";
@@ -140,8 +141,19 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
     const face = (room: number) => (room < 0 ? SURFACES.siding : SURFACES.wall);
     const colors = [face(s.leftRoom), face(s.rightRoom), SURFACES.cut, SURFACES.trim];
     const id = `wall:${s.wall}:${n}`;
+    const covers = beside.covers ?? [];
+    const rooms = [s.leftRoom, s.rightRoom].map((i) => roomOf(level, graph.rooms[i])?.room);
+    const attic = !!beside.above?.attic && Object.keys(beside.above.walls).length > 0;
+    const how = wallUnder(level, wall, rooms, covers, attic);
+    let under: Prism["under"];
+    if (how) {
+      const z = covers[0]?.floor ?? 0;
+      const at = [s.from[0], s.from[1], level.attic ? z + atticFloor(level, beside) : z] as const;
+      const roofs = covers.map((c) => placed(c.body as RoofBody, at, base.angle));
+      under = { roofs: roofs.filter((r) => near(r.walls, outline)), ...how };
+    }
     if (wall.kind === "railing" || wall.kind === "glazed") {
-      const { solid, glass } = openWork(wall, { outline, left, right, low, height, holes });
+      const { solid, glass } = openWork(wall, { outline, left, right, low, height, holes, under });
       const sides = edge ? SURFACES.trim : undefined;
       yield piece({
         ...base,
@@ -178,16 +190,7 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
           }
         : {}),
     };
-    const covers = beside.covers ?? [];
-    const rooms = [s.leftRoom, s.rightRoom].map((i) => roomOf(level, graph.rooms[i])?.room);
-    const attic = !!beside.above?.attic && Object.keys(beside.above.walls).length > 0;
-    const under = wallUnder(level, wall, rooms, covers, attic);
-    if (under) {
-      const z = covers[0]?.floor ?? 0;
-      const at = [s.from[0], s.from[1], level.attic ? z + atticFloor(level, beside) : z] as const;
-      const roofs = covers.map((c) => placed(c.body as RoofBody, at, base.angle));
-      prism.under = { roofs: roofs.filter((r) => near(r.walls, outline)), ...under };
-    }
+    if (under) prism.under = under;
     const seams = [...(before ? [x0] : []), ...(after ? [x1] : [])];
     yield piece({
       ...base,
@@ -247,6 +250,7 @@ function openWork(
     low: number;
     height: number;
     holes: { x: P2; z: P2 }[];
+    under?: Prism["under"];
   },
 ): { solid: SolidSpec; glass: SolidSpec } {
   const { outline, left, right, low, height, holes } = g;
@@ -338,6 +342,17 @@ function openWork(
     const z0 = steps[i] as number;
     for (const span of clear((z0 + z1) / 2)) add(span, pane, [z0, z1], glass);
   });
+  // Up to the roof, where it's higher.
+  if (g.under?.rises) {
+    const under = { ...g.under, keeps: false };
+    const z: [number, number] = [r3(height), r3(height + 0.1)];
+    const up = (x: P2, y: P2, to: Prism[]) => {
+      const outline = [rect(x, y).map(([a, b]): P2 => [r3(a), r3(b)])];
+      to.push({ outline, z, slot: 0, under });
+    };
+    for (const x of inside) up([x - POST_WIDTH / 2, x + POST_WIDTH / 2], across, solid);
+    up([start, end], pane, glass);
+  }
   // A bar across the top of each door.
   for (const h of holes)
     if (h.z[1] < height - rail) add([h.x[0], h.x[1]], across, [h.z[1], h.z[1] + 1.5]);
@@ -438,6 +453,7 @@ function* ceilings(level: Level, beside: Beside): Generator<Piece> {
     ...(beside.stairs ?? []).flatMap((s) => s.well.map((polygon) => ({ polygon, holes: [] }))),
   ];
   for (const [i, area] of levelGraph(level).rooms.entries()) {
+    if (underGlass(inside(area.polygon), beside.covers ?? [])) continue;
     const named = roomOf(level, area);
     const z = ceilingHeight(level, named?.room, area, beside);
     const { u, box } = longWay(area);

@@ -7,9 +7,24 @@
 import { createSignal } from "solid-js";
 import type { Session } from "../app/session.ts";
 import { addRoof } from "../commands/roofs.ts";
-import { ROOF_OVERHANG, ROOF_PITCH, ROOF_STYLES, ROOF_THICKNESS } from "../data/roofs.ts";
+import {
+  PORCH_DROP,
+  PORCH_PITCH,
+  ROOF_OVERHANG,
+  ROOF_PITCH,
+  ROOF_STYLES,
+  ROOF_THICKNESS,
+} from "../data/roofs.ts";
 import { inside, type Region, type RegionEdge } from "../derive/regions.ts";
-import { regionPolygon, regionsOf, roofPlans, styled } from "../derive/roofs.ts";
+import {
+  drawnEdges,
+  fitOutline,
+  overRoom,
+  regionPolygon,
+  regionsOf,
+  roofPlans,
+  styled,
+} from "../derive/roofs.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import { newId } from "../model/ids.ts";
 import type { Roof } from "../model/types.ts";
@@ -47,6 +62,11 @@ export function roofTool(session: Session): Tool {
     const style = ui.drawing().roof;
     const id = newId();
     const count = Object.keys(b.roofs).length;
+    // Against the house, with no room under it.
+    const porch =
+      "points" in outline &&
+      edges.some((e) => e.against) &&
+      !overRoom(h.level, regionPolygon({ edges }));
     const roof: Roof = {
       name: count ? `Roof ${count + 1}` : "Roof",
       level: h.at.level,
@@ -57,6 +77,7 @@ export function roofTool(session: Session): Tool {
       raise: 0,
       kind: "solid",
       ...styled(edges, style, ROOF_PITCH),
+      ...(porch ? { pitch: PORCH_PITCH, raise: -PORCH_DROP } : {}),
     };
     if (run(session, addRoof, { building: h.at.building, id, roof }))
       selection.set([{ kind: "roof", ...h.at, id }]);
@@ -68,20 +89,16 @@ export function roofTool(session: Session): Tool {
     const [x0, x1] = [Math.min(from[0], q[0]), Math.max(from[0], q[0])];
     const [y0, y1] = [Math.min(from[1], q[1]), Math.max(from[1], q[1])];
     if (x1 - x0 < 12 || y1 - y0 < 12) return undefined;
-    return [
-      [x0, y0],
-      [x1, y0],
-      [x1, y1],
-      [x0, y1],
-    ] as P2[];
+    return fitOutline(
+      [
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1],
+      ],
+      h.level,
+    );
   };
-  const drawn = (p: readonly P2[]): RegionEdge[] =>
-    p.map((a, i) => ({
-      a,
-      b: p[(i + 1) % p.length] as P2,
-      keys: [`e${i}`],
-      against: false,
-    }));
   return {
     id: "roof",
     prompt: () =>
@@ -110,7 +127,7 @@ export function roofTool(session: Session): Tool {
       setGhost(() => undefined);
       if (!h || !start) return;
       if (!click) {
-        if (box) put({ points: box.map(([x, y]) => ({ x, y })) }, drawn(box));
+        if (box) put({ points: box.map(([x, y]) => ({ x, y })) }, drawnEdges(box, h.level));
         return;
       }
       const hit = p.hit();

@@ -133,26 +133,43 @@ export function RoofProperties(props: { item: Extract<SelItem, { kind: "roof" }>
                 onChange={(levelEaves) => change({ levelEaves })}
               />
             </Row>
-            <Row label="Raised by" hint="Above the usual place on top of the walls">
+            <Row
+              label="Raised by"
+              hint="From its usual place on top of the walls. A porch's is lower"
+            >
               <MeasureInput
                 label="Raised by"
                 kind="opening"
+                signed
                 value={roof().raise}
                 onPreview={(raise) => edit.preview(updateRoof, args({ raise }))}
                 onCommit={(raise) => change({ raise })}
                 onCancel={edit.cancel}
               />
             </Row>
-            <Row label="Thickness" hint="Measured straight down">
-              <MeasureInput
-                label="Thickness"
-                kind="thickness"
-                value={roof().thickness}
-                onPreview={(thickness) => edit.preview(updateRoof, args({ thickness }))}
-                onCommit={(thickness) => change({ thickness })}
-                onCancel={edit.cancel}
+            <Row label="Kind">
+              <Choice
+                label="Kind"
+                value={roof().kind}
+                options={[
+                  { value: "solid", label: "Solid" },
+                  { value: "glass", label: "Glass, as on a conservatory" },
+                ]}
+                onChange={(kind) => change({ kind })}
               />
             </Row>
+            <Show when={roof().kind === "solid"}>
+              <Row label="Thickness" hint="Measured straight down">
+                <MeasureInput
+                  label="Thickness"
+                  kind="thickness"
+                  value={roof().thickness}
+                  onPreview={(thickness) => edit.preview(updateRoof, args({ thickness }))}
+                  onCommit={(thickness) => change({ thickness })}
+                  onCancel={edit.cancel}
+                />
+              </Row>
+            </Show>
           </Section>
         );
       }}

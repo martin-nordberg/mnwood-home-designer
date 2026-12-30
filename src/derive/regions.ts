@@ -15,6 +15,11 @@ export interface RegionEdge {
   keys: string[];
   /** A taller part of the building stands there. */
   against: boolean;
+  /**
+   * For a drawn outline: the building goes on beyond it, under another roof. That's how far this
+   * roof has to reach to end in the other one.
+   */
+  joins?: number;
 }
 
 export interface Region {

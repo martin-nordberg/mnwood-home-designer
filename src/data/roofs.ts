@@ -8,6 +8,9 @@ export const ROOF_OVERHANG = 12;
 /** Measured straight down. */
 export const ROOF_THICKNESS = 9;
 export const GLASS_THICKNESS = 3;
+/** A porch roof is flatter and lower, so that it ends below the windows upstairs. */
+export const PORCH_PITCH = 3;
+export const PORCH_DROP = 12;
 
 export const ROOF_STYLES: Record<RoofStyle, string> = {
   gable: "Gable",

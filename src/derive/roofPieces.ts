@@ -1,11 +1,13 @@
 /** Roofs in 3-D (design §8.4), and what they do to the walls and ceilings under them. */
 
 import { SURFACES } from "../data/looks.ts";
+import type { P3 } from "../geometry/roofs/solve.ts";
 import type { Prism, RoofBody, RoofSolid } from "../geometry/solids.ts";
 import type { Level, Room, Wall } from "../model/types.ts";
 import { type Piece, piece, r3 } from "./pieces.ts";
+import { clipLine } from "./roofLines.ts";
 import type { RoofPlan } from "./roofs.ts";
-import type { P2 } from "./wallGraph.ts";
+import { inPolygon, type P2 } from "./wallGraph.ts";
 
 /** Rounded, as the keys of pieces are. */
 const point = ([x, y]: P2): P2 => [r3(x), r3(y)];
@@ -59,15 +61,89 @@ export function* roofPieces(r: RoofPlan): Generator<Piece> {
       z: [r3(c.z[0] - r.floor), r3(c.z[1] - r.floor)],
     })),
   };
+  if (r.roof.kind === "glass") {
+    const low = { ...solid.own, faces: solid.own.faces.map((f) => f.map((l) => l.map(lower))) };
+    yield piece({
+      id: `roof:${r.id}:glass`,
+      item,
+      spec: { prisms: [], roof: { ...solid, own: { ...low, thickness: PANE } } },
+      at: [0, 0, 0],
+      angle: 0,
+      colors: [SURFACES.glass, SURFACES.glass, SURFACES.glass],
+      glass: true,
+    });
+    solid.only = bars(r).map((s) => s.map(point));
+    if (!solid.only.length) return;
+  }
   yield piece({
     id: `roof:${r.id}`,
     item,
     spec: { prisms: [], roof: solid },
     at: [0, 0, 0],
     angle: 0,
-    colors: [SURFACES.roof, SURFACES.trim, SURFACES.trim],
+    colors:
+      r.roof.kind === "glass"
+        ? [SURFACES.trim, SURFACES.trim, SURFACES.trim]
+        : [SURFACES.roof, SURFACES.trim, SURFACES.trim],
   });
 }
+
+const PANE = 0.4;
+/** The panes lie in the bars, a little below their tops. */
+const lower = (p: P3): P3 => [p[0], p[1], r3(p[2] - 0.8)];
+const BAR = 2.5;
+const BAR_SPACING = 30;
+
+/** The bars of a glass roof: around each of its faces, and up the slopes [ROOF-05]. */
+function bars(r: RoofPlan): P2[][] {
+  if (!r.result.ok) return [];
+  const out: P2[][] = [];
+  const add = (a: P2, b: P2) => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l < 1) return;
+    const [x, y] = [((b[0] - a[0]) / l) * (BAR / 2), ((b[1] - a[1]) / l) * (BAR / 2)];
+    out.push([
+      [a[0] - x + y, a[1] - y - x],
+      [b[0] + x + y, b[1] + y - x],
+      [b[0] + x - y, b[1] + y + x],
+      [a[0] - x - y, a[1] - y + x],
+    ]);
+  };
+  for (const f of r.result.roof.faces) {
+    if (!f.speed) continue;
+    const loops = f.loops.map((l) => l.map(([x, y]): P2 => [x, y]));
+    for (const l of loops) {
+      for (const [i, a] of l.entries()) add(a, l[(i + 1) % l.length] as P2);
+    }
+    const e = r.edges[f.edge];
+    if (!e) continue;
+    const long = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
+    const u: P2 = [(e.b[0] - e.a[0]) / long, (e.b[1] - e.a[1]) / long];
+    const all = loops.flat();
+    const along = all.map((p) => (p[0] - e.a[0]) * u[0] + (p[1] - e.a[1]) * u[1]);
+    const up = all.map((p) => -(p[0] - e.a[0]) * u[1] + (p[1] - e.a[1]) * u[0]);
+    const [t0, t1] = [Math.min(...along), Math.max(...along)];
+    const [s0, s1] = [Math.min(...up) - 1, Math.max(...up) + 1];
+    const n = Math.max(1, Math.round((t1 - t0) / BAR_SPACING));
+    for (let i = 1; i < n; i++) {
+      const t = t0 + ((t1 - t0) * i) / n;
+      const at = (s: number): P2 => [e.a[0] + u[0] * t - u[1] * s, e.a[1] + u[1] * t + u[0] * s];
+      for (const [a, b] of clipLine([at(s0), at(s1)], loops)) add(a, b);
+    }
+  }
+  return out;
+}
+
+/** Nothing but glass is over this point, so it has no ceiling. */
+export const underGlass = (p: P2, covers: readonly RoofPlan[]) => {
+  const over = covers.filter((c) =>
+    inPolygon(
+      p,
+      c.edges.map((e) => e.a),
+    ),
+  );
+  return over.length > 0 && over.every((c) => c.roof.kind === "glass");
+};
 
 /**
  * How a wall meets the roofs over it. Outer walls and those of vaulted rooms rise to the roof, the

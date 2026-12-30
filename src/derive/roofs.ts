@@ -18,6 +18,7 @@ import type { RoofBody, RoofSolid } from "../geometry/solids.ts";
 import { floorHeights } from "../model/levels.ts";
 import type { Building, Level, LevelId, Roof, RoofEdge, RoofId } from "../model/types.ts";
 import { inArea, roomAreas } from "./levelGraph.ts";
+import { outerFaces } from "./matching.ts";
 import { footprint, inside, openRegions, type Region, type RegionEdge } from "./regions.ts";
 import { inPolygon, type P2, polygonArea } from "./wallGraph.ts";
 
@@ -71,14 +72,76 @@ function edgesOf(b: Building, roof: Roof): RegionEdge[] {
   if ("points" in roof.outline) {
     const p = roof.outline.points.map((q): P2 => [q.x, q.y]);
     const ccw = polygonArea(p) < 0 ? p.reverse() : p;
-    return ccw.map((a, i) => ({
-      a,
-      b: ccw[(i + 1) % ccw.length] as P2,
-      keys: [`e${i}`],
-      against: false,
-    }));
+    return drawnEdges(ccw, b.levels[roof.level]);
   }
   return regionFor(regionsOf(b, roof.level), roof.outline.seed)?.edges ?? [];
+}
+
+/** The edges of an outline of its own. The house stands along some of them, as at a porch. */
+export function drawnEdges(outline: readonly P2[], level: Level | undefined): RegionEdge[] {
+  const faces = level ? outerFaces(level) : [];
+  const parts = level ? footprint(level) : [];
+  const built = (p: P2) => parts.some((o) => inPolygon(p, o));
+  return outline.map((a, i) => {
+    const b = outline[(i + 1) % outline.length] as P2;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const u: P2 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    const n: P2 = [u[1], -u[0]];
+    const covered = faces.reduce((sum, f) => {
+      if (f.out[0] * n[0] + f.out[1] * n[1] > -0.999) return sum;
+      if (Math.abs(a[0] * f.out[0] + a[1] * f.out[1] - f.off) > 0.5) return sum;
+      const along = (p: P2) => p[0] * -f.out[1] + p[1] * f.out[0];
+      const [p, q] = [along(a), along(b)];
+      return sum + Math.max(0, Math.min(f.to, Math.max(p, q)) - Math.max(f.from, Math.min(p, q)));
+    }, 0);
+    const against = covered > l / 2;
+    const beyond = (t: number, out: number): P2 => [
+      a[0] + u[0] * t + n[0] * out,
+      a[1] + u[1] * t + n[1] * out,
+    ];
+    // Only the narrower of two parts runs into the other one.
+    const joins =
+      !against &&
+      l > 48 &&
+      [18, l / 2, l - 18].every((t) => built(beyond(t, 12)) && built(beyond(t, -12)));
+    let reach = 12;
+    while (joins && reach < 1200 && built(beyond(l / 2, reach))) reach += 6;
+    return { a, b, keys: [`e${i}`], against, ...(joins ? { joins: reach / 2 } : {}) };
+  });
+}
+
+/** An edge this close to the outside of a wall belongs on it: walls are drawn by their other side. */
+const FIT = 9;
+
+/** A drawn outline, with its sides moved onto the outside of the walls they're close to. */
+export function fitOutline(outline: readonly P2[], level: Level): P2[] {
+  const faces = outerFaces(level);
+  const lines = outline.map((a, i) => {
+    const b = outline[(i + 1) % outline.length] as P2;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const u: P2 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    const n: P2 = [u[1], -u[0]];
+    let off = a[0] * n[0] + a[1] * n[1];
+    let least = FIT;
+    for (const f of faces) {
+      const k = f.out[0] * n[0] + f.out[1] * n[1];
+      if (Math.abs(k) < 0.9999) continue;
+      const along = (p: P2) => p[0] * -f.out[1] + p[1] * f.out[0];
+      const [p, q] = [along(a), along(b)];
+      if (Math.min(f.to, Math.max(p, q)) - Math.max(f.from, Math.min(p, q)) < 12) continue;
+      const d = f.off * Math.sign(k) - (a[0] * n[0] + a[1] * n[1]);
+      if (Math.abs(d) >= least) continue;
+      least = Math.abs(d);
+      off = f.off * Math.sign(k);
+    }
+    return { n, off };
+  });
+  return lines.map(({ n, off }, i): P2 => {
+    const { n: m, off: other } = lines[(i + lines.length - 1) % lines.length] as (typeof lines)[0];
+    const d = m[0] * n[1] - m[1] * n[0];
+    if (Math.abs(d) < 1e-6) return outline[i] as P2;
+    return [(other * n[1] - off * m[1]) / d, (off * m[0] - other * n[0]) / d];
+  });
 }
 
 /** An edge's own settings, found by any of its walls. */
@@ -88,13 +151,35 @@ export const ownEdge = (roof: Roof, e: RegionEdge): RoofEdge | undefined =>
 export function edgeSpec(roof: Roof, e: RegionEdge): RoofEdgeSpec {
   const own = ownEdge(roof, e);
   const upper = own?.upper === "none" ? undefined : (own?.upper ?? roof.upper);
+  const kind = own?.type ?? (e.against ? "none" : "slope");
   return {
-    kind: own?.type ?? (e.against ? "none" : "slope"),
+    kind,
     pitch: own?.pitch ?? roof.pitch,
-    overhang: own?.overhang ?? roof.overhang,
+    overhang: own?.overhang ?? (kind === "gable" ? e.joins : undefined) ?? roof.overhang,
     ...(upper ? { upper: { ...upper } } : {}),
     ...(own?.raise ? { raise: own.raise } : {}),
   };
+}
+
+/** Which edges are gables where a roof runs into another one or leans on a wall. */
+function gables(
+  edges: readonly RegionEdge[],
+  attached: RegionEdge | undefined,
+  style: RoofStyle,
+): ((e: RegionEdge) => boolean) | undefined {
+  if (!attached) return undefined;
+  const way = (e: RegionEdge): P2 => {
+    const l = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]) || 1;
+    return [(e.b[0] - e.a[0]) / l, (e.b[1] - e.a[1]) / l];
+  };
+  const u = way(attached);
+  const same = (e: RegionEdge) => way(e)[0] * u[0] + way(e)[1] * u[1];
+  // The side across from it: water runs off that way, and a wing's gable looks that way.
+  const across = edges.reduce((x, y) => (same(y) < same(x) - 0.01 ? y : x));
+  if (style === "shed" || style === "flat") return (e) => e !== across;
+  if (attached.joins === undefined) return undefined;
+  if (style === "hip" || style === "mansard") return (e) => e.joins !== undefined;
+  return (e) => e.joins !== undefined || e === across;
 }
 
 /** One of the usual styles, as settings: only what differs from the roof's own is kept. */
@@ -105,9 +190,12 @@ export function styled(
 ): Pick<Roof, "pitch" | "upper" | "edges"> {
   const specs = styleEdges(regionPolygon({ edges }), style, { pitch });
   const out: Roof["edges"] = {};
+  const attached = edges.find((e) => e.joins !== undefined) ?? edges.find((e) => e.against);
+  const gable = gables(edges, attached, style);
   edges.forEach((e, i) => {
     const key = e.keys[0] as string;
-    if (!e.against && specs[i]?.kind === "gable") out[key] = { type: "gable" };
+    if (e.against) return;
+    if (gable ? gable(e) : specs[i]?.kind === "gable") out[key] = { type: "gable" };
   });
   // A roof that only slopes toward a taller wall would have nowhere to go.
   const slopes = edges.filter((e) => !e.against && !out[e.keys[0] as string]);
@@ -187,7 +275,8 @@ function solve(b: Building, id: RoofId, floors: Map<LevelId, number>): Solved | 
   return next;
 }
 
-const overRoom = (level: Level, outline: readonly P2[]) =>
+/** Does it cover a room? */
+export const overRoom = (level: Level, outline: readonly P2[]) =>
   [...roomAreas(level).values()].some((a) => {
     const p = inside(a.polygon);
     return inArea(p, a) && inPolygon(p, outline);
