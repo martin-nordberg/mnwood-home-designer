@@ -156,6 +156,22 @@ const DEFS: Def[] = [
     hint: "Lift the roofs off to look into the rooms",
   },
   {
+    id: "view.dollhouse",
+    label: "Dollhouse",
+    shortcut: "Shift+H",
+    hint: "Dollhouse: look into the chosen level from above, without its ceilings",
+  },
+  {
+    id: "view.facingWalls",
+    label: "Hide walls facing you",
+    hint: "In 3-D, leave out the outer walls on your side",
+  },
+  {
+    id: "view.oneBuilding",
+    label: "One building in elevations",
+    hint: "Front, back, left and right show only the chosen building",
+  },
+  {
     id: "view.fullDimensions",
     label: "Full dimension strings",
     hint: "Along the outer walls, to each opening and partition",
@@ -530,6 +546,28 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
   bind("view.roofs", {
     run: () => ui.setRoofsShown(!ui.roofsShown()),
     checked: ui.roofsShown,
+  });
+  /** Looking inside is for 3-D, so it goes there. */
+  const inside = (change: Parameters<typeof ui.setDollhouse>[0]) => {
+    ui.setDollhouse(change);
+    const kind = ui.activeView()?.kind;
+    const three = kind === "iso" || kind === "free";
+    const on = Object.values(change).some(Boolean);
+    // With the plan beside it, a 3-D view may well be showing already.
+    if (on && !three && prefs.current().layout.viewports === "single")
+      ui.viewRequests.emit({ kind: "view", view: "iso" });
+  };
+  bind("view.dollhouse", {
+    run: () => inside({ above: !ui.dollhouse().above }),
+    checked: () => ui.dollhouse().above,
+  });
+  bind("view.facingWalls", {
+    run: () => inside({ walls: !ui.dollhouse().walls }),
+    checked: () => ui.dollhouse().walls,
+  });
+  bind("view.oneBuilding", {
+    run: () => ui.setOneBuilding(!ui.oneBuilding()),
+    checked: ui.oneBuilding,
   });
   bind("view.lightTheme", {
     run: () =>

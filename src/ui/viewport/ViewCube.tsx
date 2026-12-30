@@ -23,11 +23,13 @@ const HALF = 21;
 
 export function ViewCube(props: {
   proj: Projection;
+  /** How the building is turned that it belongs to, in radians. */
+  turn: number;
   onPick: (view: StandardView) => void;
   /** Open the cube's menu at a page position. */
   onMenu: (x: number, y: number) => void;
 }) {
-  const faces = () => cubeFaces(props.proj);
+  const faces = () => cubeFaces(props.proj, props.turn);
   const at = ([x, y]: [number, number]) => `${SIZE / 2 + x * HALF},${SIZE / 2 + y * HALF}`;
   const menuAt = (el: Element) => {
     const r = el.getBoundingClientRect();

@@ -17,7 +17,7 @@ import { type Beside, remember } from "./beside.ts";
 import { archRise, ceilingHeight, hasFloorAbove, longWay } from "./ceilings.ts";
 import { levelGraph, roomAreas } from "./levelGraph.ts";
 import { openAreas, openEdges } from "./openBelow.ts";
-import { onWall, openingAxes } from "./openings.ts";
+import { onWall, openingAxes, outOf, outward } from "./openings.ts";
 import { POST_WIDTH, postsAlong } from "./posts.ts";
 import { newel } from "./railings.ts";
 import { inside } from "./regions.ts";
@@ -53,6 +53,8 @@ export interface Piece {
   /** A color for each of its surfaces. */
   colors: readonly string[];
   glass?: boolean;
+  /** The way out, of an outer wall and what's in it. */
+  out?: P2;
 }
 
 const remembered = remember((level: Level, beside: Beside): readonly Piece[] => [
@@ -160,10 +162,12 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
           ]
         : [];
     });
+    const out = outOf(s);
     const base = {
       item: { kind: "wall", id: s.wall } as const,
       at: [s.from[0], s.from[1], 0] as [number, number, number],
       angle: Math.atan2(u[1], u[0]),
+      ...(out ? { out } : {}),
     };
     const face = (room: number) => (room < 0 ? SURFACES.siding : SURFACES.wall);
     const colors = [face(s.leftRoom), face(s.rightRoom), SURFACES.cut, SURFACES.trim];
@@ -395,10 +399,12 @@ function* openings(level: Level): Generator<Piece> {
     const middle = (w.left + w.right) / 2;
     const [x, y] = onWall(w, o.at, middle);
     const { solid, glass } = unitSpec(unitOf(o, w.left - w.right));
+    const out = outward(level, o);
     const base = {
       item: { kind: "opening", id } as const,
       at: [x, y, o.sill] as [number, number, number],
       angle: Math.atan2(w.u[1], w.u[0]),
+      ...(out ? { out } : {}),
     };
     yield piece({
       ...base,
@@ -419,6 +425,7 @@ function* openings(level: Level): Generator<Piece> {
           angle: angle + p.angle,
           colors: p.colors,
           ...(p.glass ? { glass: true } : {}),
+          ...(out ? { out } : {}),
         });
       }
     }

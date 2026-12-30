@@ -13,6 +13,7 @@ import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import type { ContextItem } from "../../app/ui.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
+import type { P2 } from "../../derive/wallGraph.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
@@ -26,7 +27,8 @@ import { House, type HouseItem } from "../../render/house.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { workerMaker } from "../../render/solidSource.ts";
-import { VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
+import { isElevation, VIEW_DISTANCES, type ViewKind } from "../../render/views.ts";
+import type { FacePointer } from "../../tools/facade.ts";
 import {
   headroomHere,
   pickOptions,
@@ -35,6 +37,7 @@ import {
   visibleDims,
 } from "../../tools/shared.ts";
 import type { ToolPointer } from "../../tools/tool.ts";
+import { FacadeView } from "./FacadeView.tsx";
 import { PlanView } from "./PlanView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
 
@@ -46,6 +49,14 @@ interface ViewInfo {
   rect: Viewport["rect"];
   perspective: boolean;
 }
+
+/** What's to the right in each elevation, in the building's coordinates. */
+const RIGHTS: Partial<Record<ViewKind, P2>> = {
+  front: [1, 0],
+  back: [-1, 0],
+  left: [0, -1],
+  right: [0, 1],
+};
 
 /** How near a click has to be to a wall, in CSS px [INPUT-02]. */
 const PICK_PX = 5;
@@ -95,6 +106,34 @@ export function Viewports() {
       }
       return bounds.clone();
     };
+    r.sideBounds = () => {
+      const { buildingId } = place();
+      if (!ui.oneBuilding()) return r.bounds();
+      return orEmpty(house.bounds((i) => i.building === buildingId));
+    };
+    /** What a view shows of the house. */
+    const cut = (vp: Viewport) => {
+      const { building, buildingId, levelId } = place();
+      const side = isElevation(vp.kind);
+      const { above, walls } = ui.dollhouse();
+      const d = r.basisOf(vp).dir;
+      const inside = vp.kind === "iso" || vp.kind === "free";
+      const order = building?.levelOrder ?? [];
+      house.cut({
+        ...(side && ui.oneBuilding() && buildingId ? { only: buildingId } : {}),
+        ...(inside && above && buildingId && levelId
+          ? {
+              under: {
+                building: buildingId,
+                levels: new Set(order.slice(0, order.indexOf(levelId) + 1)),
+                top: levelId,
+              },
+            }
+          : {}),
+        ...(inside && walls ? { facing: [-d.x, -d.y] as const } : {}),
+      });
+    };
+    const offViewport = r.onViewport(cut);
     r.planBounds = () => {
       const box = new Box3();
       const level = place().level;
@@ -178,6 +217,7 @@ export function Viewports() {
         );
         return item && { building: buildingId, level: levelId, ...item };
       }
+      cut(vp);
       return r.raycast(x, y, house.meshes())?.hits[0]?.object.userData.item;
     };
 
@@ -267,6 +307,25 @@ export function Viewports() {
       };
       return out;
     };
+    /** The pointer in an elevation: along its right and up, in the building's coordinates. */
+    const facePointer = (vp: Viewport, x: number, y: number, e: PointerEvent): FacePointer => {
+      const at = r.worldAt(vp, x, y);
+      const b = r.basisOf(vp);
+      const zero = place().building?.place ?? { x: 0, y: 0, floorZ: 0 };
+      return {
+        p: [(at.x - zero.x) * b.right.x + (at.y - zero.y) * b.right.y, at.z - zero.floorZ],
+        perPx: r.frameOf(vp).unitsPerPx,
+        shift: e.shiftKey,
+        fine:
+          prefs.current().pressureFine &&
+          e.pointerType === "pen" &&
+          e.pressure > 0 &&
+          e.pressure < LIGHT_PRESSURE,
+        type: e.pointerType,
+      };
+    };
+    /** The elevation that a press on a door or window began in. */
+    let facing: Viewport | undefined;
     const page = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
     /** The plan that a tool's press began in. */
     let press: Viewport | undefined;
@@ -301,11 +360,20 @@ export function Viewports() {
           if (p) tools.hover(p, page(e));
         },
         onLeftDown: (x, y, e) => {
+          const vp = r.viewportAt(x, y);
+          const right = vp && RIGHTS[vp.kind];
+          if (vp && right) {
+            facing = tools.facade.down({ ...facePointer(vp, x, y, e), item: pick(x, y) }, right)
+              ? vp
+              : undefined;
+            return;
+          }
           const p = toolPointer(x, y, e);
-          press = p && r.viewportAt(x, y);
+          press = p && vp;
           if (p) tools.down(p);
         },
         onLeftDrag: (x, y, e, navigating) => {
+          if (facing) return tools.facade.drag(facePointer(facing, x, y, e));
           const p = press && toolPointer(x, y, e, press, navigating);
           if (p) tools.drag(p, page(e));
         },
@@ -315,6 +383,8 @@ export function Viewports() {
           if (p) tools.hover(p, page(e));
         },
         onLeftUp: (x, y, e, click) => {
+          if (facing) tools.facade.up();
+          facing = undefined;
           if (!press) return;
           const p = toolPointer(x, y, e, press);
           press = undefined;
@@ -322,6 +392,8 @@ export function Viewports() {
         },
         onLeftCancel: () => {
           press = undefined;
+          facing = undefined;
+          tools.facade.cancel();
           tools.cancel();
         },
         onSelect: (hit, x, y, e) => {
@@ -439,6 +511,7 @@ export function Viewports() {
       (window as unknown as { __mnhd: unknown }).__mnhd = { renderer: r, session, house };
     return () => {
       offRequests();
+      offViewport();
       detach();
       offFrame();
       offStale();
@@ -473,12 +546,19 @@ export function Viewports() {
       const shown = new Set<string>();
       for (const [b, { levels }] of Object.entries(at.variant.buildings))
         for (const l of Object.keys(levels)) if (ui.levelShown(b, l)) shown.add(`${b}/${l}`);
-      return { live: live(), at, shown, roofs: ui.roofsShown() };
+      return {
+        live: live(),
+        at,
+        shown,
+        roofs: ui.roofsShown(),
+        views: [ui.dollhouse(), ui.oneBuilding()], // the renderer asks for these
+      };
     },
     ({ live: l, at, shown, roofs }) => {
       l?.house.showRoofs(roofs);
       l?.house.showLevels((b, x) => shown.has(`${b}/${x}`));
       l?.house.sync(at.variant);
+      l?.r.setTurn(((at.building?.place.angle ?? 0) * Math.PI) / 180);
       l?.r.requestRender();
     },
   );
@@ -611,11 +691,19 @@ export function Viewports() {
             <Show when={v().kind === "plan" && projections()[v().id]}>
               {(proj) => <PlanView proj={proj()} />}
             </Show>
+            <Show when={RIGHTS[v().kind]}>
+              {(right) => (
+                <Show when={projections()[v().id]}>
+                  {(proj) => <FacadeView proj={proj()} right={right()} />}
+                </Show>
+              )}
+            </Show>
             <span class="viewport-label">{label(v().kind)}</span>
             <Show when={projections()[v().id]}>
               {(proj) => (
                 <ViewCube
                   proj={proj()}
+                  turn={((place().building?.place.angle ?? 0) * Math.PI) / 180}
                   onPick={(kind) => pickView(v().id, kind)}
                   onMenu={(x, y) => {
                     setActive(v().id);

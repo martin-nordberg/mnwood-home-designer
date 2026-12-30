@@ -511,7 +511,8 @@ The viewport system is Emmenwood Designer's: one canvas divided into viewports, 
 
 A new window shows one large plan [UI-08]. An **interior elevation** [VIEW-03] stands the camera in the room facing a wall and clips everything behind the viewer. A **section plane** and saved views are copied and adapted [VIEW-09].
 
-- **Exterior elevations** face one building's sides squarely, whatever its angle on the site, or show the whole site from the front, back, left or right [VIEW-02].
+- **Exterior elevations** face the chosen building's sides squarely, whatever its angle on the site. They show every building, or only that one [VIEW-02]. Doors and windows are dragged along and up, and catch on the lines of the others on that side, on every level; the chosen one has a handle on each side (`tools/facade.ts`) [VIEW-11].
+- **Looking inside** [VIEW-05] has two switches for 3-D views, which also go together: **Dollhouse** leaves out all that's above the chosen level with its ceilings, and **Hide walls facing you** leaves out the outer walls on the viewer's side as the view turns.
 - **Orbit** works as in Emmenwood Designer [VIEW-04]. **Outside pictures** are two ready-made cameras, eye level from the street and bird's eye, exported as PNG [VIEW-07].
 - A **human figure** can be placed in elevations and 3-D. It's part of the view, not the design [FIX-08].
 - **Two variants side by side** [FILE-11] are two plan viewports with linked pan and zoom. The second is read-only and is derived on the main thread, so the worker still holds one variant.

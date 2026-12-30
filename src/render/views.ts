@@ -54,7 +54,18 @@ function basis(dir: Vector3, up: Vector3): Basis {
 /** Third-angle iso from the front-right-top corner. */
 const ISO_DIR = new Vector3(-1, 1, -1);
 
-export function viewBasis(kind: Exclude<ViewKind, "free">): Basis {
+/** The elevations of a building that's turned by an angle stand square to it [VIEW-02]. */
+export function viewBasis(kind: Exclude<ViewKind, "free">, turn = 0): Basis {
+  const b = straight(kind);
+  if (!turn || !isElevation(kind)) return b;
+  const by = (v: Vector3) => v.applyAxisAngle(Z, turn);
+  return { dir: by(b.dir), up: b.up, right: by(b.right) };
+}
+
+export const isElevation = (kind: ViewKind) => isStandard(kind) && !FLAT.includes(kind);
+const FLAT: readonly ViewKind[] = ["plan", "top", "bottom"];
+
+function straight(kind: Exclude<ViewKind, "free">): Basis {
   switch (kind) {
     case "front":
       return basis(Y.clone(), Z);

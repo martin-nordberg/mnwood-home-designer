@@ -149,6 +149,13 @@ export interface UiState {
   /** In 3-D. */
   roofsShown: Accessor<boolean>;
   setRoofsShown(shown: boolean): void;
+  /** What 3-D leaves out, to look inside [VIEW-05]: all above the chosen level, and the walls
+   * that face you. */
+  dollhouse: Accessor<{ above: boolean; walls: boolean }>;
+  setDollhouse(change: Partial<{ above: boolean; walls: boolean }>): void;
+  /** Elevations show only the chosen building [VIEW-02]. */
+  oneBuilding: Accessor<boolean>;
+  setOneBuilding(v: boolean): void;
   setDimensionsVisible(v: boolean): void;
   /** The light theme is showing, whether chosen or because the computer uses it [UI-02]. */
   lightTheme: Accessor<boolean>;
@@ -204,6 +211,8 @@ export function createUiState(): UiState {
   const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);
   const [roofsShown, setRoofsShown] = createSignal(true);
+  const [dollhouse, setDollhouse] = createSignal({ above: false, walls: false });
+  const [oneBuilding, setOneBuilding] = createSignal(false);
   const [lightTheme, setLightTheme] = createSignal(false);
   const [prompt, setPrompt] = createSignal("");
   const [notices, setNotices] = createSignal<Notice[]>([]);
@@ -221,6 +230,10 @@ export function createUiState(): UiState {
     tool,
     setTool: (t) => setTool(t),
     roofsShown,
+    dollhouse,
+    setDollhouse: (c) => setDollhouse((d) => ({ ...d, ...c })),
+    oneBuilding,
+    setOneBuilding: (v) => setOneBuilding(v),
     setRoofsShown: (on) => setRoofsShown(on),
     drawing,
     setDrawing: (change) => setDrawing((d) => ({ ...d, ...change })),

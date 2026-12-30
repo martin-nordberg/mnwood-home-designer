@@ -101,6 +101,23 @@ export function clearSpan(level: Level, id: WallId, at: number): { start: number
   };
 }
 
+/** The way out through it, or nothing if it isn't in an outer wall. */
+export function outward(level: Level, o: Pick<Opening, "host" | "at">): P2 | undefined {
+  const s = levelGraph(level).segments.find(
+    (x) => x.wall === o.host.wall && x.start <= o.at && x.end >= o.at,
+  );
+  return s && outOf(s);
+}
+
+/** The way out of the building through a piece of wall. */
+export function outOf(s: Segment): P2 | undefined {
+  if (s.leftRoom < 0 === s.rightRoom < 0) return undefined;
+  const l = Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]) || 1;
+  const k = (s.leftRoom < 0 ? 1 : -1) / l;
+  const round = (v: number) => Math.round(v * 1e4) / 1e4 + 0;
+  return [round(-(s.to[1] - s.from[1]) * k), round((s.to[0] - s.from[0]) * k)];
+}
+
 /** Is it all inside its wall, clear of the corners and the other walls? */
 export function openingFits(level: Level, o: Opening): boolean {
   const { start, end } = clearSpan(level, o.host.wall, o.at);

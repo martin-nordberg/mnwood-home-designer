@@ -9,6 +9,8 @@ import { STANDARD_VIEWS, type StandardView, viewBasis } from "./views.ts";
 
 type V3 = [number, number, number];
 
+const UP = new Vector3(0, 0, 1);
+
 export interface CubeFace {
   kind: StandardView;
   /** Corners on screen (x right, y down), for a cube of half-size 1. */
@@ -19,7 +21,7 @@ export interface CubeFace {
 }
 
 /** The visible faces for a camera basis, back to front. */
-export function cubeFaces(b: { right: V3; up: V3; dir: V3 }): CubeFace[] {
+export function cubeFaces(b: { right: V3; up: V3; dir: V3 }, turn = 0): CubeFace[] {
   const right = new Vector3(...b.right);
   const up = new Vector3(...b.up);
   const toViewer = new Vector3(...b.dir).negate();
@@ -27,10 +29,11 @@ export function cubeFaces(b: { right: V3; up: V3; dir: V3 }): CubeFace[] {
   const faces: CubeFace[] = [];
   for (const kind of STANDARD_VIEWS) {
     // The face a view looks at faces against its direction.
-    const n = viewBasis(kind).dir.clone().negate();
+    const n = viewBasis(kind, turn).dir.clone().negate();
     const facing = n.dot(toViewer);
     if (facing < 0.02) continue;
-    const u = new Vector3(n.y, n.z, n.x); // a perpendicular axis (n is a unit axis)
+    // Two axes along its sides.
+    const u = Math.abs(n.z) > 0.5 ? new Vector3(Math.cos(turn), Math.sin(turn), 0) : UP;
     const v = new Vector3().crossVectors(n, u);
     const corners = [
       [1, 1],

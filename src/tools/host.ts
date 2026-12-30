@@ -8,6 +8,7 @@ import { type Accessor, createSignal } from "solid-js";
 import type { Session } from "../app/session.ts";
 import type { ToolId } from "../app/ui.ts";
 import { parseLength } from "../model/parse.ts";
+import { createFacade, type FacadeTool } from "./facade.ts";
 import { TOOLS } from "./index.ts";
 import type { EntryField, Tool, ToolPointer } from "./tool.ts";
 
@@ -52,6 +53,8 @@ const ENTRY_START = /^[0-9.(]$/;
 
 export interface ToolHost {
   tool: Accessor<Tool>;
+  /** What a pointer does in an elevation, whichever tool is active. */
+  facade: FacadeTool;
   /** Switch tools. Choosing the current one again changes nothing. */
   set(id: ToolId): void;
   has(id: ToolId): boolean;
@@ -89,8 +92,10 @@ export function createToolHost(session: Session): ToolHost {
     state = e;
     setEntry(() => e);
   };
+  const facade = createFacade(session);
   const host: ToolHost = {
     tool,
+    facade,
     entry,
     has: (id) => !!TOOLS[id],
     set(id) {
@@ -124,7 +129,7 @@ export function createToolHost(session: Session): ToolHost {
       // An open entry box keeps the drag going until Enter.
       if (!state) current.onUp?.(p, click);
     },
-    busy: () => pressed || !!current.busy?.(),
+    busy: () => pressed || facade.busy() || !!current.busy?.(),
     release() {
       pressed = false;
     },
@@ -135,6 +140,10 @@ export function createToolHost(session: Session): ToolHost {
     },
     key(e) {
       if (state) return false; // the box handles its own keys
+      if (facade.busy()) {
+        if (e.key === "Escape") facade.cancel();
+        return true;
+      }
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
       const fields = plain && ENTRY_START.test(e.key) ? current.entry?.() : undefined;
       if (fields) {

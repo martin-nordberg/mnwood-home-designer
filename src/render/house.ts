@@ -33,6 +33,8 @@ interface Shown {
   mesh: Mesh;
   lines: LineSegments;
   slots: number;
+  /** Its shape has come. */
+  ready: boolean;
   /** What it is now, and what it's turning into. */
   piece: Piece;
   next?: Piece;
@@ -44,6 +46,16 @@ interface LevelScene {
   roofs: Group;
   pieces?: readonly Piece[];
   shown: Map<string, Shown>;
+}
+
+/** What one view leaves out [VIEW-02, VIEW-05]. */
+export interface Cutaway {
+  /** Only this building. */
+  only?: string;
+  /** Nothing over the floor of this level, in its building. */
+  under?: { building: string; levels: ReadonlySet<string>; top: string };
+  /** The outer walls that face this way, in the world. */
+  facing?: readonly [number, number];
 }
 
 export class House {
@@ -124,6 +136,28 @@ export class House {
     for (const l of this.levels.values()) l.roofs.visible = shown;
   }
 
+  /** Sets up the next view to be drawn or picked in. */
+  cut(c: Cutaway): void {
+    for (const [key, l] of this.levels) {
+      const [building, level] = key.split("/") as [string, string];
+      const doll = c.under?.building === building ? c.under : undefined;
+      l.group.visible =
+        this.levelShown(building, level) &&
+        (c.only === undefined || c.only === building) &&
+        (!doll || doll.levels.has(level));
+      l.roofs.visible = this.roofsShown && !doll;
+      if (!l.group.visible) continue;
+      const a = l.group.rotation.z;
+      const [x, y] = c.facing ?? [0, 0];
+      const f = [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)] as const;
+      for (const { mesh, ready, piece } of l.shown.values())
+        mesh.visible =
+          ready &&
+          !(doll?.top === level && (piece.id.startsWith("ceiling:") || isRoof(piece))) &&
+          !(c.facing && piece.out && piece.out[0] * f[0] + piece.out[1] * f[1] > 0.05);
+    }
+  }
+
   /** Every mesh that can be clicked. */
   meshes(): Mesh[] {
     return [...this.levels.values()].flatMap((l) =>
@@ -135,6 +169,7 @@ export class House {
 
   /** From the descriptions, so it's right before the meshes arrive. */
   bounds(of?: (item: HouseItem) => boolean): Box3 {
+    this.cut({});
     const box = new Box3();
     const p = new Vector3();
     this.group.updateMatrixWorld(true);
@@ -198,14 +233,7 @@ export class House {
       now.add(p.id);
       const old = scene.shown.get(p.id);
       if (!old) {
-        scene.shown.set(
-          p.id,
-          this.add(
-            p.item?.kind === "roof" || p.item?.kind === "dormer" ? scene.roofs : scene.group,
-            p,
-            at,
-          ),
-        );
+        scene.shown.set(p.id, this.add(isRoof(p) ? scene.roofs : scene.group, p, at));
         continue;
       }
       // Take the new one first: they may well share a mesh.
@@ -234,7 +262,7 @@ export class House {
     this.slots.paint(slots, piece.colors);
     useSlots(mesh, slots);
     group.add(mesh);
-    const shown: Shown = { mesh, lines, slots, piece };
+    const shown: Shown = { mesh, lines, slots, piece, ready: false };
     // Nothing is shown yet, so what it is now is also what it's turning into.
     shown.next = piece;
     this.source.hold(piece.key, piece.spec);
@@ -261,7 +289,7 @@ export class House {
         s.lines.geometry = made.edges;
         s.mesh.position.set(...next.at);
         s.mesh.rotation.z = next.angle;
-        s.mesh.visible = true;
+        s.mesh.visible = s.ready = true;
         if (next.colors.join() !== piece.colors.join()) this.slots.paint(s.slots, next.colors);
         s.piece = next;
         s.next = undefined;
@@ -282,5 +310,7 @@ export class House {
     this.slots.mark(slots, mark);
   }
 }
+
+const isRoof = (p: Piece) => p.item?.kind === "roof" || p.item?.kind === "dormer";
 
 const UP = new Vector3(0, 0, 1);

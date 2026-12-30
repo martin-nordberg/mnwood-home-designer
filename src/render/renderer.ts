@@ -40,6 +40,7 @@ import {
   type Frame,
   fieldOfView,
   fitFrame,
+  isElevation,
   isStandard,
   orbit,
   pan,
@@ -131,6 +132,10 @@ export class Renderer {
   bounds: () => Box3 = () => EMPTY_BOUNDS.clone();
   /** What a plan fits: the level being edited, in its building's coordinates. */
   planBounds: () => Box3 = () => EMPTY_BOUNDS.clone();
+  /** What the elevations fit. */
+  sideBounds: () => Box3 = () => this.bounds();
+  /** How the building is turned that the elevations are square to, in radians. */
+  private turn = 0;
   onStats?: (s: FrameStats) => void;
 
   constructor(
@@ -226,7 +231,7 @@ export class Renderer {
         kind,
         rect: { x: 0, y: 0, width: 1, height: 1 },
         own: { center: this.shared.center.clone(), unitsPerPx: this.shared.unitsPerPx },
-        q: basisToQuaternion(viewBasis(kind === "free" ? "iso" : kind)),
+        q: basisToQuaternion(viewBasis(kind === "free" ? "iso" : kind, this.turn)),
         // A viewport keeps its projection through layout changes.
         perspective: before[id]?.perspective ?? false,
         distance: before[id]?.distance ?? DEFAULT_DISTANCE,
@@ -247,10 +252,19 @@ export class Renderer {
     return this.viewports;
   }
 
+  /** Turns the elevations square to a building [VIEW-02]. */
+  setTurn(turn: number): void {
+    if (turn === this.turn) return;
+    this.turn = turn;
+    for (const vp of this.viewports)
+      if (isElevation(vp.kind)) vp.q.copy(basisToQuaternion(viewBasis(vp.kind as "front", turn)));
+    this.cameraChanged();
+  }
+
   /** Switch a viewport to a standard view or iso, animated. */
   setView(vp: Viewport, kind: Exclude<ViewKind, "free">, animate = true): void {
     const from = vp.q.clone();
-    const to = basisToQuaternion(viewBasis(kind));
+    const to = basisToQuaternion(viewBasis(kind, this.turn));
     const wasStandard = isStandard(vp.kind);
     if (kind === "iso") {
       const fit = fitFrame(this.bounds(), viewBasis("iso"), vp.rect.width, vp.rect.height);
@@ -370,9 +384,10 @@ export class Renderer {
   fitPad: (vp: Viewport) => number = () => 0;
 
   /** Fit `box` in every viewport: one shared frame for the standard views. */
-  fitBox(box: Box3, planBox: Box3 = this.planBounds()): void {
+  fitBox(box: Box3, planBox: Box3 = this.planBounds(), sideBox: Box3 = box): void {
     if (box.isEmpty()) return;
     let upp = 0;
+    let center = box.getCenter(new Vector3());
     for (const vp of this.viewports) {
       if (vp.kind === "plan") {
         this.fitPlan(vp, planBox);
@@ -384,13 +399,15 @@ export class Renderer {
       const w = Math.max(vp.rect.width * 0.65, vp.rect.width - 2 * pad);
       const h = Math.max(vp.rect.height * 0.65, vp.rect.height - 2 * pad);
       const b = this.basisOf(vp);
-      const f = fitFrame(box, b, w, h);
+      const around = isElevation(vp.kind) ? sideBox : box;
+      const f = fitFrame(around, b, w, h);
+      if (isElevation(vp.kind)) center = f.center;
       // In perspective the near side looks bigger than the center plane the frame measures.
       if (inPerspective(vp)) f.unitsPerPx *= perspectiveFitScale(box, b, f.center, this.eyeOf(vp));
       if (isStandard(vp.kind)) upp = Math.max(upp, f.unitsPerPx);
       else vp.own = f;
     }
-    if (upp > 0) this.shared = { center: box.getCenter(new Vector3()), unitsPerPx: upp };
+    if (upp > 0) this.shared = { center, unitsPerPx: upp };
     this.cameraChanged();
   }
 
@@ -409,7 +426,7 @@ export class Renderer {
   }
 
   zoomToFit(): void {
-    this.fitBox(this.bounds());
+    this.fitBox(this.bounds(), this.planBounds(), this.sideBounds());
   }
 
   viewportAt(x: number, y: number): Viewport | undefined {
