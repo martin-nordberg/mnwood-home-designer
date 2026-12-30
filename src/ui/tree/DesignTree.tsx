@@ -11,6 +11,7 @@ import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import { openingKind } from "../../data/openings.ts";
 import type { BuildingId, LevelId } from "../../model/types.ts";
+import { Icon } from "../icons.tsx";
 import { WALL_NAMES } from "../properties/labels.ts";
 
 export function DesignTree() {
@@ -69,6 +70,7 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
       name={level()?.name ?? ""}
       current={place().levelId === props.id}
       rename
+      extra={<Eye {...at()} name={level()?.name ?? ""} />}
       count={(level()?.tracing ? 1 : 0) + rooms().length + walls().length + items().length}
       holds={(s) => "level" in s && s.level === props.id && s.building === props.building}
     >
@@ -125,6 +127,24 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
         </For>
       </Folder>
     </Row>
+  );
+}
+
+/** Shows or hides a level in 3-D [LEVEL-04]. */
+function Eye(props: { building: BuildingId; level: LevelId; name: string }) {
+  const { ui } = useContext(SessionContext);
+  const shown = () => ui.levelShown(props.building, props.level);
+  return (
+    <button
+      type="button"
+      class={["tree-eye", { off: !shown() }]}
+      title={shown() ? "Hide this level in 3-D" : "Show this level in 3-D"}
+      aria-label={`Show ${props.name} in 3-D`}
+      aria-pressed={shown() ? "true" : "false"}
+      onClick={() => ui.toggleLevel(props.building, props.level)}
+    >
+      <Icon name={shown() ? "eye" : "eyeOff"} />
+    </button>
   );
 }
 
@@ -192,6 +212,8 @@ function Row(props: {
   count?: number;
   /** Is this one of the things inside it? */
   holds?: (s: SelItem) => boolean;
+  /** A button at its end. */
+  extra?: JSX.Element;
   /** Starts closed. */
   closed?: boolean;
   children?: JSX.Element;
@@ -275,6 +297,7 @@ function Row(props: {
             onBlur={(e) => finish(e.currentTarget.value)}
           />
         </Show>
+        {props.extra}
       </div>
       <Show when={props.count && open()}>
         <ul class="tree-children">{props.children}</ul>

@@ -2,10 +2,16 @@
 
 import { createMemo, For, Show, useContext } from "solid-js";
 import type { SelItem } from "../../app/selection.ts";
-import { SessionContext } from "../../app/session.ts";
+import { SessionContext, underlayLevel } from "../../app/session.ts";
 import { PlanDrawing, type PlanPlace } from "../../plan/PlanDrawing.tsx";
 import { itemPath, type PlanItem } from "../../plan/pick.ts";
-import { createKeeper, levelPrimitives, pathData, polygonOps } from "../../plan/primitives.ts";
+import {
+  createKeeper,
+  levelPrimitives,
+  pathData,
+  polygonOps,
+  underlayPath,
+} from "../../plan/primitives.ts";
 import { tracingCorners } from "../../plan/tracing.ts";
 import { type Projection, project } from "../../render/projection.ts";
 import { visibleDims } from "../../tools/shared.ts";
@@ -90,6 +96,10 @@ export function PlanView(props: { proj: Projection }) {
       )}
     </Show>
   );
+  const underlay = createMemo(() => {
+    const level = underlayLevel(place(), ui.underlay());
+    return level && underlayPath(level);
+  });
   const style = () => prefs.prefs().planStyle;
   return (
     <div
@@ -99,7 +109,17 @@ export function PlanView(props: { proj: Projection }) {
       ]}
       style={grid()}
     >
-      <PlanDrawing prims={prims()} place={at()} textSize={textSize()} under={<Tracing />}>
+      <PlanDrawing
+        prims={prims()}
+        place={at()}
+        textSize={textSize()}
+        under={
+          <>
+            <Tracing />
+            <Show when={underlay()}>{(d) => <path class="plan-underlay" d={d()} />}</Show>
+          </>
+        }
+      >
         <Show when={outline(ui.hover())}>{(d) => <path class="plan-hover" d={d()} />}</Show>
         <For each={selection.items()}>{(s) => <path class="plan-selected" d={outline(s)} />}</For>
         <ToolShapes shapes={shapes()} scale={at().scale} />

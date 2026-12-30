@@ -1,7 +1,7 @@
 /** The design's own settings, its site, buildings and levels [SITE-01, LEVEL-01, LEVEL-03]. */
 
 import type { Draft } from "immer";
-import { newBuilding, newLevel } from "../model/factory.ts";
+import { newBuilding } from "../model/factory.ts";
 import type {
   Building,
   BuildingId,
@@ -74,24 +74,6 @@ export const deleteBuilding = defineCommand<{ id: BuildingId }>({
     if (!v.buildings[id]) return GONE;
     delete v.buildings[id];
     v.buildingOrder = v.buildingOrder.filter((x) => x !== id);
-  },
-});
-
-/** Add a level on top, or under all others. */
-export const addLevel = defineCommand<{
-  building: BuildingId;
-  id: LevelId;
-  name: string;
-  at: "top" | "bottom";
-}>({
-  id: "level.add",
-  label: (a) => `Add ${a.name}`,
-  apply(draft, a, ctx) {
-    const b = building(draft, a.building, ctx);
-    if (!b) return GONE;
-    b.levels[a.id] = newLevel(a.name);
-    if (a.at === "top") b.levelOrder.push(a.id);
-    else b.levelOrder.unshift(a.id);
   },
 });
 

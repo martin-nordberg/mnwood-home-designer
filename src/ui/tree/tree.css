@@ -92,3 +92,20 @@
 .tree-row.folder .tree-name {
   color: var(--text-muted);
 }
+
+.tree-eye {
+  width: 32px;
+  height: 32px;
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.tree-eye.off,
+.tree-row:hover .tree-eye {
+  opacity: 1;
+}
+
+.tree-eye .icon {
+  width: 16px;
+  height: 16px;
+}

@@ -24,7 +24,7 @@ import { planProblems } from "./planProblems.ts";
 import type { PrefsStore } from "./prefs.ts";
 import { createProblems, type Problems } from "./problems.ts";
 import { createSelection, type Selection } from "./selection.ts";
-import { createUiState, type UiState } from "./ui.ts";
+import { createUiState, type UiState, type Underlay } from "./ui.ts";
 
 /** What's being edited. A variant can be without buildings. */
 export interface Place {
@@ -34,6 +34,13 @@ export interface Place {
   building?: Building;
   levelId?: LevelId;
   level?: Level;
+}
+
+/** The level that shows faintly under the plan, if there is one [LEVEL-02]. */
+export function underlayLevel({ building, levelId }: Place, which: Underlay): Level | undefined {
+  if (which === "none" || !building || !levelId) return undefined;
+  const at = building.levelOrder.indexOf(levelId) + (which === "above" ? 1 : -1);
+  return building.levels[building.levelOrder[at] ?? ""];
 }
 
 export interface Session {

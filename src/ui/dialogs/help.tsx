@@ -44,6 +44,7 @@ const DRAWING: { title: string; rows: [string, string][] }[] = [
       ["X on a door or window", "Hinge side; Shift+X the way it swings"],
       ["R on a size rectangle", "A quarter turn; Shift+R the other way"],
       ["Shift+click", "Add to the selection"],
+      ["The eye beside a level", "Hide it in 3-D, to look into the one below"],
     ],
   },
   {

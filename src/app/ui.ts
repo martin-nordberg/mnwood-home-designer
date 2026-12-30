@@ -117,6 +117,8 @@ export interface Notice {
   level: "info" | "error";
 }
 
+export type Underlay = "none" | "below" | "above";
+
 export interface UiState {
   tool: Accessor<ToolId>;
   setTool(tool: ToolId): void;
@@ -130,6 +132,14 @@ export interface UiState {
   /** The light theme is showing, whether chosen or because the computer uses it [UI-02]. */
   lightTheme: Accessor<boolean>;
   setLightTheme(v: boolean): void;
+  /** Levels hidden in 3-D, to look into the ones below [LEVEL-04]. */
+  levelShown(building: BuildingId, level: LevelId): boolean;
+  toggleLevel(building: BuildingId, level: LevelId): void;
+  showAllLevels(): void;
+  anyHidden: Accessor<boolean>;
+  /** Which other level shows faintly under the plan [LEVEL-02]. */
+  underlay: Accessor<Underlay>;
+  setUnderlay(u: Underlay): void;
   viewRequests: Emitter<ViewRequest>;
   activeView: Accessor<ActiveView | undefined>;
   setActiveView(v: ActiveView | undefined): void;
@@ -177,6 +187,8 @@ export function createUiState(): UiState {
   const [cursor, setCursor] = createSignal<[number, number] | undefined>(undefined);
   const [activeView, setActiveView] = createSignal<ActiveView | undefined>(undefined);
   const [renaming, setRenaming] = createSignal<string | undefined>(undefined);
+  const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
+  const [underlay, setUnderlay] = createSignal<Underlay>("none");
   let nextNotice = 1;
   const dismiss = (id: number) => setNotices((list) => list.filter((n) => n.id !== id));
   return {
@@ -190,6 +202,17 @@ export function createUiState(): UiState {
     setDimensionsVisible: (v) => setDimensionsVisible(v),
     lightTheme,
     setLightTheme: (v) => setLightTheme(v),
+    levelShown: (b, l) => !hidden().has(`${b}/${l}`),
+    toggleLevel: (b, l) =>
+      setHidden((s) => {
+        const next = new Set(s);
+        if (!next.delete(`${b}/${l}`)) next.add(`${b}/${l}`);
+        return next;
+      }),
+    showAllLevels: () => setHidden(new Set<string>()),
+    anyHidden: () => hidden().size > 0,
+    underlay,
+    setUnderlay: (u) => setUnderlay(u),
     viewRequests: createEmitter<ViewRequest>(),
     activeView,
     setActiveView: (v) => setActiveView(() => v),

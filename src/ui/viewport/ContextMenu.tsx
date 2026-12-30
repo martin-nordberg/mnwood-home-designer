@@ -16,6 +16,15 @@ const ITEM_ITEMS = [
   "-",
   "view.fitSelection",
 ];
+const LEVEL_ITEMS = [
+  "edit.rename",
+  "level.duplicate",
+  "level.raise",
+  "level.lower",
+  "level.visible",
+  "-",
+  "edit.delete",
+];
 const EMPTY_ITEMS = ["edit.undo", "edit.redo", "edit.paste", "-", "view.fit"];
 
 export function ContextMenu() {
@@ -46,7 +55,12 @@ export function ContextMenu() {
           };
         });
         const items = (): (string | ContextItem)[] =>
-          state().items ?? (state().target ? ITEM_ITEMS : EMPTY_ITEMS);
+          state().items ??
+          (state().target?.kind === "level"
+            ? LEVEL_ITEMS
+            : state().target
+              ? ITEM_ITEMS
+              : EMPTY_ITEMS);
         return (
           <div
             ref={(d) => (el = d)}

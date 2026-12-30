@@ -17,7 +17,7 @@ import { formatArea, formatLength } from "../../model/format.ts";
 import { floorHeights } from "../../model/levels.ts";
 import { BUILDING_KINDS, type BuildingId, type Level, type LevelId } from "../../model/types.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
-import { Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
+import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { BUILDING_NAMES } from "./labels.ts";
 import {
   DimProperties,
@@ -275,6 +275,13 @@ function LevelProperties(props: { building: BuildingId; id: LevelId }) {
             <span class="prop-readonly">{floor()}</span>
           </Row>
           <AreaRows levels={[l()]} />
+          <Row label="3-D">
+            <Check
+              label="Show this level"
+              checked={session.ui.levelShown(props.building, props.id)}
+              onChange={() => session.ui.toggleLevel(props.building, props.id)}
+            />
+          </Row>
         </Section>
       )}
     </Show>

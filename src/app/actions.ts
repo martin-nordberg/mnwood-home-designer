@@ -8,10 +8,10 @@ import { type Accessor, createSignal } from "solid-js";
 import { ownWalls } from "../commands/clip.ts";
 import { changeDim, restoreDims } from "../commands/dims.ts";
 import { updateItem } from "../commands/items.ts";
+import { addLevel, duplicateLevel, moveLevel } from "../commands/levels.ts";
 import { updateRoom } from "../commands/roomEdits.ts";
 import {
   addBuilding,
-  addLevel,
   deleteBuilding,
   deleteLevel,
   setSettings,
@@ -165,8 +165,25 @@ const DEFS: Def[] = [
   { id: "view.panel.problems", label: "Problems drawer" },
   { id: "level.up", label: "Level up", shortcut: "PageUp" },
   { id: "level.down", label: "Level down", shortcut: "PageDown" },
-  { id: "level.addAbove", label: "Add level on top" },
-  { id: "level.addBelow", label: "Add level at the bottom" },
+  {
+    id: "level.addAbove",
+    label: "Add level on top",
+    hint: "Starts with the outer walls of the one below",
+  },
+  {
+    id: "level.addBelow",
+    label: "Add level at the bottom",
+    hint: "Starts with the outer walls of the one above",
+  },
+  { id: "level.addEmpty", label: "Add empty level on top" },
+  { id: "level.duplicate", label: "Duplicate level", hint: "A full copy, right above this one" },
+  { id: "level.raise", label: "Move level up", hint: "Changes places with the level above" },
+  { id: "level.lower", label: "Move level down", hint: "Changes places with the level below" },
+  { id: "level.visible", label: "Show level in 3-D" },
+  { id: "level.showAll", label: "Show all levels in 3-D" },
+  { id: "view.underlay.none", label: "No other level" },
+  { id: "view.underlay.below", label: "Level below, faintly" },
+  { id: "view.underlay.above", label: "Level above, faintly" },
   ...NEW_BUILDINGS.map(([kind, label]) => ({ id: `building.${kind}`, label })),
   { id: "variant.add", label: "New empty variant" },
   { id: "variant.duplicate", label: "Duplicate variant", hint: "Try a change on a full copy" },
@@ -500,9 +517,10 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       },
       enabled: () => !!levelAt(step),
     });
-  for (const [id, at] of [
-    ["level.addAbove", "top"],
-    ["level.addBelow", "bottom"],
+  for (const [id, at, walls] of [
+    ["level.addAbove", "top", true],
+    ["level.addBelow", "bottom", true],
+    ["level.addEmpty", "top", false],
   ] as const)
     bind(id, {
       run: () => {
@@ -510,12 +528,69 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
         if (!building || !buildingId) return;
         const level = newId();
         const name = levelName(building, at);
-        if (!report(store.dispatch(addLevel, { building: buildingId, id: level, name, at })))
+        if (!report(store.dispatch(addLevel, { building: buildingId, id: level, name, at, walls })))
           return;
         ui.choose(buildingId, level);
         selection.set([{ kind: "level", building: buildingId, level }]);
       },
       enabled: () => !!place().building,
+    });
+
+  /** The level that's selected, or the one the plan shows. */
+  const levelHere = () => {
+    const s = selection.one();
+    const { buildingId, levelId } = place();
+    if (s?.kind === "level") return { building: s.building, id: s.level };
+    return buildingId && levelId ? { building: buildingId, id: levelId } : undefined;
+  };
+  const buildingOf = (l: ReturnType<typeof levelHere>) =>
+    l && place().variant.buildings[l.building];
+  bind("level.duplicate", {
+    run: () => {
+      const l = levelHere();
+      const b = buildingOf(l);
+      if (!l || !b) return;
+      const id = newId();
+      const names = Object.values(b.levels).map((x) => x.name);
+      const name = freeName(`${b.levels[l.id]?.name} copy`, names);
+      const args = { building: l.building, from: l.id, id, name };
+      if (!report(store.dispatch(duplicateLevel, args))) return;
+      ui.choose(l.building, id);
+      selection.set([{ kind: "level", building: l.building, level: id }]);
+    },
+    enabled: () => !!levelHere(),
+  });
+  for (const [id, by] of [
+    ["level.raise", 1],
+    ["level.lower", -1],
+  ] as const)
+    bind(id, {
+      run: () => {
+        const l = levelHere();
+        if (l) report(store.dispatch(moveLevel, { ...l, by }));
+      },
+      enabled: () => {
+        const l = levelHere();
+        const order = buildingOf(l)?.levelOrder ?? [];
+        return !!l && order[order.indexOf(l.id) + by] !== undefined;
+      },
+    });
+  bind("level.visible", {
+    run: () => {
+      const l = levelHere();
+      if (l) ui.toggleLevel(l.building, l.id);
+    },
+    checked: () => {
+      const l = levelHere();
+      return !!l && ui.levelShown(l.building, l.id);
+    },
+    enabled: () => !!levelHere(),
+  });
+  bind("level.showAll", { run: () => ui.showAllLevels(), enabled: ui.anyHidden });
+  for (const which of ["none", "below", "above"] as const)
+    bind(`view.underlay.${which}`, {
+      run: () => ui.setUnderlay(which),
+      checked: () => ui.underlay() === which,
     });
 
   for (const [kind, label] of NEW_BUILDINGS)

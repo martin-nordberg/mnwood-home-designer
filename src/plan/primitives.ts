@@ -117,6 +117,20 @@ function samePrim(a: Prim, b: Prim): boolean {
   );
 }
 
+/** Another level's walls as one faint shape, to line things up with [LEVEL-02]. */
+export function underlayPath(level: Level): string {
+  return pathData(
+    levelGraph(level).segments.flatMap((s) =>
+      s.polygon.length > 2
+        ? polygonOps(s.polygon)
+        : ([
+            ["M", ...s.from],
+            ["L", ...s.to],
+          ] as PathOp[]),
+    ),
+  );
+}
+
 export interface PlanOptions {
   /** Keeps the IDs of several levels apart. */
   prefix?: string;

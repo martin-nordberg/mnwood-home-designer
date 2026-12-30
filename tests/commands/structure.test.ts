@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { addLevel } from "../../src/commands/levels.ts";
 import { createModelStore } from "../../src/commands/store.ts";
 import {
   addBuilding,
-  addLevel,
   deleteBuilding,
   deleteLevel,
   updateLevel,

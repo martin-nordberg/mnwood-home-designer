@@ -1,6 +1,6 @@
 /** What the plan's tools have in common. */
 
-import type { Session } from "../app/session.ts";
+import { type Session, underlayLevel } from "../app/session.ts";
 import type { Command } from "../commands/command.ts";
 import type { At } from "../commands/walls.ts";
 import { type Dim, levelDims } from "../derive/dimensions.ts";
@@ -43,6 +43,9 @@ export function snapped(
   if (p.shift) return freePoint(p.p);
   const faces = use === "draw" && session.ui.drawing().line === "inside";
   const { drawSnap, adjustSnap } = session.store.current().settings;
+  // Corners of the level that shows underneath count too: most walls stand over others.
+  const under = underlayLevel(session.place(), session.ui.underlay());
+  const below = Object.values(under?.nodes ?? {}).map((n): P2 => [n.x, n.y]);
   return snapPoint({
     raw: p.p,
     level,
@@ -50,6 +53,7 @@ export function snapped(
     faces,
     step: stepFor(use === "draw" ? drawSnap : adjustSnap, p.fine),
     ...more,
+    extra: [...(more.extra ?? []), ...below],
   });
 }
 

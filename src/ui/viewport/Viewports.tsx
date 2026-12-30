@@ -422,8 +422,15 @@ export function Viewports() {
   };
 
   createEffect(
-    () => ({ live: live(), at: place() }),
-    ({ live: l, at }) => {
+    () => {
+      const at = place();
+      const shown = new Set<string>();
+      for (const [b, { levels }] of Object.entries(at.variant.buildings))
+        for (const l of Object.keys(levels)) if (ui.levelShown(b, l)) shown.add(`${b}/${l}`);
+      return { live: live(), at, shown };
+    },
+    ({ live: l, at, shown }) => {
+      l?.house.showLevels((b, x) => shown.has(`${b}/${x}`));
       l?.house.sync(at.variant);
       l?.r.requestRender();
     },

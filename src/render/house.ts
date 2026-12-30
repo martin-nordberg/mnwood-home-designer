@@ -51,6 +51,7 @@ export class House {
   private readonly glass: ShaderMaterial;
   private readonly edges = new LineBasicMaterial({ color: "#39424e" });
   private variant?: Variant;
+  private levelShown: (building: string, level: string) => boolean = () => true;
   private state: Record<"selected" | "hovered", (i: HouseItem) => boolean> = {
     selected: () => false,
     hovered: () => false,
@@ -82,6 +83,7 @@ export class House {
           this.group.add(scene.group);
         }
         const { group } = scene;
+        group.visible = this.levelShown(building, level);
         const z = b.place.floorZ + (floors.get(level) ?? 0);
         group.position.set(b.place.x, b.place.y, z);
         group.rotation.z = (b.place.angle * Math.PI) / 180;
@@ -100,10 +102,19 @@ export class House {
     this.source.flush();
   }
 
+  /** Lifts off the levels that aren't shown [LEVEL-04]. */
+  showLevels(shown: (building: string, level: string) => boolean): void {
+    this.levelShown = shown;
+    for (const [key, { group }] of this.levels)
+      group.visible = shown(...(key.split("/") as [string, string]));
+  }
+
   /** Every mesh that can be clicked. */
   meshes(): Mesh[] {
     return [...this.levels.values()].flatMap((l) =>
-      [...l.shown.values()].flatMap((s) => (s.mesh.visible ? [s.mesh] : [])),
+      (l.group.visible ? [...l.shown.values()] : []).flatMap((s) =>
+        s.mesh.visible ? [s.mesh] : [],
+      ),
     );
   }
 
@@ -113,7 +124,7 @@ export class House {
     const p = new Vector3();
     this.group.updateMatrixWorld(true);
     for (const { group, shown } of this.levels.values())
-      for (const s of shown.values()) {
+      for (const s of group.visible ? shown.values() : []) {
         const { spec, at, angle, glass } = s.next ?? s.piece;
         const item = s.mesh.userData.item as HouseItem | undefined;
         if (glass || (of && !(item && of(item)))) continue;

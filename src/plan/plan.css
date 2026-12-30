@@ -277,3 +277,12 @@
   fill: #b3261e;
   font-weight: 600;
 }
+
+/* Another level, under the floors, which let it through [LEVEL-02]. */
+.plan .plan-underlay {
+  fill: var(--plan-accent);
+  fill-opacity: 0.3;
+  stroke: var(--plan-accent);
+  stroke-opacity: 0.5;
+  stroke-width: 1px;
+}
