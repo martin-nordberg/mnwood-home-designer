@@ -96,27 +96,53 @@ function StairOptions() {
   );
 }
 
+type RoofPart = Drawing["roofPart"];
+const ROOF_PARTS: [RoofPart, string][] = [
+  ["roof", "Roof"],
+  ["gable", "Gable dormer"],
+  ["shed", "Shed dormer"],
+  ["hip", "Hip dormer"],
+  ["chimney", "Chimney"],
+];
+
 /** The style of the next roof [ROOF-01]. */
 function RoofOptions() {
   const { ui } = useContext(SessionContext);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
     <div class="tool-options" role="group" aria-label="Tool options">
-      <label class="place-pick" title="Every edge can be changed afterwards">
-        <span>Style</span>
+      <label class="place-pick">
+        <span>Add</span>
         <select
-          aria-label="Style"
-          onChange={(e) => ui.setDrawing({ roof: e.currentTarget.value as RoofStyle })}
+          aria-label="Add"
+          onChange={(e) => ui.setDrawing({ roofPart: e.currentTarget.value as RoofPart })}
         >
-          <For each={Object.entries(ROOF_STYLES) as [RoofStyle, string][]}>
+          <For each={ROOF_PARTS}>
             {([value, name]) => (
-              <option value={value} selected={value === ui.drawing().roof}>
+              <option value={value} selected={value === ui.drawing().roofPart}>
                 {name}
               </option>
             )}
           </For>
         </select>
       </label>
+      <Show when={ui.drawing().roofPart === "roof"}>
+        <label class="place-pick" title="Every edge can be changed afterwards">
+          <span>Style</span>
+          <select
+            aria-label="Style"
+            onChange={(e) => ui.setDrawing({ roof: e.currentTarget.value as RoofStyle })}
+          >
+            <For each={Object.entries(ROOF_STYLES) as [RoofStyle, string][]}>
+              {([value, name]) => (
+                <option value={value} selected={value === ui.drawing().roof}>
+                  {name}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+      </Show>
     </div>
   );
 }

@@ -5,7 +5,9 @@
  */
 
 import { createSignal } from "solid-js";
+import type { SelItem } from "../app/selection.ts";
 import type { Session } from "../app/session.ts";
+import { addChimney, addDormer } from "../commands/roofParts.ts";
 import { addRoof } from "../commands/roofs.ts";
 import {
   PORCH_DROP,
@@ -15,6 +17,7 @@ import {
   ROOF_STYLES,
   ROOF_THICKNESS,
 } from "../data/roofs.ts";
+import { chimneyOutline } from "../derive/chimneys.ts";
 import { inside, type Region, type RegionEdge } from "../derive/regions.ts";
 import {
   drawnEdges,
@@ -29,7 +32,8 @@ import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import { newId } from "../model/ids.ts";
 import type { Roof } from "../model/types.ts";
 import { pathData, polygonOps } from "../plan/primitives.ts";
-import { here, lengthLabel, run, snapped } from "./shared.ts";
+import { chimneyAt, dormerAt } from "./roofParts.ts";
+import { here, lengthLabel, roofsHere, run, snapped } from "./shared.ts";
 import { buildingHere } from "./stairs.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
 
@@ -38,6 +42,34 @@ export function roofTool(session: Session): Tool {
   let from: P2 | undefined;
   let box: P2[] | undefined;
   const { ui, selection } = session;
+  let turned = 0;
+  let last: ToolPointer | undefined;
+  const part = () => ui.drawing().roofPart;
+
+  /** A dormer or a chimney, where the pointer is. */
+  const small = (p: ToolPointer) => {
+    const h = here(session);
+    const what = part();
+    if (!h || what === "roof") return undefined;
+    if (what === "chimney") {
+      const chimney = chimneyAt(session, { level: h.level, id: h.at.level }, p, turned);
+      return { h, chimney, outline: chimneyOutline(chimney) };
+    }
+    const d = dormerAt(session, roofsHere(session).roofs, p, what);
+    return d && { h, ...d };
+  };
+  const putSmall = (p: ToolPointer) => {
+    const s = small(p);
+    if (!s)
+      return ui.notify("A dormer stands on the slope of a roof. Choose the level under that roof.");
+    const { building, level } = s.h.at;
+    const id = newId();
+    if ("dormer" in s) {
+      if (run(session, addDormer, { building, id, dormer: s.dormer }))
+        selection.set([{ kind: "dormer", building, level, id }]);
+    } else if (run(session, addChimney, { building, id, chimney: s.chimney }))
+      selection.set([{ kind: "chimney", building, level, id }]);
+  };
 
   /** The part under the pointer that has no roof yet. */
   const bare = (p: P2): Region | undefined => {
@@ -102,25 +134,44 @@ export function roofTool(session: Session): Tool {
   return {
     id: "roof",
     prompt: () =>
-      ghost() && !from
-        ? `Click to put a ${ROOF_STYLES[ui.drawing().roof].toLowerCase()} roof here`
-        : "Click a part of the house without a roof, or an edge to change it. Drag: one of its own, as for a porch",
+      part() === "chimney"
+        ? "Click where the chimney goes. R: turn. Shift: no snapping"
+        : part() !== "roof"
+          ? "Click a slope of a roof, where the dormer's front goes. Shift: no snapping"
+          : ghost() && !from
+            ? `Click to put a ${ROOF_STYLES[ui.drawing().roof].toLowerCase()} roof here`
+            : "Click a part of the house without a roof, or an edge to change it. Drag: one of its own, as for a porch",
     highlights: true,
     onHover(p) {
+      last = p;
+      if (part() !== "roof") {
+        setGhost(() => small(p)?.outline);
+        return;
+      }
       const hit = p.hit();
       const region = hit?.kind === "roofEdge" ? undefined : bare(p.p);
       setGhost(() => region && regionPolygon(region));
     },
     onDown(p) {
+      if (part() !== "roof") return;
       const h = here(session);
       from = h && snapped(session, h.level, p, "draw").point;
       box = undefined;
     },
     onDrag(p) {
+      if (part() !== "roof") {
+        setGhost(() => small(p)?.outline);
+        return;
+      }
       box = corners(p);
       setGhost(() => box);
     },
     onUp(p, click) {
+      if (part() !== "roof") {
+        putSmall(p);
+        setGhost(() => undefined);
+        return;
+      }
       const h = here(session);
       const start = from;
       from = undefined;
@@ -136,13 +187,22 @@ export function roofTool(session: Session): Tool {
         const [x, y] = inside(regionPolygon(region));
         return put({ seed: { x, y } }, region.edges);
       }
-      if (hit?.kind === "roof" || hit?.kind === "roofEdge")
-        return selection.set([{ ...hit, building: h.at.building }]);
+      if (hit?.kind.startsWith("roof") || hit?.kind === "dormer" || hit?.kind === "chimney")
+        return selection.set([{ ...hit, building: h.at.building } as SelItem]);
       const b = buildingHere(session);
       const last = b?.levelOrder.at(-1) === h.at.level;
       if (!last && b && !regionsOf(b, h.at.level).length)
         ui.notify("There's a level above all of this one. Roofs go on the top level.");
       selection.clear();
+    },
+    onKey(e) {
+      if (part() !== "chimney" || e.key.toLowerCase() !== "r") return false;
+      turned += e.key === "R" ? -90 : 90;
+      if (last) {
+        const p = last;
+        setGhost(() => small(p)?.outline);
+      }
+      return true;
     },
     onCancel() {
       from = undefined;

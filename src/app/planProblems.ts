@@ -10,7 +10,7 @@ import type { Building, Level, Variant } from "../model/types.ts";
 import type { Problem } from "./problems.ts";
 
 interface Found {
-  kind: "opening" | "room" | "stair" | "roof";
+  kind: "opening" | "room" | "stair" | "roof" | "dormer";
   id: string;
   message: string;
 }
@@ -58,7 +58,12 @@ const levelProblems = remember(
       const what = n === 1 ? "an edge lost its settings" : `${n} edges lost their settings`;
       return [{ kind: "roof", id: r.id, message: `${r.roof.name}: ${what}, as the wall is gone` }];
     });
-    return [...openings, ...rooms, ...nowhere, ...failed, ...lost];
+    const dormers = roofs.flatMap((r) =>
+      r.dormers.flatMap((d): Found[] =>
+        d.problem ? [{ kind: "dormer", id: d.id, message: `Dormer: ${d.problem}` }] : [],
+      ),
+    );
+    return [...openings, ...rooms, ...nowhere, ...failed, ...lost, ...dormers];
   },
 );
 
@@ -69,7 +74,7 @@ export function planProblems(variant: Variant): Problem[] {
       levelProblems(b.levels[level] as Level, besideLevel(b, level)).map(
         ({ kind, id, message }): Problem => ({
           id: `${building}/${level}/${id}`,
-          kind: kind === "roof" ? "roof" : "wall",
+          kind: kind === "roof" || kind === "dormer" ? "roof" : "wall",
           severity: "warning",
           message,
           items: [{ kind, building, level, id }],

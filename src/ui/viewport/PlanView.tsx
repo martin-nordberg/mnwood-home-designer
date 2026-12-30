@@ -3,7 +3,7 @@
 import { createMemo, For, Show, useContext } from "solid-js";
 import type { SelItem } from "../../app/selection.ts";
 import { SessionContext, underlayLevel } from "../../app/session.ts";
-import { levelRoofs } from "../../derive/roofs.ts";
+import { chimneysOn, levelRoofs } from "../../derive/roofs.ts";
 import { levelStairs, stairPlan } from "../../derive/stairs.ts";
 import { PlanDrawing, type PlanPlace } from "../../plan/PlanDrawing.tsx";
 import { itemPath, type PlanItem, stairParts } from "../../plan/pick.ts";
@@ -45,10 +45,14 @@ export function PlanView(props: { proj: Projection }) {
     const [b, id] = [building(), place().levelId];
     return b && id ? levelRoofs(b, id).roofs : [];
   };
+  const chimneys = () => {
+    const [b, id] = [building(), place().levelId];
+    return b && id ? chimneysOn(b, id) : [];
+  };
   /** Roofs are being worked on. */
   const roofing = () => {
     const kind = selection.one()?.kind;
-    return ui.tool() === "roof" || kind === "roof" || kind === "roofEdge";
+    return ui.tool() === "roof" || ["roof", "roofEdge", "dormer"].includes(kind ?? "");
   };
   const prims = createMemo(() => {
     const level = place().level;
@@ -61,6 +65,7 @@ export function PlanView(props: { proj: Projection }) {
             full: fullDims,
             ...stairs(),
             roofs: roofs(),
+            chimneys: chimneys(),
             roofDetail: roofing(),
           })
         : [],
@@ -73,6 +78,12 @@ export function PlanView(props: { proj: Projection }) {
       const [id, edge] = s.id.split("/");
       const plan = s.building === buildingId && roofs().find((r) => r.id === id);
       return plan ? roofPath(plan, edge) : "";
+    }
+    if (s?.kind === "dormer" || s?.kind === "chimney") {
+      if (s.building !== buildingId) return "";
+      const all = s.kind === "dormer" ? roofs().flatMap((r) => r.dormers) : chimneys();
+      const plan = all.find((x) => x.id === s.id);
+      return plan ? pathData(polygonOps(plan.outline)) : "";
     }
     if (s?.kind === "stair") {
       const b = s.building === buildingId ? building() : undefined;

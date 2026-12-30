@@ -9,6 +9,7 @@ import { type SelItem, selKey } from "../app/selection.ts";
 import { type Session, underlayLevel } from "../app/session.ts";
 import { updateItem } from "../commands/items.ts";
 import { moveWall } from "../commands/moveWall.ts";
+import { updateChimney } from "../commands/roofParts.ts";
 import { setDim } from "../commands/setDim.ts";
 import { updateStair } from "../commands/stairs.ts";
 import { type At, against, wallEnds } from "../commands/walls.ts";
@@ -32,7 +33,8 @@ import {
   resizeOpening,
   slideOpening,
 } from "./openingDrag.ts";
-import { feet, here, lengthLabel, run, segment, visibleDims } from "./shared.ts";
+import { moveChimney, moveDormer } from "./roofParts.ts";
+import { feet, here, lengthLabel, roofsHere, run, segment, visibleDims } from "./shared.ts";
 import { buildingHere, moveStair, turnStair } from "./stairs.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
 
@@ -158,7 +160,11 @@ export function selectTool(session: Session): Tool {
               ? "Type a new size, or click it again. Drag it to move it. Delete hides it"
               : chosenStair()
                 ? "Drag it to move it. R: turn. X: turn to the other side"
-                : "",
+                : selection.one()?.kind === "dormer"
+                  ? "Drag it along its slope, or up and down"
+                  : selection.one()?.kind === "chimney"
+                    ? "Drag it to move it. R: turn"
+                    : "",
     highlights: true,
     onDown(p) {
       pressed = { item: p.hit(), p: p.p, handle: handleAt(handles(), p) };
@@ -180,6 +186,15 @@ export function selectTool(session: Session): Tool {
           const b = buildingHere(session);
           const { building } = h.at;
           if (b) sliding = moveStair(session, building, b, h.level, item.id, pressed.p);
+          selection.set([{ ...item, building }]);
+        } else if (item?.kind === "dormer" || item?.kind === "chimney") {
+          const b = buildingHere(session);
+          const { building } = h.at;
+          if (b)
+            sliding =
+              item.kind === "dormer"
+                ? moveDormer(session, building, b, roofsHere(session).roofs, item.id, pressed.p)
+                : moveChimney(session, building, b, h.level, item.id, pressed.p);
           selection.set([{ ...item, building }]);
         } else if (item?.kind === "opening") {
           sliding = slideOpening(session, h.at, h.level, item.id, pressed.p);
@@ -277,7 +292,14 @@ export function selectTool(session: Session): Tool {
         turnStair(session, s.building, s.id, e.key === "R" ? -90 : 90);
         return true;
       }
+      const chimney = selection.one();
       const b = buildingHere(session);
+      if (chimney?.kind === "chimney" && !dragging() && key === "r") {
+        const angle = (b?.chimneys[chimney.id]?.angle ?? 0) + (e.key === "R" ? -90 : 90);
+        const { building, id } = chimney;
+        run(session, updateChimney, { building, id, change: { angle }, label: "Turn chimney" });
+        return true;
+      }
       const stair = s && b && resolveStair(b, s.id);
       if (s && key === "x" && stair && stair.shape !== "straight") {
         const turn = stair.turn === "left" ? "right" : "left";

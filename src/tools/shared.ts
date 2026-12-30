@@ -4,7 +4,7 @@ import { type Session, underlayLevel } from "../app/session.ts";
 import type { Command } from "../commands/command.ts";
 import type { At } from "../commands/walls.ts";
 import { type Dim, levelDims } from "../derive/dimensions.ts";
-import { levelRoofs } from "../derive/roofs.ts";
+import { chimneysOn, levelRoofs } from "../derive/roofs.ts";
 import { levelStairs } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
@@ -121,11 +121,18 @@ export function roofsHere(session: Session) {
   const { store, selection } = session;
   const b = store.current().variants[store.currentVariant()]?.buildings[buildingId as string];
   const one = selection.one();
+  const mine = one && "building" in one && one.building === buildingId ? one : undefined;
   const roof =
-    (one?.kind === "roof" || one?.kind === "roofEdge") && one.building === buildingId
-      ? one.id.split("/")[0]
-      : undefined;
-  return { roofs: b && levelId ? levelRoofs(b, levelId).roofs : [], ...(roof ? { roof } : {}) };
+    mine?.kind === "roof" || mine?.kind === "roofEdge"
+      ? mine.id.split("/")[0]
+      : mine?.kind === "dormer"
+        ? b?.dormers[mine.id]?.roof
+        : undefined;
+  return {
+    roofs: b && levelId ? levelRoofs(b, levelId).roofs : [],
+    chimneys: b && levelId ? chimneysOn(b, levelId) : [],
+    ...(roof ? { roof } : {}),
+  };
 }
 
 /** What picking needs to know about the texts on screen. */

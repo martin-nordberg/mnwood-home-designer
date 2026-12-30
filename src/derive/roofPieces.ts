@@ -4,9 +4,12 @@ import { SURFACES } from "../data/looks.ts";
 import type { P3 } from "../geometry/roofs/solve.ts";
 import type { Prism, RoofBody, RoofSolid } from "../geometry/solids.ts";
 import type { Level, Room, Wall } from "../model/types.ts";
+import type { ChimneyPlan } from "./chimneys.ts";
+import { DORMER_WALL, type DormerPlan } from "./dormers.ts";
 import { type Piece, piece, r3 } from "./pieces.ts";
 import { clipLine } from "./roofLines.ts";
 import type { RoofPlan } from "./roofs.ts";
+import { unitSpec } from "./units.ts";
 import { inPolygon, type P2 } from "./wallGraph.ts";
 
 /** Rounded, as the keys of pieces are. */
@@ -85,6 +88,143 @@ export function* roofPieces(r: RoofPlan): Generator<Piece> {
       r.roof.kind === "glass"
         ? [SURFACES.trim, SURFACES.trim, SURFACES.trim]
         : [SURFACES.roof, SURFACES.trim, SURFACES.trim],
+  });
+}
+
+/** A dormer: its roof, its three walls and their windows [ROOF-04]. */
+export function* dormerPieces(r: RoofPlan, d: DormerPlan): Generator<Piece> {
+  if (!d.solid || !d.body || !r.body) return;
+  const item = { kind: "dormer", id: d.id } as const;
+  const at = [d.front[0], d.front[1], r.floor] as const;
+  const angle = Math.atan2(d.u[1], d.u[0]);
+  const base = { item, at: [at[0], at[1], 0] as [number, number, number], angle };
+  const own = placed(d.body, at, angle);
+  const host = placed(r.body, at, angle);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  yield piece({
+    ...base,
+    id: `dormer:${d.id}:roof`,
+    spec: {
+      prisms: [],
+      roof: {
+        own,
+        layers: [host],
+        rooms: [host],
+        cuts: d.solid.cuts.map((x) => ({
+          outline: x.outline.map(([x, y]) =>
+            point([(x - at[0]) * c + (y - at[1]) * s, (y - at[1]) * c - (x - at[0]) * s]),
+          ),
+          z: [r3(x.z[0] - r.floor), r3(x.z[1] - r.floor)],
+        })),
+      },
+    },
+    colors: [SURFACES.roof, SURFACES.trim, SURFACES.trim],
+  });
+  // The front is along X, and the sides run back from it.
+  const half = r3(d.dormer.width / 2);
+  const back = r3(d.back);
+  const t = DORMER_WALL;
+  const low = r3(d.base - r.floor - 2 * r.body.thickness - 24);
+  const under = { roofs: [own], rises: true, keeps: false, over: host };
+  const { width, height, type } = d.dormer.windows;
+  const sill = r3(d.sill - r.floor);
+  const rect = (x0: number, x1: number, y0: number, y1: number): P2[] => [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ];
+  // The three walls are one piece, so that no seam shows at the corners.
+  const [front, inner]: [P2[], P2[]] = [
+    [
+      [-half, back],
+      [-half, 0],
+      [half, 0],
+      [half, back],
+    ],
+    [
+      [half - t, back],
+      [half - t, t],
+      [-half + t, t],
+      [-half + t, back],
+    ],
+  ];
+  const walls: Prism = {
+    outline: [[...front, ...inner]],
+    z: [low, low + 1],
+    slot: 0,
+    under,
+    faces: [0, 1, 2].map((n) => ({ line: [front[n], front[n + 1]] as [P2, P2], slot: 1 })),
+    cuts: d.windows.map((x) => ({
+      outline: rect(r3(x - width / 2), r3(x + width / 2), -1, t + 1),
+      z: [sill, sill + height] as [number, number],
+      slot: 2,
+    })),
+  };
+  yield piece({
+    ...base,
+    id: `dormer:${d.id}:walls`,
+    spec: { prisms: [walls] },
+    colors: [SURFACES.wall, SURFACES.siding, SURFACES.trim],
+  });
+  const { solid, glass } = unitSpec(type, width, height, t);
+  for (const [i, x] of d.windows.entries()) {
+    const spot: [number, number, number] = [
+      at[0] + d.u[0] * x + (d.w[0] * t) / 2,
+      at[1] + d.u[1] * x + (d.w[1] * t) / 2,
+      sill,
+    ];
+    const id = `dormer:${d.id}:window:${i}`;
+    const colors = [SURFACES.trim, SURFACES.trim];
+    yield piece({ item, id, spec: solid, at: spot, angle, colors });
+    if (glass)
+      yield piece({
+        item,
+        id: `${id}:glass`,
+        spec: glass,
+        at: spot,
+        angle,
+        colors: [SURFACES.glass],
+        glass: true,
+      });
+  }
+}
+
+/** The part of a chimney on one level: up to the next one, or all the way with its cap. */
+export function chimneyPiece(c: ChimneyPlan, floor: number, to: number | undefined, from: string) {
+  const { width, depth, angle } = c.chimney;
+  const box = (more: number, z: [number, number], slot: number): Prism => {
+    const [x, y] = [r3(width / 2 + more), r3(depth / 2 + more)];
+    return {
+      outline: [
+        [
+          [-x, -y],
+          [x, -y],
+          [x, y],
+          [-x, y],
+        ],
+      ],
+      z: [r3(z[0] - floor), r3(z[1] - floor)],
+      slot,
+    };
+  };
+  const { top } = c;
+  const prisms =
+    to !== undefined
+      ? [box(0, [c.bottom, to], 0)]
+      : [
+          box(0, [c.bottom, top - 4], 0),
+          box(2, [top - 4, top], 1),
+          box(-Math.min(width, depth) / 4, [top, top + 8], 0),
+        ];
+  return piece({
+    id: `chimney:${c.id}`,
+    item: { kind: "chimney", id: c.id, level: from },
+    spec: { prisms },
+    at: [c.chimney.x, c.chimney.y, 0],
+    angle: (angle * Math.PI) / 180,
+    colors: [SURFACES.brick, SURFACES.cap],
   });
 }
 

@@ -24,7 +24,10 @@ import type { SolidMaker } from "./solidSource.ts";
 import { SolidSource } from "./solidSource.ts";
 import { type Mark, SlotTable, surfaceMaterial, useSlots } from "./surfaces.ts";
 
-export type HouseItem = Extract<SelItem, { kind: "wall" | "opening" | "room" | "stair" | "roof" }>;
+export type HouseItem = Extract<
+  SelItem,
+  { kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney" }
+>;
 
 interface Shown {
   mesh: Mesh;
@@ -195,7 +198,14 @@ export class House {
       now.add(p.id);
       const old = scene.shown.get(p.id);
       if (!old) {
-        scene.shown.set(p.id, this.add(p.item?.kind === "roof" ? scene.roofs : scene.group, p, at));
+        scene.shown.set(
+          p.id,
+          this.add(
+            p.item?.kind === "roof" || p.item?.kind === "dormer" ? scene.roofs : scene.group,
+            p,
+            at,
+          ),
+        );
         continue;
       }
       // Take the new one first: they may well share a mesh.

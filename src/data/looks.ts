@@ -11,6 +11,8 @@ export const SURFACES = {
   trim: "#f7f5f0",
   tread: "#b98a5a",
   roof: "#6e757e",
+  brick: "#94594a",
+  cap: "#a9a59d",
   door: "#e4dccd",
   entryDoor: "#7d4f3c",
   sash: "#fbfaf7",

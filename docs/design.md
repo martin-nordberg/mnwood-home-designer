@@ -230,7 +230,7 @@ Room **outlines are derived** from the walls (§7.1). The record holds only what
 
 ```ts
 interface Opening {
-  host: { wall: WallId } | { dormer: DormerId };
+  host: { wall: WallId };
   at: number;                            // distance along the wall to the opening's center
   width: number; height: number; sill: number; head: 'flat' | 'arched' | 'segmental'; // [OPEN-06]
   type: DoorType | WindowType | 'cased' | 'bay';
@@ -425,7 +425,8 @@ The building's roofs are then **all layers joined, minus all the rooms under the
 - A **dormer** is a small roof with three small walls. The subtraction opens the main roof behind it, and cuts the dormer's roof off where it enters the main one [ROOF-04]. No special case is needed.
 - A porch or wing roof stops at the wall of the taller part [ROOF-05].
 - **Walls** under a roof are drawn tall, then cut by the underside, so gable walls rise to meet it. They reach into the roof by 1/4″, so that no light shows between them. A wall rises only to roofs whose walls it's part of, not to a neighbor's overhang. A dormer's walls start at the underside of the roof they stand on.
-- **Chimneys** are subtracted from the layers they pass through.
+- **Chimneys** are subtracted from the layers they pass through. By itself a chimney ends 2 ft above everything within 10 ft of it.
+- A dormer's place is stored along its edge and in from it. How far it runs back follows from where the main roof gets higher than its own; one that never does is flagged as too tall. New ones are sized to the room below the ridge. Its windows are a number, a type and a size, spread evenly over its front, rather than openings placed one by one: a dormer has room for one row.
 
 ### 8.5 Automatic roofs
 

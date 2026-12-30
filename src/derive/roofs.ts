@@ -17,6 +17,8 @@ import {
 import type { RoofBody, RoofSolid } from "../geometry/solids.ts";
 import { floorHeights } from "../model/levels.ts";
 import type { Building, Level, LevelId, Roof, RoofEdge, RoofId } from "../model/types.ts";
+import { type ChimneyPlan, chimneyPlans, levelChimneys } from "./chimneys.ts";
+import { type DormerPlan, dormerPlan } from "./dormers.ts";
 import { inArea, roomAreas } from "./levelGraph.ts";
 import { outerFaces } from "./matching.ts";
 import { footprint, inside, openRegions, type Region, type RegionEdge } from "./regions.ts";
@@ -43,6 +45,7 @@ export interface RoofPlan {
   body?: RoofBody;
   /** The roof itself, cut where it meets others. */
   solid?: RoofSolid;
+  dormers: DormerPlan[];
   /** Over a room, instead of a porch with nothing but posts. */
   covers: boolean;
 }
@@ -216,7 +219,7 @@ export function styled(
 interface Solved {
   key: string;
   serial: number;
-  plan: Omit<RoofPlan, "solid">;
+  plan: Omit<RoofPlan, "solid" | "dormers">;
 }
 const solved = new WeakMap<Roof, Solved>();
 const joined = new WeakMap<Roof, { key: string; plan: RoofPlan }>();
@@ -302,27 +305,59 @@ export function roofPlans(b: Building): ReadonlyMap<RoofId, RoofPlan> {
   const floors = floorHeights(b);
   const all = ids.flatMap((id) => solve(b, id, floors) ?? []);
   const tall = all.length ? towers(b, floors) : [];
+  const chimneys = chimneyPlans(
+    b,
+    all.map((s) => s.plan),
+    floors,
+  );
   all.forEach((s, i) => {
     const { plan } = s;
     const near = all.filter((o) => o !== s && touches(o.plan, plan));
     const cuts = tall.filter((t) => t.level !== plan.level && t.base >= plan.floor);
-    const key = JSON.stringify([s.serial, near.map((o) => o.serial), cuts]);
+    const mine = Object.entries(b.dormers).filter(([, d]) => d.roof === plan.id);
+    const through = chimneys.map(({ outline, bottom, top }) => ({ outline, base: bottom, top }));
+    const key = JSON.stringify([s.serial, near.map((o) => o.serial), cuts, mine, through]);
     const old = joined.get(plan.roof);
     if (old?.key === key) {
       out.set(plan.id, old.plan);
       return;
     }
+    const dormers = mine.flatMap(([id, d]) => dormerPlan(plan, id, d) ?? []);
+    const chimney = through.map(({ outline, base, top }) => ({
+      outline,
+      z: [base, top] as [number, number],
+    }));
+    for (const d of dormers) d.solid?.cuts.push(...chimney);
     const solid: RoofSolid | undefined = plan.body && {
       own: plan.body,
       layers: near.flatMap((o) => (all.indexOf(o) < i && o.plan.body ? [o.plan.body] : [])),
-      rooms: near.flatMap((o) => (o.plan.covers && o.plan.body ? [o.plan.body] : [])),
-      cuts: cuts.map(({ outline, base, top }) => ({ outline, z: [base, top] })),
+      rooms: [
+        ...near.flatMap((o) => (o.plan.covers && o.plan.body ? [o.plan.body] : [])),
+        ...dormers.flatMap((d) => d.body ?? []),
+      ],
+      cuts: [
+        ...cuts.map(({ outline, base, top }) => ({ outline, z: [base, top] as [number, number] })),
+        ...chimney,
+      ],
     };
-    const next: RoofPlan = { ...plan, ...(solid ? { solid } : {}) };
+    const next: RoofPlan = { ...plan, dormers, ...(solid ? { solid } : {}) };
     joined.set(plan.roof, { key, plan: next });
     out.set(plan.id, next);
   });
   return out;
+}
+
+const standing = new WeakMap<Building, ChimneyPlan[]>();
+
+/** The chimneys that show on a level. */
+export function chimneysOn(b: Building, id: LevelId): ChimneyPlan[] {
+  if (!Object.keys(b.chimneys).length) return [];
+  let all = standing.get(b);
+  if (!all) {
+    all = chimneyPlans(b, [...roofPlans(b).values()]);
+    standing.set(b, all);
+  }
+  return levelChimneys(b, id, all);
 }
 
 /** The levels as blocks, from the structure under their floors up to their ceilings. */

@@ -51,7 +51,13 @@ export interface Prism {
    */
   upright?: true;
   /** What stands under roofs: it can rise to them, and keep its own height where there is none. */
-  under?: { roofs: RoofBody[]; rises: boolean; keeps: boolean };
+  under?: {
+    roofs: RoofBody[];
+    rises: boolean;
+    keeps: boolean;
+    /** The roof it stands on, for the walls of a dormer. */
+    over?: RoofBody;
+  };
   /** Taken away. What's left shows the cutter's surface. */
   cuts?: { outline: Vec2[]; z: [number, number]; slot: number }[];
 }
@@ -145,6 +151,8 @@ const prismMesh = (k: Kernel, p: Prism, height: number): MeshData =>
         return a.own(k.intersect(tall, space));
       });
       body = a.own(k.union(keeps ? [body, ...covered] : covered));
+      const { over } = p.under;
+      if (over) body = a.own(k.subtract(body, [a.own(below(k, over, over.thickness - EMBED))]));
     }
     if (!p.cuts?.length) return k.toMesh(body);
     const tools = p.cuts.map((c) => block([c.outline], c.z[0], c.z[1] - c.z[0], c.slot));

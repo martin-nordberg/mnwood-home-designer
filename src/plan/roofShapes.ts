@@ -3,7 +3,8 @@
  * also the ridges, hips and valleys, and what each edge does.
  */
 
-import { type Line, roofLines } from "../derive/roofLines.ts";
+import type { ChimneyPlan } from "../derive/chimneys.ts";
+import { type Line, roofLines, type Surface } from "../derive/roofLines.ts";
 import type { RoofEdgePlan, RoofPlan } from "../derive/roofs.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import { readableAngle } from "../render/projection.ts";
@@ -62,15 +63,27 @@ export function roofPrims(
   prefix = "",
 ): Prim[] {
   const out: Prim[] = [];
+  const all: Surface[] = roofs.flatMap((r) => [r, ...r.dormers]);
   for (const r of roofs) {
     const id = `${prefix}roof:${r.id}`;
     const add = (style: "dashed" | "line", d: string, more = "") =>
       out.push({ id: id + more, layer: "roofs", style, kind: "path", d });
     if (r.result.ok) {
-      const { eaves, folds } = roofLines(r, roofs);
+      const { eaves, folds } = roofLines(r, all);
       add("dashed", pathData(eaves.flatMap(drawn)));
       if (detail && folds.length) add("line", pathData(folds.flatMap(drawn)), ":ridges");
     } else if (r.result.lid.length > 2) add("dashed", pathData(polygonOps(r.result.lid)));
+    for (const d of r.dormers) {
+      const { eaves, folds } = roofLines(d, all);
+      add("dashed", pathData(eaves.flatMap(drawn)), `:dormer:${d.id}`);
+      const walls = d.windows.flatMap((x): Line[] => {
+        const w = d.dormer.windows.width / 2;
+        const at = (t: number): P2 => [d.front[0] + d.u[0] * t, d.front[1] + d.u[1] * t];
+        return [[at(x - w), at(x + w)]];
+      });
+      if (detail)
+        add("line", pathData([...folds, ...walls].flatMap(drawn)), `:dormer:${d.id}:lines`);
+    }
     if (!detail) continue;
     r.edges.forEach((e) => {
       // Nothing to see where it runs into another roof.
@@ -96,7 +109,10 @@ export function roofPrims(
 }
 
 export type RoofHit =
-  { kind: "roof"; id: string; level: string } | { kind: "roofEdge"; id: string; level: string };
+  | { kind: "roof"; id: string; level: string }
+  | { kind: "roofEdge"; id: string; level: string }
+  | { kind: "dormer"; id: string; level: string }
+  | { kind: "chimney"; id: string; level: string };
 
 const distance = (p: P2, a: P2, b: P2) => {
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
@@ -104,6 +120,39 @@ const distance = (p: P2, a: P2, b: P2) => {
   const t = Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l));
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 };
+
+/** The dormer over a point, or the one whose sides are near it. */
+export function dormerNear(
+  roofs: readonly RoofPlan[],
+  p: P2,
+  tolerance: number,
+  within: boolean,
+): RoofHit | undefined {
+  for (const r of roofs)
+    for (const d of r.dormers) {
+      const o = d.outline;
+      const near = o.some((a, i) => distance(p, a, o[(i + 1) % o.length] as P2) < tolerance);
+      if (near || (within && inPolygon(p, o))) return { kind: "dormer", id: d.id, level: r.level };
+    }
+  return undefined;
+}
+
+/** Chimneys: brick all through [ROOF-05]. */
+export const chimneyPrims = (all: readonly ChimneyPlan[], prefix = ""): Prim[] =>
+  all.flatMap((c) => {
+    const [p, q, r, s] = c.outline as [P2, P2, P2, P2];
+    const id = `${prefix}chimney:${c.id}`;
+    return [
+      { id, layer: "stairs", style: "low", kind: "path", d: pathData(polygonOps(c.outline)) },
+      {
+        id: `${id}:x`,
+        layer: "stairs",
+        style: "thin",
+        kind: "path",
+        d: pathData([...drawn([p, r]), ...drawn([q, s])]),
+      },
+    ];
+  });
 
 /** The edge near a point: at its eaves or its wall. */
 export function roofEdgeAt(

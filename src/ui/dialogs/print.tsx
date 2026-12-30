@@ -2,7 +2,7 @@
 
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Session } from "../../app/session.ts";
-import { levelRoofs } from "../../derive/roofs.ts";
+import { chimneysOn, levelRoofs } from "../../derive/roofs.ts";
 import { levelStairs } from "../../derive/stairs.ts";
 import type { Building, Level } from "../../model/types.ts";
 import { fileName, savePictures } from "../../persistence/savePicture.ts";
@@ -55,6 +55,7 @@ export async function openPrint(session: Session): Promise<void> {
     level: d.level,
     ...levelStairs(d.building, d.key.split("/")[1] as string),
     roofs: levelRoofs(d.building, d.key.split("/")[1] as string).roofs,
+    chimneys: chimneysOn(d.building, d.key.split("/")[1] as string),
     north: variant.site.north - d.building.place.angle,
     paper: paper(c.paper).size,
     scale: c.scale,

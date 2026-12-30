@@ -19,13 +19,20 @@ import { onWall, openingAxes } from "./openings.ts";
 import { POST_WIDTH, postsAlong } from "./posts.ts";
 import { newel } from "./railings.ts";
 import { inside } from "./regions.ts";
-import { placed, roofPieces, underGlass, wallUnder } from "./roofPieces.ts";
+import {
+  chimneyPiece,
+  dormerPieces,
+  placed,
+  roofPieces,
+  underGlass,
+  wallUnder,
+} from "./roofPieces.ts";
 import { guardPieces, stairPieces } from "./stairPieces.ts";
 import { unitSpec } from "./units.ts";
 import type { P2, RoomArea, Segment } from "./wallGraph.ts";
 
 export interface PieceItem {
-  kind: "wall" | "opening" | "room" | "stair" | "roof";
+  kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney";
   id: string;
   /** If it isn't the one it's drawn with. */
   level?: string;
@@ -52,7 +59,19 @@ const remembered = remember((level: Level, beside: Beside): readonly Piece[] => 
   ...openings(level),
   ...ceilings(level, beside),
   ...(beside.stairs ?? []).flatMap((s) => [...stairPieces(s, level)]),
-  ...(beside.roofs ?? []).flatMap((r) => [...roofPieces(r)]),
+  ...(beside.roofs ?? []).flatMap((r) => [
+    ...roofPieces(r),
+    ...r.dormers.flatMap((d) => [...dormerPieces(r, d)]),
+  ]),
+  ...(beside.chimneys ?? []).map((c) =>
+    // Each level has its part, from its own foot up.
+    chimneyPiece(
+      { ...c, bottom: Math.max(c.bottom, (beside.floor ?? 0) - level.floorThickness) },
+      beside.floor ?? 0,
+      beside.next,
+      c.chimney.from,
+    ),
+  ),
   ...guardPieces(beside.wells ?? [], level, beside.stairs ?? []),
 ]);
 
@@ -475,7 +494,8 @@ function* ceilings(level: Level, beside: Beside): Generator<Piece> {
     const height = level.attic ? up + atticFloor(level, beside) : up;
     const inner = [area.polygon.map(at)];
     const roofs = covers
-      .map((c) => placed(c.body as RoofBody, [...origin, height], Math.atan2(u[1], u[0])))
+      .flatMap((c) => [c.body as RoofBody, ...c.dormers.flatMap((d) => d.body ?? [])])
+      .map((body) => placed(body, [...origin, height], Math.atan2(u[1], u[0])))
       .filter((r) => near(r.walls, inner[0] as P2[]));
     yield piece({
       id: `ceiling:${named?.id ?? `#${i}`}`,

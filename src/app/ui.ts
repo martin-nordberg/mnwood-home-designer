@@ -57,6 +57,7 @@ export interface Drawing {
   stair: StairShape | "outdoor";
   turn: "left" | "right";
   roof: RoofStyle;
+  roofPart: "roof" | "gable" | "shed" | "hip" | "chimney";
   /** The next door or window's width, if it isn't the usual one. */
   width?: number;
 }
@@ -193,6 +194,7 @@ export function createUiState(): UiState {
     stair: "straight",
     turn: "left",
     roof: "gable",
+    roofPart: "roof",
   });
   const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);

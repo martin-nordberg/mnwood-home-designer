@@ -3,9 +3,14 @@
  * where no other roof is higher, and the valleys where two roofs meet [ROOF-03].
  */
 
+import type { RoofResult } from "../geometry/roofs/roof.ts";
 import type { P3, RoofFace } from "../geometry/roofs/solve.ts";
-import type { RoofPlan } from "./roofs.ts";
 import { inPolygon, type P2 } from "./wallGraph.ts";
+
+/** A roof, or a dormer on one. */
+export interface Surface {
+  result: RoofResult;
+}
 
 export type Line = readonly [P2, P2];
 
@@ -17,9 +22,9 @@ interface Plane {
   loops: P2[][];
 }
 
-const planes = new WeakMap<RoofPlan, Plane[]>();
+const planes = new WeakMap<Surface, Plane[]>();
 
-function planesOf(r: RoofPlan): Plane[] {
+function planesOf(r: Surface): Plane[] {
   const hit = planes.get(r);
   if (hit) return hit;
   const out = r.result.ok ? r.result.roof.faces.flatMap((f) => plane(f) ?? []) : [];
@@ -54,7 +59,7 @@ const within = (p: P2, loops: readonly P2[][]) =>
 const height = (s: Plane, p: P2) => s.a + s.b * p[0] + s.c * p[1];
 
 /** How high the top of a roof is over a point, if it's over it. */
-export function roofHeight(r: RoofPlan, p: P2): number | undefined {
+export function roofHeight(r: Surface, p: P2): number | undefined {
   const at = planesOf(r).filter((s) => within(p, s.loops));
   return at.length ? Math.max(...at.map((s) => height(s, p))) : undefined;
 }
@@ -104,7 +109,7 @@ export const clipLine = (line: Line, loops: readonly P2[][]): Line[] =>
   parts(line, crossings(line, loops), (p) => within(p, loops));
 
 /** The parts of a line on a roof that no other roof hides from above. */
-function seen(line: readonly [P3, P3], others: readonly RoofPlan[]): Line[] {
+function seen(line: readonly [P3, P3], others: readonly Surface[]): Line[] {
   const flat: Line = [
     [line[0][0], line[0][1]],
     [line[1][0], line[1][1]],
@@ -125,7 +130,7 @@ function seen(line: readonly [P3, P3], others: readonly RoofPlan[]): Line[] {
 }
 
 /** Where the surfaces of two roofs cross, unless that's under a third one. */
-function valleys(r: RoofPlan, s: RoofPlan, others: readonly RoofPlan[]): Line[] {
+function valleys(r: Surface, s: Surface, others: readonly Surface[]): Line[] {
   const out: Line[] = [];
   for (const f of planesOf(r))
     for (const g of planesOf(s)) {
@@ -151,7 +156,7 @@ export interface RoofLines {
   folds: Line[];
 }
 
-export function roofLines(r: RoofPlan, all: readonly RoofPlan[]): RoofLines {
+export function roofLines(r: Surface, all: readonly Surface[]): RoofLines {
   if (!r.result.ok) return { eaves: [], folds: [] };
   const others = all.filter((o) => o !== r && o.result.ok);
   const sides = new Map<string, { line: [P3, P3]; faces: number }>();

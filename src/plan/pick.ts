@@ -3,6 +3,7 @@
  * tolerance makes thin things easy to hit with a pen.
  */
 
+import { type ChimneyPlan, inChimney } from "../derive/chimneys.ts";
 import type { Dim } from "../derive/dimensions.ts";
 import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
@@ -24,7 +25,7 @@ import type {
 } from "../model/types.ts";
 import { dimMiddle, labelBox, labelKey, manualLine, noteBox, roomLabel } from "./labels.ts";
 import { pathData, polygonOps } from "./primitives.ts";
-import { type RoofHit, roofAt, roofEdgeAt } from "./roofShapes.ts";
+import { dormerNear, type RoofHit, roofAt, roofEdgeAt } from "./roofShapes.ts";
 
 export type PlanItem =
   | { kind: "opening"; id: OpeningId }
@@ -101,6 +102,7 @@ export interface PickOptions {
   stairs?: readonly StairPlan[];
   wells?: readonly StairPlan[];
   roofs?: readonly RoofPlan[];
+  chimneys?: readonly ChimneyPlan[];
   /** Working on roofs, they come first. */
   roofFirst?: boolean;
   /** This one's edges can be picked. */
@@ -111,8 +113,21 @@ export function pickPlan(
   level: Level,
   p: P2,
   tolerance: number,
-  { dims = [], text = 0, manual = false, roofs = [], roofFirst, roof, ...stairs }: PickOptions = {},
+  {
+    dims = [],
+    text = 0,
+    manual = false,
+    roofs = [],
+    chimneys = [],
+    roofFirst,
+    roof,
+    ...stairs
+  }: PickOptions = {},
 ): PlanItem | undefined {
+  const chimney = inChimney(p, chimneys);
+  if (chimney) return { kind: "chimney", id: chimney.id, level: chimney.chimney.from };
+  const dormer = dormerNear(roofs, p, tolerance, roofFirst || roof !== undefined);
+  if (dormer) return dormer;
   if (roofFirst) return roofEdgeAt(roofs, p, tolerance, true) ?? roofAt(roofs, p);
   for (const [id, n] of Object.entries(level.notes)) {
     const { width, height } = noteBox(n, text);
@@ -254,6 +269,8 @@ export function itemPoints(level: Level, item: PlanItem, dims: readonly Dim[]): 
     case "stair":
     case "roof":
     case "roofEdge":
+    case "dormer":
+    case "chimney":
       return [];
     case "item": {
       const i = level.items[item.id];

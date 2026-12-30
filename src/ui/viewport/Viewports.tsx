@@ -112,6 +112,13 @@ export function Viewports() {
           for (const e of plan?.edges ?? []) box.expandByPoint(new Vector3(e.a[0], e.a[1], 0));
           continue;
         }
+        if ((s.kind === "dormer" || s.kind === "chimney") && s.building === buildingId) {
+          const { roofs, chimneys } = roofsHere(session);
+          const all = s.kind === "dormer" ? roofs.flatMap((r) => r.dormers) : chimneys;
+          for (const [x, y] of all.find((o) => o.id === s.id)?.outline ?? [])
+            box.expandByPoint(new Vector3(x, y, 0));
+          continue;
+        }
         if (s.kind === "stair" && s.building === buildingId) {
           const { stairs = [], wells = [] } = stairsHere(session);
           const plan = [...stairs, ...wells].find((x) => x.id === s.id);
@@ -206,13 +213,16 @@ export function Viewports() {
       // A stair shows on two levels: stay on the one that's shown.
       const { buildingId, levelId } = place();
       const shown =
-        item?.kind === "stair" &&
-        item.building === buildingId &&
-        [stairsHere(session)].some(({ stairs = [], wells = [] }) =>
-          [...stairs, ...wells].some(
-            (s) => s.id === item.id && (s.from === levelId || s.to === levelId),
-          ),
-        );
+        (item?.kind === "chimney" &&
+          item.building === buildingId &&
+          roofsHere(session).chimneys.some((c) => c.id === item.id)) ||
+        (item?.kind === "stair" &&
+          item.building === buildingId &&
+          [stairsHere(session)].some(({ stairs = [], wells = [] }) =>
+            [...stairs, ...wells].some(
+              (s) => s.id === item.id && (s.from === levelId || s.to === levelId),
+            ),
+          ));
       if (item && "level" in item && !shown) ui.choose(item.building, item.level);
     };
     let ctrl = false;
@@ -368,6 +378,7 @@ export function Viewports() {
           full,
           ...stairsHere(session),
           roofs: roofsHere(session).roofs,
+          chimneys: roofsHere(session).chimneys,
         });
         const at = {
           x: width / 2 - center.x / unitsPerPx,

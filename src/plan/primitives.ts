@@ -7,6 +7,7 @@
  * their old objects, so only what changed is drawn again.
  */
 
+import type { ChimneyPlan } from "../derive/chimneys.ts";
 import { type Dim, levelDims } from "../derive/dimensions.ts";
 import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
@@ -21,7 +22,7 @@ import type { ItemColor, Level, WallKind } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
 import { dimLines, dimMiddle, itemLabel, manualLine, roomLabel } from "./labels.ts";
 import { openingShapes } from "./openingShapes.ts";
-import { roofPrims } from "./roofShapes.ts";
+import { chimneyPrims, roofPrims } from "./roofShapes.ts";
 import { stairPrims } from "./stairShapes.ts";
 
 export type PathOp =
@@ -159,6 +160,7 @@ export interface PlanOptions {
   stairs?: readonly StairPlan[];
   wells?: readonly StairPlan[];
   roofs?: readonly RoofPlan[];
+  chimneys?: readonly ChimneyPlan[];
   /** Roofs with their ridges and pitches, while they're worked on. */
   roofDetail?: boolean;
 }
@@ -268,6 +270,7 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
         kind: "path",
         d: pathData(ops),
       });
+  out.push(...chimneyPrims(options.chimneys ?? [], prefix));
   out.push(...roofPrims(options.roofs ?? [], !!options.roofDetail, text, prefix));
   if (dims) {
     for (const d of levelDims(level, full)) out.push(...dimPrimitives(d, d.key, text / 13, prefix));

@@ -9,6 +9,7 @@ import { ownWalls } from "../commands/clip.ts";
 import { changeDim, restoreDims } from "../commands/dims.ts";
 import { updateItem } from "../commands/items.ts";
 import { addLevel, duplicateLevel, moveLevel } from "../commands/levels.ts";
+import { deleteChimney, deleteDormer } from "../commands/roofParts.ts";
 import { deleteRoof, updateRoof, updateRoofEdge } from "../commands/roofs.ts";
 import { updateRoom } from "../commands/roomEdits.ts";
 import { deleteStairs } from "../commands/stairs.ts";
@@ -373,6 +374,10 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       }
       if (one?.kind === "roof")
         return report(store.dispatch(deleteRoof, { building: one.building, id: one.id }));
+      if (one?.kind === "dormer")
+        return report(store.dispatch(deleteDormer, { building: one.building, id: one.id }));
+      if (one?.kind === "chimney")
+        return report(store.dispatch(deleteChimney, { building: one.building, id: one.id }));
       if (one?.kind === "roofEdge") {
         const [id, edge] = one.id.split("/") as [string, string];
         return report(store.dispatch(updateRoofEdge, { building: one.building, id, edge }));
@@ -446,6 +451,8 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
             "stair",
             "roof",
             "roofEdge",
+            "dormer",
+            "chimney",
             "tracing",
           ].includes(s.kind),
         ),

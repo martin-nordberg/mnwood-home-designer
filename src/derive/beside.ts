@@ -1,7 +1,9 @@
 /** What a level gets from the rest of its building, and results remembered by both. */
 
+import { floorHeights } from "../model/levels.ts";
 import type { Building, Level, LevelId } from "../model/types.ts";
-import { levelRoofs, type RoofPlan } from "./roofs.ts";
+import type { ChimneyPlan } from "./chimneys.ts";
+import { chimneysOn, levelRoofs, type RoofPlan } from "./roofs.ts";
 import { levelStairs, type StairPlan } from "./stairs.ts";
 
 export interface Beside {
@@ -13,6 +15,11 @@ export interface Beside {
   /** The roofs that stand on it, and those that its walls and ceilings reach. */
   roofs?: readonly RoofPlan[];
   covers?: readonly RoofPlan[];
+  chimneys?: readonly ChimneyPlan[];
+  /** The foot of the level above, over this one's floor. */
+  next?: number;
+  /** This level's floor, above the building's zero. */
+  floor?: number;
 }
 
 export function besideLevel(b: Building, id: LevelId): Beside {
@@ -26,7 +33,19 @@ export function besideLevel(b: Building, id: LevelId): Beside {
     below: level(at - 1).level,
     ...levelStairs(b, id),
     ...levelRoofs(b, id),
+    ...chimneyPart(b, id),
   };
+}
+
+/** Only where there are chimneys, so that nothing else is made anew when heights change. */
+function chimneyPart(b: Building, id: LevelId): Partial<Beside> {
+  const chimneys = chimneysOn(b, id);
+  if (!chimneys.length) return {};
+  const floors = floorHeights(b);
+  const up = b.levelOrder[b.levelOrder.indexOf(id) + 1] as LevelId;
+  const above = b.levels[up];
+  const next = above && (floors.get(up) as number) - above.floorThickness;
+  return { chimneys, floor: floors.get(id) as number, ...(above ? { next: next as number } : {}) };
 }
 
 /** Lists are made anew every time: what's in them counts. */

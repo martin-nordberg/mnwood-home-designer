@@ -55,10 +55,25 @@ function follow(b: Building, now: Building, was: Building): void {
     const moved = rekey(roof, plan.edges, next.edges);
     for (const d of Object.values(b.dormers)) {
       const to = d.roof === id ? moved.get(d.edge) : undefined;
-      if (to !== undefined && to !== d.edge) d.edge = to;
+      if (to === undefined) continue;
+      // Like an opening, it stays as far from the nearer end as it was.
+      const [old, edge] = [plan.edges, next.edges].map((list, i) =>
+        list.find((e) => e.keys.includes(i ? to : d.edge)),
+      );
+      if (old && edge) {
+        const by = long(edge) - long(old);
+        if (Math.abs(by) > 1e-6 && d.along > long(old) / 2 - 1) d.along += near(d.along, old, by);
+      }
+      if (to !== d.edge) d.edge = to;
     }
   }
 }
+
+const long = (e: RegionEdge) => Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
+
+/** One in the middle stays there. */
+const near = (along: number, e: RegionEdge, by: number) =>
+  Math.abs(along - long(e) / 2) < 1 ? by / 2 : by;
 
 const wallOf = (key: string) => key.split(":")[0] as string;
 
