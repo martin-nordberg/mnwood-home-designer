@@ -39,7 +39,10 @@ const DRAWING: { title: string; rows: [string, string][] }[] = [
   {
     title: "Changing the plan",
     rows: [
-      ["Drag a wall", "Its neighbors follow; with Ctrl only that wall moves"],
+      [
+        "Drag a wall",
+        "Its neighbors follow, and outer walls above and below; with Ctrl only that wall moves",
+      ],
       ["Type while dragging", "Exactly how far, in inches"],
       ["X on a door or window", "Hinge side; Shift+X the way it swings"],
       ["R on a size rectangle", "A quarter turn; Shift+R the other way"],

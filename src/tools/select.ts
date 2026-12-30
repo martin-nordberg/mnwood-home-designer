@@ -6,7 +6,7 @@
 
 import { createSignal } from "solid-js";
 import { type SelItem, selKey } from "../app/selection.ts";
-import type { Session } from "../app/session.ts";
+import { type Session, underlayLevel } from "../app/session.ts";
 import { updateItem } from "../commands/items.ts";
 import { moveWall } from "../commands/moveWall.ts";
 import { setDim } from "../commands/setDim.ts";
@@ -331,9 +331,10 @@ export function selectTool(session: Session): Tool {
       d.guide = q;
     };
     for (const x of Object.values(d.base.nodes)) consider([x.x, x.y]);
-    // Its faces with the same faces of walls alongside, which can be thicker.
+    // Its faces with the same faces of walls alongside, which can be thicker, or underneath.
     const mine = wallFaces(wall);
-    for (const s of levelGraph(d.base).segments) {
+    const under = underlayLevel(session.place(), session.ui.underlay());
+    for (const s of [d.base, under].flatMap((l) => (l ? levelGraph(l).segments : []))) {
       const { u } = against(s.to, s.from, s.to);
       if (s.wall === d.id || Math.abs(u[0] * d.n[0] + u[1] * d.n[1]) > 0.001) continue;
       const same = u[0] * d.n[1] - u[1] * d.n[0] > 0;

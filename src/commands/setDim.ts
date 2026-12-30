@@ -49,7 +49,7 @@ export const setDim = defineCommand<
     if (id === undefined) return NO_LEVEL;
     const u = direction(was, was.walls[id] as Wall);
     const d = by * (axis[1] * u[0] - axis[0] * u[1]);
-    if (Math.abs(shift(level, id, d, false, ctx) - d) > 1e-9) return NO_ROOM;
+    if (Math.abs(shift(draft, a, id, d, false, ctx) - d) > 1e-9) return NO_ROOM;
     settle(level, was, ctx);
   },
 });

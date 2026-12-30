@@ -120,7 +120,10 @@ test("plans and views are saved as PNG [OUT-01, OUT-02]", async ({ page }) => {
   await page.getByRole("menuitem", { name: "File" }).click();
   await page.getByRole("menuitem", { name: "Save view as PNG…" }).click();
   await saved("Sample house - Iso.png");
-  await expect.poll(async () => (await picture(page)).size[0]).toBeGreaterThanOrEqual(2399);
+  // Until it's all there, it can't be read.
+  await expect
+    .poll(async () => (await picture(page).catch(() => undefined))?.size[0] ?? 0)
+    .toBeGreaterThanOrEqual(2399);
   const iso = await picture(page);
   expect(iso.ink).toBeGreaterThan(800);
   expect(iso.ink).toBeLessThan(7000);
