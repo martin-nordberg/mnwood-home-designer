@@ -31,6 +31,7 @@ import { itemPoints, type PlanItem, pickPlan, stairParts } from "../../plan/pick
 import { canvasPicture, svgPicture } from "../../plan/picture.tsx";
 import { levelPrimitives } from "../../plan/primitives.ts";
 import { tracingCorners } from "../../plan/tracing.ts";
+import { Figure } from "../../render/figure.ts";
 import { House, type HouseItem } from "../../render/house.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
@@ -96,9 +97,12 @@ export function Viewports() {
   const [views, setViews] = createSignal<ViewInfo[]>([]);
   const [active, setActive] = createSignal(0);
   const [projections, setProjections] = createSignal<Projection[]>([], { ownedWrite: true });
-  const [live, setLive] = createSignal<{ r: Renderer; house: House } | undefined>(undefined, {
-    ownedWrite: true,
-  });
+  const [live, setLive] = createSignal<{ r: Renderer; house: House; figure: Figure } | undefined>(
+    undefined,
+    {
+      ownedWrite: true,
+    },
+  );
   /** The viewport one walks in. */
   const [walkIn, setWalkIn] = createSignal<number | undefined>(undefined, { ownedWrite: true });
   let container: HTMLDivElement | undefined;
@@ -122,7 +126,8 @@ export function Viewports() {
       () => r.requestRender(),
     );
     house.sync(place().variant);
-    r.world.add(house.group);
+    const figure = new Figure();
+    r.world.add(house.group, figure.group);
     const orEmpty = (box: Box3) => (box.isEmpty() ? EMPTY_BOUNDS.clone() : box);
     // Measured once per variant: every frame's camera asks for it.
     let boundsFor: unknown;
@@ -143,6 +148,7 @@ export function Viewports() {
     };
     /** What a view shows of the house. */
     const cut = (vp: Viewport) => {
+      figure.face(r.basisOf(vp).dir);
       if (vp.eye) return house.cut({ whole: true });
       const { building, buildingId, levelId } = place();
       const side = isElevation(vp.kind);
@@ -260,6 +266,35 @@ export function Viewports() {
       return hits.find(
         ({ point }) => vp.eye || !on || !line || intoSection(line, [point.x, point.y]) >= 0,
       );
+    };
+
+    /** The figure, if nothing stands before it [FIX-08]. */
+    const onFigure = (vp: Viewport, x: number, y: number) => {
+      if (!ui.figure() || vp.kind === "plan") return false;
+      const wall = hitAt(vp, x, y)?.distance ?? Number.POSITIVE_INFINITY;
+      const hit = r.raycast(x, y, [figure.mesh])?.hits[0];
+      return !!hit && hit.distance < wall;
+    };
+    const dragFigure = (vp: Viewport, x: number, y: number) => {
+      const from = ui.figure();
+      if (!from) return;
+      if (isElevation(vp.kind)) {
+        const { right } = r.basisOf(vp);
+        const p = r.worldAt(vp, x, y);
+        const by = (p.x - from[0]) * right.x + (p.y - from[1]) * right.y;
+        ui.setFigure([from[0] + right.x * by, from[1] + right.y * by, from[2]]);
+        return;
+      }
+      // Onto the floor or the ground that's under the pointer.
+      const hit = hitAt(vp, x, y);
+      const up = hit?.face?.normal.clone().transformDirection(hit.object.matrixWorld).z ?? 0;
+      if (hit && up > 0.9) return ui.setFigure([hit.point.x, hit.point.y, hit.point.z]);
+      if (hit) return;
+      const [p, d] = [r.worldAt(vp, x, y), r.rayDir(vp, x, y)];
+      const z = groundOf(place().variant);
+      if (Math.abs(d.z) < 0.02) return;
+      p.addScaledVector(d, (z - p.z) / d.z);
+      ui.setFigure([p.x, p.y, z]);
     };
 
     // ---- Walking [VIEW-06, VIEW-12]
@@ -466,6 +501,9 @@ export function Viewports() {
         type: e.pointerType,
       };
     };
+    /** The view that the figure is being dragged in. */
+    let carrying: Viewport | undefined;
+    let carried = false;
     /** Where a drag that looks around has got to. */
     let looking: { x: number; y: number } | undefined;
     /** The elevation that a press on a door or window began in. */
@@ -509,11 +547,16 @@ export function Viewports() {
           const quiet = vp?.eye ? hit?.kind !== "opening" : plan && !tools.tool().highlights;
           ui.setHover(quiet ? undefined : hit);
           if (!e || x === undefined || y === undefined) return;
+          r.canvas.style.cursor = vp && onFigure(vp, x, y) ? "grab" : "";
           const p = toolPointer(x, y, e);
           if (p) tools.hover(p, page(e));
         },
         onLeftDown: (x, y, e) => {
           const vp = r.viewportAt(x, y);
+          if (vp && onFigure(vp, x, y)) {
+            carrying = vp;
+            return;
+          }
           if (vp?.eye) {
             looking = { x, y };
             return;
@@ -530,6 +573,7 @@ export function Viewports() {
           if (p) tools.down(p);
         },
         onLeftDrag: (x, y, e, navigating) => {
+          if (carrying) return dragFigure(carrying, x, y);
           if (looking) {
             if (!navigating) walker.look(x - looking.x, y - looking.y);
             looking = { x, y };
@@ -545,6 +589,11 @@ export function Viewports() {
           if (p) tools.hover(p, page(e));
         },
         onLeftUp: (x, y, e, click) => {
+          if (carrying) {
+            carrying = undefined;
+            carried = click; // it isn't a click on what's behind
+            return;
+          }
           if (looking) {
             looking = undefined;
             const vp = r.viewportAt(x, y);
@@ -559,6 +608,7 @@ export function Viewports() {
           if (p) tools.up(p, click);
         },
         onLeftCancel: () => {
+          carrying = undefined;
           looking = undefined;
           press = undefined;
           facing = undefined;
@@ -566,6 +616,10 @@ export function Viewports() {
           tools.cancel();
         },
         onSelect: (hit, x, y, e) => {
+          if (carried) {
+            carried = false;
+            return;
+          }
           const vp = r.viewportAt(x, y);
           if (vp?.kind === "plan" || vp?.eye) return; // the tools' business
           if (e.shiftKey || e.ctrlKey || e.metaKey) return hit && selection.toggle(hit);
@@ -702,12 +756,14 @@ export function Viewports() {
         up: b.up.toArray(),
         dir: b.dir.toArray(),
       };
-      const lines = await linesOf({ parts, view });
+      figure.face(b.dir);
+      const person = figure.part();
+      const lines = await linesOf({ parts: person ? [...parts, person] : parts, view });
       // From the building's own zero.
       const [x, z] = [(at?.x ?? 0) * b.right.x + (at?.y ?? 0) * b.right.y, at?.floorZ ?? 0];
       return lines.map((v, i) => v - (i % 2 ? z : x));
     };
-    setLive({ r, house });
+    setLive({ r, house, figure });
     if (new URLSearchParams(location.search).has("e2e"))
       (window as unknown as { __mnhd: unknown }).__mnhd = { renderer: r, session, house };
     return () => {
@@ -726,6 +782,7 @@ export function Viewports() {
       ui.setCursor(undefined);
       setLive(undefined);
       house.dispose();
+      figure.dispose();
       r.dispose();
     };
   });
@@ -774,6 +831,14 @@ export function Viewports() {
     ({ on, live: l }) => {
       if (l && on) walks?.begin();
       else walks?.end();
+    },
+  );
+  createEffect(
+    () => ({ live: live(), at: ui.figure() }),
+    ({ live: l, at }) => {
+      if (!l) return;
+      l.figure.put(at && { x: at[0], y: at[1], z: at[2] });
+      l.r.requestRender();
     },
   );
   // Another building has its own coordinates, so its plan starts in the middle.

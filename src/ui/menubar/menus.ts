@@ -82,6 +82,7 @@ export const MENUS: MenuDef[] = [
       "view.roofs",
       "view.saved",
       "view.section",
+      "view.figure",
       "view.dollhouse",
       "view.facingWalls",
       "view.oneBuilding",

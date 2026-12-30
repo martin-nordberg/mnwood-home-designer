@@ -68,3 +68,44 @@ test("a window moves and grows in the front view, and a dollhouse has no roof [V
   );
   await expect(page.locator(".viewport-label")).toHaveText("Iso");
 });
+
+test("a human figure stands by the door, and is dragged along [FIX-08]", async ({ page }) => {
+  await openPlan(page, "&demo=house");
+  await page.keyboard.press("f");
+  await page.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Human figure" }).click();
+  const where = () =>
+    page.evaluate(() => {
+      const { session, renderer, house } = (
+        window as unknown as {
+          __mnhd: {
+            session: { ui: { figure(): [number, number, number] | undefined } };
+            house: { settled: boolean };
+            renderer: {
+              bounds(): { min: { clone(): { set(...p: number[]): unknown } } };
+              getViewports(): unknown[];
+              toScreen(vp: unknown, p: unknown): { x: number; y: number };
+            };
+          };
+        }
+      ).__mnhd;
+      const at = session.ui.figure();
+      if (!at || !house.settled) return undefined;
+      const p = renderer
+        .bounds()
+        .min.clone()
+        .set(at[0], at[1], at[2] + 48);
+      return { x: at[0], screen: renderer.toScreen(renderer.getViewports()[0], p) };
+    });
+  await expect.poll(where).toBeTruthy();
+  await page.waitForTimeout(300); // the view has turned to the front
+  const before = await where();
+  const box = await page.locator(".viewport-canvas").boundingBox();
+  if (!before || !box) throw new Error("no figure");
+  const [x, y] = [box.x + before.screen.x, box.y + before.screen.y];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await where())?.x).toBeGreaterThan(before.x + 20);
+});

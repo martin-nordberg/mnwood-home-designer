@@ -113,6 +113,8 @@ export interface SavedView {
   dollhouse: { above: boolean; walls: boolean };
   oneBuilding: boolean;
   section?: SectionLine;
+  /** Where the human figure stood [FIX-08]. */
+  figure?: [number, number, number];
 }
 
 export interface Site {

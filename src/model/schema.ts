@@ -269,6 +269,7 @@ const savedView = v.object({
   dollhouse: v.object({ above: v.boolean(), walls: v.boolean() }),
   oneBuilding: v.boolean(),
   section: v.optional(v.object({ a: point, b: point })),
+  figure: v.optional(v.tuple([num, num, num])),
 });
 
 const variant = v.pipe(

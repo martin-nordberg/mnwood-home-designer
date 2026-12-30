@@ -31,6 +31,7 @@ import {
 import { deleteItems } from "../commands/walls.ts";
 import { newId } from "../model/ids.ts";
 import type { Building, BuildingKind } from "../model/types.ts";
+import { figureSpot } from "./figure.ts";
 import { chooseImage } from "./images.ts";
 import { selKey } from "./selection.ts";
 import type { Session } from "./session.ts";
@@ -171,6 +172,11 @@ const DEFS: Def[] = [
     label: "Cut at the section",
     shortcut: "Shift+S",
     hint: "Turn the section off, or on again",
+  },
+  {
+    id: "view.figure",
+    label: "Human figure",
+    hint: "Someone 5′ 8″ tall, for scale. Drag them in an elevation or in 3-D",
   },
   { id: "view.saved", label: "Saved views…", hint: "Keep this view, or go back to one" },
   {
@@ -564,6 +570,11 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
     if (on && !three && prefs.current().layout.viewports === "single")
       ui.viewRequests.emit({ kind: "view", view: "iso" });
   };
+  bind("view.figure", {
+    run: () =>
+      ui.setFigure(ui.figure() ? undefined : figureSpot(place().variant, place().building)),
+    checked: () => !!ui.figure(),
+  });
   bind("view.section", {
     run: () => ui.setSection({ on: !ui.section().on }),
     checked: () => ui.section().on,

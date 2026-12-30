@@ -291,7 +291,16 @@ export class Renderer {
       const fit = fitFrame(this.bounds(), viewBasis("iso"), vp.rect.width, vp.rect.height);
       vp.own = wasStandard || vp.kind === "free" ? fit : vp.own;
     }
+    const drafted = (v: Viewport) => isStandard(v.kind) && v.kind !== "plan";
+    const alone = !this.viewports.some(drafted);
     vp.kind = kind;
+    // Nothing on screen has the elevations' frame, so it may be from before the house was drawn.
+    if (drafted(vp) && alone) {
+      const { width, height } = vp.rect;
+      const box = isElevation(kind) ? this.sideBounds() : this.bounds();
+      const f = fitFrame(box, viewBasis(kind, this.turn), width, height);
+      this.shared = { center: f.center, unitsPerPx: f.unitsPerPx };
+    }
     if (!animate || from.angleTo(to) < 1e-6) {
       vp.q.copy(to);
       this.viewsChanged();

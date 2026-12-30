@@ -171,6 +171,9 @@ export interface UiState {
   /** The cut that every view but the plan is seen with [VIEW-09]. */
   section: Accessor<Section>;
   setSection(change: Partial<Section>): void;
+  /** Where the human figure stands in the site [FIX-08]. */
+  figure: Accessor<readonly [number, number, number] | undefined>;
+  setFigure(at: readonly [number, number, number] | undefined): void;
   /** The light theme is showing, whether chosen or because the computer uses it [UI-02]. */
   lightTheme: Accessor<boolean>;
   setLightTheme(v: boolean): void;
@@ -230,6 +233,9 @@ export function createUiState(): UiState {
   const [roofsShown, setRoofsShown] = createSignal(true);
   const [dollhouse, setDollhouse] = createSignal({ above: false, walls: false });
   const [oneBuilding, setOneBuilding] = createSignal(false);
+  const [figure, setFigure] = createSignal<readonly [number, number, number] | undefined>(
+    undefined,
+  );
   const [section, setSection] = createSignal<Section>({ on: false });
   const [lightTheme, setLightTheme] = createSignal(false);
   const [prompt, setPrompt] = createSignal("");
@@ -252,6 +258,8 @@ export function createUiState(): UiState {
     setDollhouse: (c) => setDollhouse((d) => ({ ...d, ...c })),
     oneBuilding,
     setOneBuilding: (v) => setOneBuilding(v),
+    figure,
+    setFigure: (at) => setFigure(() => at),
     section,
     setSection: (c) => setSection((s) => ({ ...s, ...c })),
     setRoofsShown: (on) => setRoofsShown(on),

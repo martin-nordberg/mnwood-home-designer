@@ -13,7 +13,7 @@ import type { P2 } from "../derive/wallGraph.ts";
 import { heightAt, type Sheet, walkGrid } from "../flow/grid.ts";
 import { findRoute, type Route, type Spot, spotNear, walk } from "../flow/route.ts";
 import { floorHeights } from "../model/levels.ts";
-import type { BuildingId, LevelId, OpeningId, Variant } from "../model/types.ts";
+import type { BuildingId, Level, LevelId, OpeningId, Variant } from "../model/types.ts";
 import type { Session } from "./session.ts";
 
 /** 5′ 6″. */
@@ -66,6 +66,17 @@ export interface Walker {
   tick(ms: number): boolean;
   /** How far doors are open, by `building/level/opening`. */
   doors(): ReadonlyMap<string, number>;
+}
+
+/** The outside door that's most likely the front one, and the way out through it. */
+export function frontDoor(level: Level): { at: P2; out: P2 } | undefined {
+  const all = Object.values(level.openings).flatMap((o) => {
+    const [w, out] = [openingAxes(level, o), outward(level, o)];
+    if (isWindow(o.type) || !w || !out || o.sill > 0) return [];
+    const rank = (o.type === "garage" ? 4 : o.type === "slidingGlass" ? 2 : 0) + (out[1] + 1);
+    return [{ at: onWall(w, o.at, (w.left + w.right) / 2), out, rank }];
+  });
+  return all.sort((a, b) => a.rank - b.rank)[0];
 }
 
 export function createWalker(session: Session): Walker {
@@ -145,21 +156,12 @@ export function createWalker(session: Session): Walker {
     const z = b.place.floorZ + (floorHeights(b).get(levelId) ?? 0);
     const turn = (b.place.angle * Math.PI) / 180;
     if (levelId === b.firstFloor) {
-      const outside = Object.values(level.openings).flatMap((o) => {
-        const [w, out] = [openingAxes(level, o), outward(level, o)];
-        if (isWindow(o.type) || !w || !out || o.sill > 0) return [];
-        const [x, y] = onWall(w, o.at, (w.left + w.right) / 2);
-        // A front door, on the front.
-        const rank = (o.type === "garage" ? 4 : o.type === "slidingGlass" ? 2 : 0) + (out[1] + 1);
-        return [{ p: [x - out[0] * 54, y - out[1] * 54] as P2, out, rank }];
-      });
-      const best = outside.sort((a, c) => a.rank - c.rank)[0];
-      if (best)
-        return {
-          p: toSite(b.place, best.p),
-          z,
-          yaw: Math.atan2(-best.out[1], -best.out[0]) + turn,
-        };
+      const door = frontDoor(level);
+      if (door) {
+        const { at, out } = door;
+        const p = toSite(b.place, [at[0] - out[0] * 54, at[1] - out[1] * 54]);
+        return { p, z, yaw: Math.atan2(-out[1], -out[0]) + turn };
+      }
     }
     const largest = [...roomAreas(level).values()].sort((a, c) => c.area - a.area)[0];
     if (!largest) return undefined;
