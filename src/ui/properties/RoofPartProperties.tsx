@@ -12,8 +12,8 @@ import {
   DORMER_TYPES,
   type Dormer,
   type Grille,
-  WINDOW_TYPES,
-  type WindowType,
+  SASH_TYPES,
+  type SashType,
 } from "../../model/types.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Choice, NumberField, Row, Section, useEdit } from "./fields.tsx";
@@ -111,11 +111,11 @@ export function DormerProperties(props: { item: Extract<SelItem, { kind: "dormer
                   <Choice
                     label="Window type"
                     value={d().windows.type}
-                    options={WINDOW_TYPES.map((value) => ({
+                    options={SASH_TYPES.map((value) => ({
                       value,
                       label: openingKind(value).name,
                     }))}
-                    onChange={(type: WindowType) => edit.run(updateDormer, windows({ type }))}
+                    onChange={(type: SashType) => edit.run(updateDormer, windows({ type }))}
                   />
                 </Row>
                 <Row label="Grille">

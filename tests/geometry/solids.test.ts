@@ -178,9 +178,16 @@ describe("doors and windows [OPEN-01]", () => {
         expect(Math.abs(m.positions[i] as number)).toBeLessThanOrEqual(24 + 3.25);
         expect(Math.abs(m.positions[i + 1] as number)).toBeLessThanOrEqual(3.5 + 0.75);
       }
-      const seeThrough = !["hinged", "double", "pocket", "bifold", "garage", "cased"].includes(
-        type,
-      );
+      // The glass of a bay is in its own walls.
+      const seeThrough = ![
+        "hinged",
+        "double",
+        "pocket",
+        "bifold",
+        "garage",
+        "cased",
+        "bay",
+      ].includes(type);
       expect(!!glass).toBe(seeThrough);
     }
   });

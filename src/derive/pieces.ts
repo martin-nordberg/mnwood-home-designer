@@ -12,6 +12,7 @@ import { headRise } from "../data/openingStyles.ts";
 import { isWindow } from "../data/openings.ts";
 import type { Prism, RoofBody, SolidSpec } from "../geometry/solids.ts";
 import type { Level, Opening, Room, Wall } from "../model/types.ts";
+import { bayParts, bayPlace } from "./bay.ts";
 import { type Beside, remember } from "./beside.ts";
 import { archRise, ceilingHeight, hasFloorAbove, longWay } from "./ceilings.ts";
 import { levelGraph, roomAreas } from "./levelGraph.ts";
@@ -405,6 +406,22 @@ function* openings(level: Level): Generator<Piece> {
       spec: solid,
       colors: [SURFACES.trim, fillColor(o, wall)],
     });
+    if (o.type === "bay") {
+      const place = bayPlace(w, o);
+      const angle = base.angle + (o.swing === "left" ? 0 : Math.PI);
+      for (const p of bayParts(o, r3(w.left - w.right), level.floorThickness)) {
+        const [x, y] = place([p.at[0], p.at[1]]);
+        yield piece({
+          item: base.item,
+          id: `opening:${id}:${p.part}`,
+          spec: p.spec,
+          at: [x, y, o.sill + p.at[2]],
+          angle: angle + p.angle,
+          colors: p.colors,
+          ...(p.glass ? { glass: true } : {}),
+        });
+      }
+    }
     if (glass)
       yield piece({
         ...base,

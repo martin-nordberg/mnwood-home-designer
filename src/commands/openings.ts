@@ -6,6 +6,7 @@ import {
   LIGHT,
   stylesOf,
   takesGrille,
+  takesHead,
   takesLights,
   usualStyle,
 } from "../data/openingStyles.ts";
@@ -60,6 +61,8 @@ export const updateOpening = defineCommand<
         const sorts = [stylesOf(o.type), stylesOf(change.type)];
         for (const key of ["sidelights", "transom"] as const) delete o[key];
         if (!takesGrille(change.type)) delete o.grille;
+        if (!takesHead(change.type)) delete o.head;
+        if (change.type !== "bay") delete o.bay;
         if (sorts[0] !== sorts[1]) {
           delete o.style;
           const style = usualStyle(change.type);

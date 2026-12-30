@@ -1,6 +1,7 @@
 /** Where doors and windows are in the plan [OPEN-01]. */
 
 import type { Level, Opening, OpeningId, Wall, WallId } from "../model/types.ts";
+import { bayPlace, bayShape } from "./bay.ts";
 import { levelGraph, wallFaces } from "./levelGraph.ts";
 import type { P2, Segment } from "./wallGraph.ts";
 
@@ -45,11 +46,25 @@ export const openingAxes = (level: Level, o: Opening): WallAxes | undefined => {
   return wall && wallAxes(level, wall);
 };
 
-/** The hole it makes in the wall, counter-clockwise. */
+/** The hole it makes in the wall, with all of a bay in front of it, counter-clockwise. */
 export function openingOutline(level: Level, o: Opening): P2[] {
   const w = openingAxes(level, o);
   if (!w) return [];
   const [s, e] = [o.at - o.width / 2, o.at + o.width / 2];
+  if (o.type === "bay") {
+    const place = bayPlace(w, o);
+    const t = w.left - w.right;
+    const [a, b, c, d] = bayShape(o, t).outer;
+    const half = o.width / 2;
+    const hole: P2[] = [
+      [-half, t / 2],
+      [-half, -t / 2],
+      [half, -t / 2],
+      [half, t / 2],
+    ];
+    const [first, ...rest] = hole as [P2, P2, P2, P2];
+    return [...rest, d, c, b, a, first].map(place);
+  }
   return [onWall(w, s, w.right), onWall(w, e, w.right), onWall(w, e, w.left), onWall(w, s, w.left)];
 }
 

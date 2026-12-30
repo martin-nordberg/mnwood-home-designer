@@ -3,7 +3,13 @@
 import { For, Show, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
 import type { Drawing, DrawKind } from "../../app/ui.ts";
-import { GRILLE_NAMES, HEAD_NAMES, stylesOf, takesGrille } from "../../data/openingStyles.ts";
+import {
+  GRILLE_NAMES,
+  HEAD_NAMES,
+  stylesOf,
+  takesGrille,
+  takesHead,
+} from "../../data/openingStyles.ts";
 import { openingKind } from "../../data/openings.ts";
 import { ROOF_STYLES } from "../../data/roofs.ts";
 import { STAIR_NAMES } from "../../data/stairs.ts";
@@ -270,26 +276,28 @@ function OpeningOptions() {
           </select>
         </label>
       </Show>
-      <label class="place-pick">
-        <span>Top</span>
-        <select
-          aria-label="Top"
-          onChange={(e) =>
-            ui.setDrawing({ head: (e.currentTarget.value || undefined) as Opening["head"] })
-          }
-        >
-          <option value="" selected={!ui.drawing().head}>
-            Flat
-          </option>
-          <For each={Object.entries(HEAD_NAMES)}>
-            {([value, name]) => (
-              <option value={value} selected={value === ui.drawing().head}>
-                {name}
-              </option>
-            )}
-          </For>
-        </select>
-      </label>
+      <Show when={takesHead(type())}>
+        <label class="place-pick">
+          <span>Top</span>
+          <select
+            aria-label="Top"
+            onChange={(e) =>
+              ui.setDrawing({ head: (e.currentTarget.value || undefined) as Opening["head"] })
+            }
+          >
+            <option value="" selected={!ui.drawing().head}>
+              Flat
+            </option>
+            <For each={Object.entries(HEAD_NAMES)}>
+              {([value, name]) => (
+                <option value={value} selected={value === ui.drawing().head}>
+                  {name}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+      </Show>
     </div>
   );
 }

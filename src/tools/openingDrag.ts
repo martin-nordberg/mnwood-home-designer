@@ -3,7 +3,8 @@
 import type { Session } from "../app/session.ts";
 import { flipOpening, updateOpening } from "../commands/openings.ts";
 import type { At } from "../commands/walls.ts";
-import { openingKind } from "../data/openings.ts";
+import { BAY, openingKind } from "../data/openings.ts";
+import { bayPlace, bayShape } from "../derive/bay.ts";
 import { clearSpan, onWall, openingAxes, toWall, wallAxes } from "../derive/openings.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, Opening, OpeningId, OpeningType, Wall } from "../model/types.ts";
@@ -26,6 +27,7 @@ export const FLIPS: Record<OpeningType, readonly ("hinge" | "swing")[]> = {
   doubleHung: [],
   fixed: [],
   slider: ["hinge"],
+  bay: ["swing"],
   cased: [],
 };
 
@@ -53,6 +55,12 @@ export function openingHandles(level: Level, o: Opening): Handle[] {
       icon,
     });
   });
+  // The front of a bay.
+  if (o.type === "bay") {
+    const t = w.left - w.right;
+    const y = bayShape(o, t).outer[1][1];
+    out.push({ kind: "handle", at: bayPlace(w, o)([0, y]), offset: [0, 0], icon: "size" });
+  }
   return out;
 }
 
@@ -125,6 +133,32 @@ export function resizeOpening(
         ids: [id],
         change: { width, at: fixed + (k * width) / 2 },
         label: `Resize ${named(o)}`,
+      });
+    },
+  };
+}
+
+/** Drags the front of a bay window in or out [OPEN-08]. */
+export function deepenBay(
+  session: Session,
+  at: At,
+  base: Level,
+  id: OpeningId,
+): Moving | undefined {
+  const o = base.openings[id];
+  const w = o && openingAxes(base, o);
+  if (!o || !w) return undefined;
+  return {
+    move(p) {
+      const left = toWall(w, p.p)[1];
+      const raw = o.swing === "left" ? left - w.left : w.right - left;
+      const step = stepFor(session.store.current().settings.adjustSnap, p.fine);
+      const depth = Math.min(72, Math.max(8, p.shift ? raw : roundTo(raw, step)));
+      session.store.preview(updateOpening, {
+        ...at,
+        ids: [id],
+        change: { bay: { ...(o.bay ?? BAY), depth } },
+        label: "Change depth",
       });
     },
   };

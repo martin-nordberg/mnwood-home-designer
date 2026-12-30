@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { headRise } from "../../src/data/openingStyles.ts";
+import { bayParts } from "../../src/derive/bay.ts";
 import { type Unit, unitSpec } from "../../src/derive/units.ts";
 import type { Kernel } from "../../src/geometry/kernel/interface.ts";
 import { createManifoldKernel } from "../../src/geometry/kernel/manifold.ts";
@@ -96,5 +97,22 @@ describe("styles of doors and windows [OPEN-05, OPEN-06]", () => {
           });
           expect(glass?.prisms.length).toBe(sidelights === "both" ? 3 : 2);
         }
+  });
+});
+
+describe("bay windows in 3-D [OPEN-08]", () => {
+  test("every part is a solid, for any size, angle and seat", () => {
+    for (const angle of [30, 45, 60, 90])
+      for (const depth of [10, 24, 60])
+        for (const width of [48, 96, 144])
+          for (const sill of [0, 18]) {
+            const parts = bayParts({ width, height: 62, sill, bay: { depth, angle } }, 6, 12);
+            expect(parts.map((p) => p.part)).toContain("roof");
+            for (const p of parts) {
+              const m = buildSolid(k, p.spec);
+              expect(m.positions.length).toBeGreaterThan(0);
+              expect(Array.from(m.positions).every(Number.isFinite)).toBe(true);
+            }
+          }
   });
 });

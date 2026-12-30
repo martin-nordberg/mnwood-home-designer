@@ -3,7 +3,8 @@ import { demoHouse } from "../../src/app/demo.ts";
 import { moveWall } from "../../src/commands/moveWall.ts";
 import { type OpeningChange, updateOpening } from "../../src/commands/openings.ts";
 import { deleteItems } from "../../src/commands/walls.ts";
-import { clearSpan, openingFits } from "../../src/derive/openings.ts";
+import { bayShape } from "../../src/derive/bay.ts";
+import { clearSpan, openingFits, openingOutline } from "../../src/derive/openings.ts";
 import { wrapFile } from "../../src/model/factory.ts";
 import { validateFile } from "../../src/model/schema.ts";
 import { OPENING_TYPES, type Opening } from "../../src/model/types.ts";
@@ -277,5 +278,63 @@ describe("styles [OPEN-05, OPEN-06]", () => {
     expect(only(d).style).toBe("paneled");
     change(d, { type: "slidingGlass" });
     expect(only(d).style).toBeUndefined();
+  });
+});
+
+describe("bay windows [OPEN-08]", () => {
+  const bay = () => {
+    const d = room();
+    d.session.ui.setDrawing({ window: "bay", head: "arched" });
+    d.use("window");
+    d.click([10, 0]);
+    return d;
+  };
+
+  test("one goes out from the house, with windows on its three sides", () => {
+    const d = bay();
+    const o = only(d);
+    expect(o).toMatchObject({ type: "bay", width: 96, height: 62, sill: 18, swing: "right" });
+    expect(o).not.toHaveProperty("head");
+    const { outer, inner, windows } = bayShape(o, 6);
+    expect(outer[1][1]).toBeCloseTo(3 + 24);
+    expect(inner[1][1]).toBeCloseTo(3 + 19);
+    expect(windows).toHaveLength(3);
+    // In the plan it's below the front wall.
+    const ys = openingOutline(d.level(), o).map((p) => p[1]);
+    expect(Math.min(...ys)).toBeLessThan(-20);
+    expect(validateFile(wrapFile(d.session.store.current()))).toBeDefined();
+  });
+
+  test("its front drags out, and its sides can be square", () => {
+    const d = bay();
+    d.use("select");
+    d.click([10, -1]);
+    const handle = openingHandles(d.level(), only(d)).at(-1);
+    const [x, y] = (handle as NonNullable<typeof handle>).at;
+    d.drag([x / 12, y / 12], [x / 12, y / 12 - 1]);
+    expect(only(d).bay?.depth).toBeCloseTo(36, 0);
+    d.session.store.dispatch(updateOpening, {
+      ...at(d),
+      ids: Object.keys(d.level().openings),
+      change: { bay: { depth: 24, angle: 90 } },
+    });
+    const { outer } = bayShape(only(d), 6);
+    expect(outer[0][0]).toBeCloseTo(outer[1][0]);
+    // However deep, some of the front is left.
+    const { inner } = bayShape({ width: 60, bay: { depth: 70, angle: 45 } }, 6);
+    expect(inner[2][0] - inner[1][0]).toBeGreaterThan(17);
+    d.undo();
+    d.undo();
+    expect(only(d).bay).toBeUndefined();
+  });
+
+  test("another type leaves nothing of it", () => {
+    const d = bay();
+    const ids = Object.keys(d.level().openings);
+    const set = (change: OpeningChange) =>
+      d.session.store.dispatch(updateOpening, { ...at(d), ids, change });
+    set({ bay: { depth: 30, angle: 60 } });
+    set({ type: "fixed" });
+    expect(only(d)).not.toHaveProperty("bay");
   });
 });

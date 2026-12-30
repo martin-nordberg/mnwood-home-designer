@@ -240,7 +240,7 @@ interface Opening {
   hinge: 'start' | 'end';                // the end of the wall that the hinges or pocket are nearer to
   swing: 'left' | 'right';               // the side it opens toward, looking along the wall
   sidelights?: 'both' | 'hinge' | 'latch'; transom?: true; // within the width and height
-  bay?: { depth: number; angle: number };
+  bay?: { depth: number; angle: number }; // of a bay window; 24 in and 45° if left out
 }
 
 interface CabinetRun {                   // [FIX-01, FIX-12]
@@ -449,7 +449,7 @@ Every piece is evaluated in the worker and cached by a **key** made from its inp
 
 ### 9.1 Openings
 
-Each opening gives the wall a **cutter** (rectangular or arched) and a **unit**: frame, sash or panels, grilles, glass and casing. `derive/units.ts` makes the unit for each style from a few areas of panels, planks or glass that share one arch, so every style works with every top; the names and usual choices are in `data/openingStyles.ts` [OPEN-01 to OPEN-06]. Sidelights and a transom make the opening larger, so that the door keeps its size. A **bay** cuts a wide opening and adds angled wall pieces, windows and a small roof from the same roof solver [OPEN-08].
+Each opening gives the wall a **cutter** (rectangular or arched) and a **unit**: frame, sash or panels, grilles, glass and casing. `derive/units.ts` makes the unit for each style from a few areas of panels, planks or glass that share one arch, so every style works with every top; the names and usual choices are in `data/openingStyles.ts` [OPEN-01 to OPEN-06]. Sidelights and a transom make the opening larger, so that the door keeps its size. A **bay** (`derive/bay.ts`) cuts a wide opening and adds angled wall pieces, a window in each, and a small roof from the same roof solver. It has a seat at its sill, or a floor of its own if the sill is at the floor. A room's area doesn't count it [OPEN-08].
 
 ### 9.2 Floors, ceilings and open spaces
 

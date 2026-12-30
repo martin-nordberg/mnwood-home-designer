@@ -26,10 +26,10 @@ function edges(level: Level): Edge[] {
   for (const o of Object.values(level.openings)) {
     const p = openingOutline(level, o);
     // Its jambs.
-    if (p.length === 4)
+    if (p.length >= 4)
       out.push(
         { a: p[1] as P2, b: p[2] as P2, wall: o.host.wall },
-        { a: p[3] as P2, b: p[0] as P2, wall: o.host.wall },
+        { a: p.at(-1) as P2, b: p[0] as P2, wall: o.host.wall },
       );
   }
   return out;

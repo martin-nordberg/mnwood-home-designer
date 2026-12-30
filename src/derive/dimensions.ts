@@ -5,7 +5,7 @@
 
 import type { Level, OpeningId, WallId } from "../model/types.ts";
 import { levelGraph } from "./levelGraph.ts";
-import { onWall, openingAxes } from "./openings.ts";
+import { onWall, openingAxes, openingOutline } from "./openings.ts";
 import { roomSides, turningPoints } from "./roomSides.ts";
 import type { P2, RoomArea, WallGraph } from "./wallGraph.ts";
 
@@ -66,6 +66,10 @@ function work(level: Level, full: boolean): Dim[] {
   const graph = levelGraph(level);
   const corners = graph.outlines.flat();
   if (corners.length < 3) return [];
+  // Dimensions go around bay windows too.
+  const bays = Object.values(level.openings)
+    .filter((o) => o.type === "bay")
+    .flatMap((o) => openingOutline(level, o));
   const out: Dim[] = [];
   for (const side of full ? SIDES : (["front", "left"] as const)) {
     const k = along(side);
@@ -110,7 +114,7 @@ function work(level: Level, full: boolean): Dim[] {
       if (stands.length) rows.push(["walls", stands]);
     }
     rows.push(["overall", []]);
-    const base = Math.max(...corners.map(reach));
+    const base = Math.max(...[...corners, ...bays].map(reach));
     rows.forEach(([row, stops], i) => {
       const chain = [first, ...stops.sort((x, y) => x.t - y.t), last].filter(
         (s, j, all) => j === 0 || s.t - (all[j - 1] as Stop).t > 0.5 || s === last,

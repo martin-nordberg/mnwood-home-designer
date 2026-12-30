@@ -13,11 +13,11 @@ import {
   OPENING_HEADS,
   OPENING_TYPES,
   ROOM_USES,
+  SASH_TYPES,
   SIDELIGHTS,
   STAIR_SHAPES,
   STAIR_SIDES,
   WALL_KINDS,
-  WINDOW_TYPES,
 } from "./types.ts";
 
 export const MEDIA_TYPE = "application/vnd.emmenwood.mnhd+json";
@@ -63,6 +63,7 @@ export const opening = v.object({
   head: v.optional(v.picklist(OPENING_HEADS)),
   sidelights: v.optional(v.picklist(SIDELIGHTS)),
   transom: v.optional(v.literal(true)),
+  bay: v.optional(v.object({ depth: positive, angle: positive })),
 });
 
 export const item = v.object({
@@ -192,7 +193,7 @@ const dormer = v.object({
   type: v.picklist(DORMER_TYPES),
   pitch: positive,
   windows: v.object({
-    type: v.picklist(WINDOW_TYPES),
+    type: v.picklist(SASH_TYPES),
     count: v.pipe(num, v.integer(), v.minValue(0), v.maxValue(20)),
     width: positive,
     height: positive,

@@ -66,6 +66,9 @@ export const takesGrille = (type: OpeningType) =>
 /** Sidelights and a transom go with doors to the outside, wherever they are. */
 export const takesLights = (type: OpeningType) => type === "hinged" || type === "double";
 
+/** A bay has a flat roof line of its own. */
+export const takesHead = (type: OpeningType) => type !== "bay";
+
 /** What a new one is like. */
 export const usualStyle = (type: OpeningType): Opening["style"] =>
   type === "garage" ? "paneled" : LEAVES.includes(type) ? "panel6" : undefined;

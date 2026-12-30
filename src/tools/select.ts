@@ -26,6 +26,7 @@ import { moveDim, moveLabel, moveManual, moveNote, moveTracing } from "./dimDrag
 import { itemHandles, moveItem, resizeItem } from "./furniture.ts";
 import { gapShapes } from "./opening.ts";
 import {
+  deepenBay,
   FLIPS,
   flip,
   handleAt,
@@ -177,6 +178,8 @@ export function selectTool(session: Session): Tool {
         const c = chosen();
         if (c && handle >= 0 && handle < 2)
           sliding = resizeOpening(session, h.at, h.level, c.id, handle ? 1 : -1);
+        else if (c?.o.type === "bay" && handles()[handle]?.icon === "size")
+          sliding = deepenBay(session, h.at, h.level, c.id);
         else if (chosenItem() && handle >= 0) {
           const i = chosenItem();
           if (i) sliding = resizeItem(session, i.at, i.level, i.id, handle);

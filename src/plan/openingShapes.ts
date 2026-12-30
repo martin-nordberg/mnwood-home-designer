@@ -1,7 +1,8 @@
 /** Plan symbols of doors and windows, as builders draw them [OPEN-02, OPEN-03]. */
 
 import { BAR, doorSpan } from "../data/openingStyles.ts";
-import { onWall, openingAxes } from "../derive/openings.ts";
+import { bayPlace, bayShape } from "../derive/bay.ts";
+import { onWall, openingAxes, openingOutline } from "../derive/openings.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { Level, Opening } from "../model/types.ts";
 import type { PathOp, PlanStyle } from "./primitives.ts";
@@ -141,6 +142,22 @@ export function openingShapes(
       const l = leaf(0, 1, width, 30);
       add(":faces", "thin", faces);
       add(":glass", "thin", [...line(inside(0, 0.5), inside(width, 0.5)), ...l.leaf, ...l.arc]);
+      break;
+    }
+    case "bay": {
+      const place = bayPlace(w, o);
+      const { outer, inner, windows } = bayShape(o, thick);
+      add(":bay", "clear", ring(...openingOutline(level, o)));
+      add(":walls", "line", [...line(...outer.map(place)), ...line(...inner.map(place))]);
+      add(":seat", "thin", faces);
+      add(
+        ":glass",
+        "thin",
+        windows.flatMap(({ at, angle, width: wide }) => {
+          const [x, y] = [(Math.cos(angle) * wide) / 2, (Math.sin(angle) * wide) / 2];
+          return line(place([at[0] - x, at[1] - y]), place([at[0] + x, at[1] + y]));
+        }),
+      );
       break;
     }
     case "cased":

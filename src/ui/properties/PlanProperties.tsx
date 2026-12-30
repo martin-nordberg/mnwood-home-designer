@@ -20,9 +20,10 @@ import {
   SIDELIGHT_NAMES,
   stylesOf,
   takesGrille,
+  takesHead,
   takesLights,
 } from "../../data/openingStyles.ts";
-import { HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
+import { BAY, BAY_ANGLES, HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
 import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
 import { COLOR_NAMES, sizePreset } from "../../data/sizes.ts";
 import { besideLevel } from "../../derive/beside.ts";
@@ -405,13 +406,15 @@ function LookRows(props: {
       <Show when={all(takesGrille)}>
         <Pick label="Grille" what="grille" none="None" names={GRILLE_NAMES} />
       </Show>
-      <Pick
-        label="Top"
-        what="head"
-        none="Flat"
-        names={HEAD_NAMES}
-        hint="An arch is within the height"
-      />
+      <Show when={all(takesHead)}>
+        <Pick
+          label="Top"
+          what="head"
+          none="Flat"
+          names={HEAD_NAMES}
+          hint="An arch is within the height"
+        />
+      </Show>
       <Show when={all(takesLights)}>
         <Pick
           label="Sidelights"
@@ -445,6 +448,7 @@ export function OpeningProperties(props: { item: Of<"opening"> }) {
   const types = (o: Opening): readonly OpeningType[] =>
     isDoor(o.type) || o.type === "cased" ? [...DOOR_TYPES, "cased"] : WINDOW_TYPES;
   const picks = (list: readonly number[]) => list.map((value) => ({ value }));
+  const bay = (o: Opening) => o.bay ?? BAY;
   return (
     <Show when={opening()}>
       {(o) => (
@@ -483,6 +487,31 @@ export function OpeningProperties(props: { item: Of<"opening"> }) {
                 min={0}
                 value={o().sill}
                 {...sized("sill")}
+              />
+            </Row>
+          </Show>
+          <Show when={o().type === "bay"}>
+            <Row label="Depth" hint="How far out it goes from the wall">
+              <MeasureInput
+                label="Depth"
+                kind="opening"
+                min={8}
+                value={bay(o()).depth}
+                onPreview={(depth) =>
+                  edit.preview(updateOpening, args({ bay: { ...bay(o()), depth } }))
+                }
+                onCommit={(depth) => edit.run(updateOpening, args({ bay: { ...bay(o()), depth } }))}
+                onCancel={edit.cancel}
+              />
+            </Row>
+            <Row label="Sides" hint="Their angle to the wall: 90° makes a box">
+              <Choice
+                label="Sides"
+                value={String(bay(o()).angle)}
+                options={BAY_ANGLES.map((a) => ({ value: String(a), label: `${a}°` }))}
+                onChange={(a) =>
+                  edit.run(updateOpening, args({ bay: { ...bay(o()), angle: Number(a) } }))
+                }
               />
             </Row>
           </Show>

@@ -461,6 +461,7 @@ export function unitSpec(o: Unit): { solid: SolidSpec; glass?: SolidSpec } {
       glazed(inner, f, head, 0);
       break;
     case "cased":
+    case "bay":
       break;
   }
   return { solid: { prisms: solid, loops }, ...(glass.length ? { glass: { prisms: glass } } : {}) };

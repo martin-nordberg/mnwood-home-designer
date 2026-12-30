@@ -149,7 +149,7 @@ export interface Dormer {
   type: (typeof DORMER_TYPES)[number];
   pitch: number;
   /** In its front wall, evenly spaced. */
-  windows: { type: WindowType; count: number; width: number; height: number; grille?: Grille };
+  windows: { type: SashType; count: number; width: number; height: number; grille?: Grille };
 }
 
 export interface Chimney {
@@ -312,7 +312,10 @@ export const DOOR_TYPES = [
   "garage",
 ] as const;
 export type DoorType = (typeof DOOR_TYPES)[number];
-export const WINDOW_TYPES = ["doubleHung", "casement", "fixed", "slider"] as const;
+/** Windows that go in any wall, and also in a dormer. */
+export const SASH_TYPES = ["doubleHung", "casement", "fixed", "slider"] as const;
+export type SashType = (typeof SASH_TYPES)[number];
+export const WINDOW_TYPES = [...SASH_TYPES, "bay"] as const;
 export type WindowType = (typeof WINDOW_TYPES)[number];
 export const OPENING_TYPES = [...DOOR_TYPES, ...WINDOW_TYPES, "cased"] as const;
 export type OpeningType = (typeof OPENING_TYPES)[number];
@@ -359,6 +362,8 @@ export interface Opening {
   /** Narrow windows beside a door, and one above it, within its width and height [OPEN-05]. */
   sidelights?: Sidelights;
   transom?: true;
+  /** Of a bay window: how far out it goes, and the angle of its sides to the wall [OPEN-08]. */
+  bay?: { depth: number; angle: number };
 }
 
 export const ROOM_USES = [

@@ -7,7 +7,7 @@ import { createSignal } from "solid-js";
 import type { Session } from "../app/session.ts";
 import type { ToolId } from "../app/ui.ts";
 import { addOpening } from "../commands/openings.ts";
-import { stylesOf, takesGrille, usualStyle } from "../data/openingStyles.ts";
+import { stylesOf, takesGrille, takesHead, usualStyle } from "../data/openingStyles.ts";
 import { isWindow, openingKind, usualSize } from "../data/openings.ts";
 import { levelGraph } from "../derive/levelGraph.ts";
 import { clearSpan, onWall, openingOutline, toWall, wallAxes } from "../derive/openings.ts";
@@ -103,7 +103,7 @@ const openingTool =
       return {
         ...(own ? { style: own } : {}),
         ...(grille && takesGrille(t) ? { grille } : {}),
-        ...(head ? { head } : {}),
+        ...(head && takesHead(t) ? { head } : {}),
       };
     };
     const make = (level: Level, wall: WallId, p: ToolPointer): Opening | undefined => {
