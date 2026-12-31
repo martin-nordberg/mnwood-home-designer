@@ -5,7 +5,7 @@ import type { Headroom } from "../derive/headroom.ts";
 import type { RoofPlan } from "../derive/roofs.ts";
 import type { StairPlan } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
-import type { Level } from "../model/types.ts";
+import type { Level, Suite, SuiteId } from "../model/types.ts";
 import { SCALES } from "./paper.ts";
 import { levelPrimitives, type Prim } from "./primitives.ts";
 
@@ -37,6 +37,8 @@ export interface PlanSheet {
   scale: ScaleChoice;
   dims: boolean;
   full: boolean;
+  /** To tint their rooms. */
+  suites?: Record<SuiteId, Suite> | undefined;
   furniture: boolean;
   date: string;
 }
@@ -110,6 +112,7 @@ export function layoutSheet(s: PlanSheet): Layout {
             roofs: s.roofs,
             chimneys: s.chimneys,
             headroom: s.headroom,
+            suites: s.suites,
           })
         : [])
     ).filter((p) => s.furniture || !p.id.startsWith("size:"));

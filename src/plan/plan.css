@@ -321,3 +321,35 @@
   stroke-opacity: 0.5;
   stroke-width: 1px;
 }
+
+/* Suites [SUITE-02]. The tints work on both papers, and in the list of suites. */
+.suite-blue,
+.plan .plan-suite-blue {
+  --suite: #5b9bd5;
+}
+.suite-rose,
+.plan .plan-suite-rose {
+  --suite: #d9708a;
+}
+.suite-green,
+.plan .plan-suite-green {
+  --suite: #6bb26b;
+}
+.suite-gold,
+.plan .plan-suite-gold {
+  --suite: #d8a93f;
+}
+.suite-violet,
+.plan .plan-suite-violet {
+  --suite: #9a7bd0;
+}
+.suite-shared,
+.plan .plan-suite-shared {
+  --suite: #98a2ad;
+}
+
+.plan [class*="plan-suite-"] {
+  fill: var(--suite);
+  fill-opacity: 0.28;
+  fill-rule: evenodd;
+}

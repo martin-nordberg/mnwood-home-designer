@@ -12,6 +12,7 @@ import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWal
 import { flipOpening, type OpeningChange, updateOpening } from "../../commands/openings.ts";
 import { type RoomChange, updateRoom } from "../../commands/roomEdits.ts";
 import { setDim } from "../../commands/setDim.ts";
+import { assignSuite } from "../../commands/suites.ts";
 import { updateTracing } from "../../commands/tracing.ts";
 import { deleteItems, updateWall, wallEnds } from "../../commands/walls.ts";
 import { USUAL_STYLE } from "../../data/cabinets.ts";
@@ -34,6 +35,7 @@ import { roomFloor } from "../../derive/floorArea.ts";
 import { headroom } from "../../derive/headroom.ts";
 import { inArea, levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
+import { suiteOf } from "../../derive/suites.ts";
 import { formatAbout, formatArea } from "../../model/format.ts";
 import {
   DOOR_TYPES,
@@ -57,6 +59,7 @@ import { FixtureProperties } from "./FixtureProperties.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
 import { SizeOptions } from "./SizeOptions.tsx";
+import { SuiteChoice } from "./SuiteChoice.tsx";
 import { CeilingFields, TreatmentFields } from "./TreatmentFields.tsx";
 import { TrimFields } from "./TrimFields.tsx";
 
@@ -151,6 +154,7 @@ export function RoomProperties(props: { item: Of<"room"> }) {
               onChange={(use) => edit.run(updateRoom, { ...at(), id: props.item.id, use })}
             />
           </Row>
+          <SuiteRow rooms={[props.item]} />
           <Show when={sides()}>
             {(s) => (
               <>
@@ -864,6 +868,50 @@ const sharedKind = <T extends string>(list: T[]): T | "" =>
   list.every((v) => v === list[0]) ? (list[0] as T) : "";
 
 /** Several walls, or several openings, of one level: what they have in common [UI-06]. */
+/** Which suite rooms are in [SUITE-02]. */
+function SuiteRow(props: { rooms: readonly Of<"room">[] }) {
+  const session = useContext(SessionContext);
+  const edit = useEdit();
+  const variant = () => session.place().variant;
+  const value = () => {
+    const all = new Set(
+      props.rooms.map(({ building, level, id }) => {
+        const room = variant().buildings[building]?.levels[level]?.rooms[id];
+        return room && suiteOf(variant(), room);
+      }),
+    );
+    return all.size > 1 ? "mixed" : [...all][0];
+  };
+  return (
+    <Row label="Suite" hint="Who it's for. Tools, Suites… has them all">
+      <Show
+        when={Object.keys(variant().suites ?? {}).length}
+        fallback={
+          <button
+            type="button"
+            class="prop-button"
+            onClick={() => void import("../dialogs/suites.tsx").then((m) => m.openSuites(session))}
+          >
+            Set up suites…
+          </button>
+        }
+      >
+        <SuiteChoice
+          label="Suite"
+          suites={Object.entries(variant().suites ?? {})}
+          value={value()}
+          onChange={(suite) =>
+            edit.run(assignSuite, {
+              rooms: props.rooms.map(({ building, level, id }) => ({ building, level, id })),
+              suite,
+            })
+          }
+        />
+      </Show>
+    </Row>
+  );
+}
+
 export function ManyProperties(props: { items: readonly SelItem[] }) {
   const edit = useEdit();
   const same = (kind: "wall" | "opening") => {
@@ -874,6 +922,10 @@ export function ManyProperties(props: { items: readonly SelItem[] }) {
     return first && list.length === props.items.length && list.every((s) => s.level === first.level)
       ? list
       : undefined;
+  };
+  const rooms = () => {
+    const list = props.items.flatMap((s) => (s.kind === "room" ? [s] : []));
+    return list.length === props.items.length ? list : [];
   };
   const first = () => (same("wall") ?? same("opening"))?.[0] ?? { building: "", level: "" };
   const { at, level } = useLevel(first);
@@ -906,8 +958,11 @@ export function ManyProperties(props: { items: readonly SelItem[] }) {
         : [];
   return (
     <Section
-      title={`${props.items.length} ${walls().length ? "walls" : openings().length ? "openings" : "items"}`}
+      title={`${props.items.length} ${walls().length ? "walls" : openings().length ? "openings" : rooms().length ? "rooms" : "items"}`}
     >
+      <Show when={rooms().length}>
+        <SuiteRow rooms={rooms()} />
+      </Show>
       <Show when={walls().length}>
         <Row label="Kind">
           <Choice

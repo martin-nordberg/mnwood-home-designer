@@ -28,6 +28,7 @@ import {
   SINK_TYPES,
   STAIR_SHAPES,
   STAIR_SIDES,
+  SUITE_TINTS,
   WALL_KINDS,
   WALL_TREATMENT_KINDS,
 } from "./types.ts";
@@ -113,6 +114,7 @@ export const room = v.object({
   treatment: v.optional(treatment),
   ceilingTreatment: v.optional(ceilingTreatment),
   cabinets: v.optional(cabinetStyle),
+  suite: v.optional(id),
 });
 
 export const opening = v.object({
@@ -429,6 +431,7 @@ const variant = v.pipe(
     buildings: v.record(id, building),
     buildingOrder: v.array(id),
     schemes: v.object({ interior: schemeSet, exterior: schemeSet }),
+    suites: v.optional(v.record(id, v.object({ name: v.string(), tint: v.picklist(SUITE_TINTS) }))),
     savedViews: v.optional(v.record(id, savedView)),
   }),
   v.check(

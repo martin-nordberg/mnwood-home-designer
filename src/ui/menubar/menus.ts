@@ -87,6 +87,7 @@ export const MENUS: MenuDef[] = [
       "view.dollhouse",
       "view.facingWalls",
       "view.oneBuilding",
+      "view.suites",
       "view.dimensions",
       "view.fullDimensions",
       "view.restoreDimensions",
@@ -131,6 +132,7 @@ export const MENUS: MenuDef[] = [
     label: "Tools",
     items: [
       "tool.paint",
+      "tools.suites",
       "tools.schemes",
       "tools.palettes",
       "tool.measure",

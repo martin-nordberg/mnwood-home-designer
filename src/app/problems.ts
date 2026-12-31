@@ -7,7 +7,7 @@
 import { type Accessor, createMemo, createSignal } from "solid-js";
 import type { SelItem } from "./selection.ts";
 
-export type ProblemKind = "wall" | "roof" | "geometry" | "other";
+export type ProblemKind = "wall" | "roof" | "geometry" | "hint" | "other";
 
 export interface Problem {
   /** Stable for the same problem across evaluations. */
@@ -23,6 +23,7 @@ export const PROBLEM_GROUPS: Record<ProblemKind, string> = {
   wall: "Walls and rooms",
   roof: "Roofs",
   geometry: "Geometry",
+  hint: "Hints",
   other: "Other",
 };
 

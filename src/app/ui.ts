@@ -182,6 +182,9 @@ export interface UiState {
   setOneBuilding(v: boolean): void;
   setDimensionsVisible(v: boolean): void;
   /** The cut that every view but the plan is seen with [VIEW-09]. */
+  /** Rooms have the color of their suite in the plan [SUITE-02]. */
+  suiteTints: Accessor<boolean>;
+  setSuiteTints(on: boolean): void;
   /** The wall that's seen from inside its room [VIEW-03]. */
   wall: Accessor<WallRef | undefined>;
   setWall(ref: WallRef | undefined): void;
@@ -273,6 +276,7 @@ export function createUiState(): UiState {
     undefined,
   );
   const [section, setSection] = createSignal<Section>({ on: false });
+  const [suiteTints, setSuiteTints] = createSignal(true);
   const [wall, setWall] = createSignal<WallRef | undefined>(undefined);
   const [lightTheme, setLightTheme] = createSignal(false);
   const [prompt, setPrompt] = createSignal("");
@@ -303,6 +307,8 @@ export function createUiState(): UiState {
     figure,
     setFigure: (at) => setFigure(() => at),
     section,
+    suiteTints,
+    setSuiteTints: (on) => setSuiteTints(on),
     wall,
     setWall: (ref) => setWall(() => ref),
     setSection: (c) => setSection((s) => ({ ...s, ...c })),

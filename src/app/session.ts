@@ -8,6 +8,8 @@ import { type Accessor, createContext, createMemo } from "solid-js";
 import { createModelStore, type ModelStore } from "../commands/store.ts";
 import type { Side } from "../derive/dimensions.ts";
 import type { WallRef } from "../derive/wallViews.ts";
+import { hintId } from "../hints/hint.ts";
+import { hintsFor } from "../hints/index.ts";
 import { newDesign } from "../model/factory.ts";
 import type {
   Building,
@@ -105,6 +107,15 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   session.tools = createToolHost(session);
   session.clipboard = createClipboard(session);
   session.problems.register("plan", () => planProblems(place().variant));
+  session.problems.register("hints", () =>
+    hintsFor(place().variant).map((h) => ({
+      id: hintId(h),
+      kind: "hint",
+      severity: "warning",
+      message: h.message,
+      items: h.items,
+    })),
+  );
   return session;
 }
 

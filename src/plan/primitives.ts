@@ -19,7 +19,7 @@ import { turningPoints } from "../derive/roomSides.ts";
 import type { StairPlan } from "../derive/stairs.ts";
 import type { P2, RoomArea, Segment } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
-import type { ItemColor, Level, WallKind } from "../model/types.ts";
+import type { ItemColor, Level, Suite, SuiteId, SuiteTint, WallKind } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
 import { cabinetPrims } from "./cabinetShapes.ts";
 import { fixturePrims } from "./fixtureShapes.ts";
@@ -76,6 +76,7 @@ export type PlanStyle =
   /** Of what hangs on the wall. */
   | "high"
   | "faint"
+  | `suite-${SuiteTint | "shared"}`
   | `item-${ItemColor}`;
 
 export type Prim = {
@@ -178,6 +179,8 @@ export interface PlanOptions {
   chimneys?: readonly ChimneyPlan[];
   /** In an attic. */
   headroom?: Headroom;
+  /** Tints the rooms by suite [SUITE-02]. */
+  suites?: Record<SuiteId, Suite> | undefined;
   /** Roofs with their ridges and pitches, while they're worked on. */
   roofDetail?: boolean;
 }
@@ -202,6 +205,15 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
       d: pathData(rings.flatMap(polygonOps)),
     });
     if (!room) continue;
+    const tint = room.suite === "shared" ? "shared" : options.suites?.[room.suite ?? ""]?.tint;
+    if (tint && options.suites)
+      out.push({
+        id: `${id}:suite`,
+        layer: "floors",
+        style: `suite-${tint}`,
+        kind: "path",
+        d: pathData(rings.flatMap(polygonOps)),
+      });
     if (room.openToBelow)
       out.push({
         id: `${id}:open`,

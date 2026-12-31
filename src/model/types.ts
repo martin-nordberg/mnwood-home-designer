@@ -26,6 +26,7 @@ export type ChimneyId = Id;
 export type ViewId = Id;
 export type ColorId = Id;
 export type SchemeId = Id;
+export type SuiteId = Id;
 
 export interface MnhdFile {
   format: "mnhd";
@@ -138,8 +139,17 @@ export interface Variant {
   buildingOrder: BuildingId[];
   /** Colors indoors and outdoors change separately [COLOR-09]. */
   schemes: { interior: SchemeSet; exterior: SchemeSet };
+  /** Parts of the home for different people [SUITE-01]. */
+  suites?: Record<SuiteId, Suite>;
   /** In the order they were saved [VIEW-09]. */
   savedViews?: Record<ViewId, SavedView>;
+}
+
+export const SUITE_TINTS = ["blue", "rose", "green", "gold", "violet"] as const;
+export type SuiteTint = (typeof SUITE_TINTS)[number];
+export interface Suite {
+  name: string;
+  tint: SuiteTint;
 }
 
 /** An upright cut through the house, in the site's coordinates. What's to the left stays. */
@@ -726,4 +736,6 @@ export interface Room {
   ceilingTreatment?: CeilingTreatment;
   /** Instead of the home's [FIX-02]. */
   cabinets?: CabinetStyle;
+  /** Who it's for; rooms can be for everyone [SUITE-02]. */
+  suite?: SuiteId | "shared";
 }

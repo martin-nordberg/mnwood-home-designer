@@ -75,6 +75,7 @@ export function PlanView(props: { proj: Projection }) {
             roofs: roofs(),
             chimneys: chimneys(),
             headroom: high(),
+            suites: ui.suiteTints() ? place().variant.suites : undefined,
             roofDetail: roofing(),
           })
         : [],

@@ -193,6 +193,11 @@ const DEFS: Def[] = [
     hint: "Front, back, left and right show only the chosen building",
   },
   {
+    id: "view.suites",
+    label: "Suite colors",
+    hint: "In the plan, rooms have the color of their suite",
+  },
+  {
     id: "view.fullDimensions",
     label: "Full dimension strings",
     hint: "Along the outer walls, to each opening and partition",
@@ -245,6 +250,11 @@ const DEFS: Def[] = [
     id: "tools.schemes",
     label: "Color schemes…",
     hint: "Colors by role, indoors and outdoors, to switch between",
+  },
+  {
+    id: "tools.suites",
+    label: "Suites…",
+    hint: "Which rooms are for whom, and how large each part is",
   },
   {
     id: "tools.palettes",
@@ -522,6 +532,13 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
       ),
   });
 
+  bind("tools.suites", {
+    run: () => void import("../ui/dialogs/suites.tsx").then((m) => m.openSuites(session)),
+  });
+  bind("view.suites", {
+    run: () => ui.setSuiteTints(!ui.suiteTints()),
+    checked: ui.suiteTints,
+  });
   bind("tools.schemes", { run: () => ui.tool() !== "paint" && get("tool.paint").run() });
   bind("tools.palettes", {
     run: () =>
