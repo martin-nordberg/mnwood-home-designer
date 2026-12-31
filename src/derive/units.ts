@@ -17,8 +17,9 @@ import type { Vec2, Vec3 } from "../geometry/kernel/interface.ts";
 import type { Prism, SolidSpec } from "../geometry/solids.ts";
 import type { DoorStyle, GarageStyle, Grille, Opening } from "../model/types.ts";
 
-/** Surfaces of a unit, in order. */
+/** Surfaces of a unit, in order, on the side Y goes to. Those of the other side come after them. */
 export const UNIT_SLOTS = { trim: 0, fill: 1 } as const;
+const BACK = 2;
 const { trim, fill } = UNIT_SLOTS;
 
 const FRAME = 1.5;
@@ -230,7 +231,13 @@ function makeUnit(o: Unit): UnitSpec {
   /** The top, this much further in, or out. */
   const over = (d: number): Top => curve?.(d) ?? height - d;
   const slab = (outline: Vec2[][], y: Span, slot: number, to = now.solid) =>
-    to.push({ outline, z: [round(y[0]), round(y[1])], slot, upright: true });
+    to.push({
+      outline,
+      z: [round(y[0]), round(y[1])],
+      slot: to === now.glass || y[0] + y[1] > -0.01 ? slot : slot + BACK,
+      upright: true,
+      ...(to === now.glass ? {} : { sides: [slot, slot + BACK] as [number, number] }),
+    });
   /** Lines around something, on both sides at this distance from the middle. */
   const line = (ring: Vec2[], y: number, both = true) => {
     for (const k of both ? [1, -1] : [1]) now.loops.push(ring.map(([x, z]): Vec3 => [x, y * k, z]));
@@ -252,7 +259,9 @@ function makeUnit(o: Unit): UnitSpec {
     slab([[out0, foot0, ...rest.reverse(), foot1, out1, ...outer1]], y, trim);
   };
   // The frame lines the hole, a hair inside it so that the two don't flicker.
-  surround(-0.02, -f, [-t, t]);
+  // Each half belongs to its own side.
+  surround(-0.02, -f, [0, t]);
+  surround(-0.02, -f, [-t, 0]);
   surround(CASING, 0, [t, t + PROUD]);
   surround(CASING, 0, [-t - PROUD, -t]);
   // The trim's outline and the hole's. Every edge of every part would be a tangle of lines.

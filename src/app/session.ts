@@ -22,6 +22,8 @@ import { createToolHost, type ToolHost } from "../tools/host.ts";
 import { type Clipboard, createClipboard } from "./clipboard.ts";
 import { createDialogs, type Dialogs } from "./dialogs.ts";
 import { createFileOps, type FileOps } from "./files.ts";
+import { createPainter, type Painter } from "./painting.ts";
+import { createPaletteStore, type PaletteStore } from "./palettes.ts";
 import { planProblems } from "./planProblems.ts";
 import type { PrefsStore } from "./prefs.ts";
 import { createProblems, type Problems } from "./problems.ts";
@@ -51,6 +53,8 @@ export interface Session {
   tools: ToolHost;
   walker: Walker;
   clipboard: Clipboard;
+  palettes: PaletteStore;
+  painter: Painter;
   /** The lines of one side of a building, while there's a 3-D view to take them from [OUT-01]. */
   drawElevation?: ((building: BuildingId, side: Side) => Promise<Lines>) | undefined;
 }
@@ -77,18 +81,20 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   const store = createModelStore(design);
   const ui = createUiState();
   const place = createMemo(() => placeIn(store.model(), store.variant(), ui.chosen()));
-  const base: Omit<Session, "files" | "tools" | "clipboard" | "walker"> = {
+  const base: Omit<Session, "files" | "tools" | "clipboard" | "walker" | "painter"> = {
     store,
     prefs,
     ui,
     selection: createSelection(() => place().variant),
     problems: createProblems(),
     dialogs: createDialogs(),
+    palettes: createPaletteStore(typeof indexedDB !== "undefined"),
     place,
   };
-  // These two use the rest of the session, and the tools are part of it.
+  // These use the rest of the session, and the tools are part of it.
   const session = { ...base, files: createFileOps(base) } as Session;
   session.walker = createWalker(session);
+  session.painter = createPainter(session);
   session.tools = createToolHost(session);
   session.clipboard = createClipboard(session);
   session.problems.register("plan", () => planProblems(place().variant));

@@ -113,7 +113,14 @@ describe("bay windows in 3-D [OPEN-08]", () => {
       for (const depth of [10, 24, 60])
         for (const width of [48, 96, 144])
           for (const sill of [0, 18]) {
-            const parts = bayParts({ width, height: 62, sill, bay: { depth, angle } }, 6, 12);
+            const parts = bayParts(
+              { width, height: 62, sill, bay: { depth, angle } },
+              6,
+              12,
+              (role) => ({
+                base: role,
+              }),
+            );
             expect(parts.map((p) => p.part)).toContain("roof");
             for (const p of parts) {
               const m = buildSolid(k, p.spec);

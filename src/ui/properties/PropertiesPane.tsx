@@ -26,6 +26,7 @@ import {
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { BUILDING_NAMES } from "./labels.ts";
+import { PaintPane } from "./PaintPane.tsx";
 import {
   DimProperties,
   ItemProperties,
@@ -42,7 +43,7 @@ import { RoofEdgeProperties, RoofProperties } from "./RoofProperties.tsx";
 import { StairProperties } from "./StairProperties.tsx";
 
 export function PropertiesPane() {
-  const { selection } = useContext(SessionContext);
+  const { selection, ui } = useContext(SessionContext);
   const one = <K extends string>(kind: K) => {
     const s = selection.one();
     return s?.kind === kind ? s : undefined;
@@ -58,6 +59,9 @@ export function PropertiesPane() {
   return (
     <div class="props">
       <Switch fallback={<DesignProperties />}>
+        <Match when={ui.tool() === "paint"}>
+          <PaintPane />
+        </Match>
         <Match when={selection.items().length > 1}>
           <ManyProperties items={selection.items()} />
         </Match>

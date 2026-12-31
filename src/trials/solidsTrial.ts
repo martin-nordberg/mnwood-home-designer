@@ -4,7 +4,6 @@
  */
 
 import { Color, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import type { Piece } from "../derive/pieces.ts";
 import { newDesign } from "../model/factory.ts";
 import type { Building, Level, Variant } from "../model/types.ts";
 import { House } from "../render/house.ts";
@@ -117,7 +116,7 @@ export async function solidsTrial(root: HTMLElement): Promise<void> {
     edits.push((main.at(-1) as number) + (await timed(show(v))));
   }
   const all = (color: string) => () => {
-    house.recolor((p: Piece) => p.colors.map(() => color));
+    house.tryOut({ covers: () => true, color: () => color });
     draw();
   };
   const frames: number[] = [];
@@ -140,7 +139,7 @@ export async function solidsTrial(root: HTMLElement): Promise<void> {
     );
     schemes.push(await timed(all(i % 2 ? "#c9b79a" : "#9fb0a0")));
   }
-  house.recolor((p) => p.colors);
+  house.tryOut(undefined);
   draw();
   report.textContent = JSON.stringify(
     {

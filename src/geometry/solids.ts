@@ -45,6 +45,8 @@ export interface Prism {
   faces?: { line: [Vec2, Vec2]; slot: number }[];
   /** The top, if it's another surface. */
   top?: number;
+  /** Faces that look along Y, and against it, if they're other surfaces. */
+  sides?: [number, number];
   /**
    * Stands on edge: the outline is along X and up, and `z` is where it is across, along Y. For
    * the sides of stairs.
@@ -371,6 +373,7 @@ function part(mesh: MeshData, p: Prism, seams: readonly number[]): SolidMesh {
     let slot = (tags[t] as number) - 1;
     if (slot === p.slot) {
       if (p.top !== undefined && n[2] > 0.99) slot = p.top;
+      else if (p.sides && Math.abs(n[1]) > 0.5) slot = p.sides[n[1] > 0 ? 0 : 1];
       else if (Math.abs(n[2]) < 0.01)
         slot =
           p.faces?.find(({ line }) =>

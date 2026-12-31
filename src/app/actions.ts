@@ -92,7 +92,7 @@ const TOOLS: [ToolId, string, string?, string?][] = [
   ["cabinet", "Cabinet run", "C"],
   ["furniture", "Size rectangle", "U", "Size rectangle: shows if a bed, sofa or car fits"],
   ["roof", "Roof", "Q", "Roof: click a part of the house, or an edge of a roof to change it"],
-  ["paint", "Paint", "K"],
+  ["paint", "Paint", "K", "Paint: choose a color, then click walls, trim, doors or siding in 3-D"],
   ["dimension", "Dimension", "E", "Dimension of your own: click two points, then where it goes"],
   ["note", "Note", "J", "Note: click where it goes, then type"],
   ["measure", "Measure", "M", "Measure between two points. Enter keeps it as a dimension"],
@@ -233,6 +233,11 @@ const DEFS: Def[] = [
   { id: "variant.rename", label: "Rename variant…" },
   { id: "variant.delete", label: "Delete variant" },
   ...TOOLS.map(([tool, label, shortcut, hint]) => ({ id: `tool.${tool}`, label, shortcut, hint })),
+  {
+    id: "tools.palettes",
+    label: "Paint palettes…",
+    hint: "Your own colors, and those that come with the program",
+  },
   { id: "help.shortcuts", label: "Shortcuts and pen reference" },
   { id: "help.expressKeys", label: "ExpressKey card" },
   { id: "help.about", label: "About Emmenwood Home Designer" },
@@ -504,6 +509,17 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       ),
   });
 
+  bind("tools.palettes", {
+    run: () =>
+      void import("../ui/dialogs/palettes.tsx").then(({ PaletteManager }) =>
+        dialogs.ask({
+          title: "Paint palettes",
+          body: () => PaletteManager({ palettes: session.palettes, notify: (m) => ui.notify(m) }),
+          buttons: [{ label: "Done", value: "done", primary: true }],
+          dismissValue: "done",
+        }),
+      ),
+  });
   for (const [view] of VIEWS)
     bind(`view.${view}`, { run: () => ui.viewRequests.emit({ kind: "view", view }) });
   bind("view.fit", { run: () => ui.viewRequests.emit({ kind: "fit" }) });
@@ -765,6 +781,9 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       run: () => {
         if (tool === "select" && ui.tool() === "select") selection.clear();
         session.tools.set(tool === "walk" && ui.tool() === "walk" ? "select" : tool);
+        // There's nothing to paint in a plan.
+        if (tool === "paint" && prefs.current().layout.viewports === "single")
+          if (ui.activeView()?.kind === "plan") ui.viewRequests.emit({ kind: "view", view: "iso" });
       },
       checked: () => ui.tool() === tool,
       enabled: () => tool === "select" || !!place().level,

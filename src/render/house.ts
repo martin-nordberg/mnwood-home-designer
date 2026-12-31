@@ -11,6 +11,7 @@ import {
   Color,
   DoubleSide,
   Group,
+  type Intersection,
   type IUniform,
   LineBasicMaterial,
   LineSegments,
@@ -24,11 +25,12 @@ import {
 import type { SelItem } from "../app/selection.ts";
 import { besideLevel } from "../derive/beside.ts";
 import { posed } from "../derive/doorMoves.ts";
+import { type Look, lookOf, type Surface, surfaceColor } from "../derive/finishes.ts";
 import { levelPieces, type Piece } from "../derive/pieces.ts";
 import { looking } from "../derive/section.ts";
 import { sliceSolid } from "../geometry/slice.ts";
 import { floorHeights } from "../model/levels.ts";
-import type { SectionLine, Variant } from "../model/types.ts";
+import type { ColorId, PaintColor, SectionLine, Variant } from "../model/types.ts";
 import type { LinePart } from "../outputs/hiddenLines.ts";
 import type { SolidMaker } from "./solidSource.ts";
 import { SolidSource } from "./solidSource.ts";
@@ -48,6 +50,8 @@ interface Shown {
   /** What it is now, and what it's turning into. */
   piece: Piece;
   next?: Piece;
+  /** The colors it's drawn in. */
+  painted?: string;
   /** Where the section cuts it. */
   cap?: { key: string; mesh: Mesh; empty: boolean };
 }
@@ -72,6 +76,23 @@ export interface Cutaway {
   whole?: boolean;
   /** All on the far side of a cut [VIEW-09]. */
   section?: SectionLine;
+}
+
+/** Paint being tried out: where, and its color. */
+export interface Trial {
+  covers(s: Surface, at: { building: string; level: string }): boolean;
+  color(s: Surface): string;
+}
+
+/** What a ray has hit: the surface, and the level it's on. */
+export function surfaceAt(hit: Intersection) {
+  const { piece, at } = hit.object.userData as {
+    piece?: Piece;
+    at?: { building: string; level: string };
+  };
+  const slots = (hit.object as Mesh).geometry.getAttribute("slot");
+  const surface = hit.face && slots && piece?.surfaces[slots.getX(hit.face.a)];
+  return surface && at ? { surface, ...at } : undefined;
 }
 
 /** What a section cuts through. */
@@ -99,6 +120,9 @@ export class House {
   private readonly cutEdge = new LineBasicMaterial({ color: "#1c232c" });
   private readonly edges = new LineBasicMaterial({ color: "#39424e" });
   private variant?: Variant;
+  private colors: Record<ColorId, PaintColor> = {};
+  private look: Look = { finishes: {}, colors: {} };
+  private trial?: Trial;
   private roofsShown = true;
   private doors: ReadonlyMap<string, number> = new Map();
   private levelShown: (building: string, level: string) => boolean = () => true;
@@ -125,9 +149,12 @@ export class House {
     this.glass = both(true);
   }
 
-  sync(variant: Variant): void {
-    if (variant === this.variant) return;
+  sync(variant: Variant, colors = this.colors): void {
+    if (variant === this.variant && colors === this.colors) return;
+    const repaint = variant.schemes !== this.variant?.schemes || colors !== this.colors;
     this.variant = variant;
+    this.colors = colors;
+    if (repaint) this.setLook(lookOf(variant, colors));
     const now = new Set<string>();
     for (const [building, b] of Object.entries(variant.buildings)) {
       const floors = floorHeights(b);
@@ -337,10 +364,33 @@ export class House {
     for (const l of this.levels.values()) for (const s of l.shown.values()) this.mark(s);
   }
 
-  /** Other colors for everything, as when a scheme is switched [COLOR-09]. */
-  recolor(colors: (piece: Piece) => readonly string[]): void {
-    for (const l of this.levels.values())
-      for (const s of l.shown.values()) this.slots.paint(s.slots, colors(s.next ?? s.piece));
+  /** Other colors for everything, as when a scheme is switched or tried out [COLOR-09]. */
+  setLook(look: Look): void {
+    this.look = look;
+    this.repaint();
+  }
+
+  /** Shows what a click would paint; nothing puts it back [COLOR-08]. */
+  tryOut(trial: Trial | undefined): void {
+    if (!trial && !this.trial) return;
+    this.trial = trial;
+    this.repaint();
+  }
+
+  private repaint(): void {
+    for (const l of this.levels.values()) for (const s of l.shown.values()) this.paint(s);
+  }
+
+  /** Only what it is now: a new shape brings its own colors. */
+  private paint(s: Shown): void {
+    const at = s.mesh.userData.at as { building: string; level: string };
+    const colors = s.piece.surfaces.map((x) =>
+      this.trial?.covers(x, at) ? this.trial.color(x) : surfaceColor(x, this.look),
+    );
+    const key = colors.join();
+    if (key === s.painted) return;
+    s.painted = key;
+    this.slots.paint(s.slots, colors);
   }
 
   /** Everything on screen is up to date. */
@@ -393,12 +443,13 @@ export class House {
     if (piece.item) mesh.userData.item = { ...at, ...piece.item } satisfies HouseItem;
     const slots = this.slots.take();
     this.table.value = this.slots.texture;
-    this.slots.paint(slots, piece.colors);
+    mesh.userData.at = at;
     useSlots(mesh, slots);
     group.add(mesh);
     const shown: Shown = { mesh, lines, slots, piece, ready: false };
     // Nothing is shown yet, so what it is now is also what it's turning into.
     shown.next = piece;
+    this.paint(shown);
     this.source.hold(piece.key, piece.spec);
     this.mark(shown);
     return shown;
@@ -423,8 +474,9 @@ export class House {
         s.mesh.geometry = made.faces;
         s.lines.geometry = made.edges;
         s.mesh.visible = s.ready = true;
-        if (next.colors.join() !== piece.colors.join()) this.slots.paint(s.slots, next.colors);
         s.piece = next;
+        s.mesh.userData.piece = next;
+        this.paint(s);
         s.next = undefined;
         this.pose(s);
         this.source.release(piece.key);

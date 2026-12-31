@@ -1,6 +1,6 @@
-/** The colors that surfaces have until they're painted (sRGB). */
+/** The colors that surfaces have until they're painted (sRGB), and what surfaces there are. */
 
-import type { RoomUse } from "../model/types.ts";
+import type { Role, RoomUse } from "../model/types.ts";
 
 export const SURFACES = {
   siding: "#d3ccbe",
@@ -25,9 +25,34 @@ const WOOD = "#c8a47a";
 const TILE = "#cdd2d1";
 const CONCRETE = "#b9b9b5";
 
-export const floorColor = (use: RoomUse): string =>
+/** What a role is called, its usual color, and whether rooms have one of their own as a rule. */
+export const ROLES: Record<Role, { name: string; base: string; byRoom?: true }> = {
+  wall: { name: "Walls", base: SURFACES.wall, byRoom: true },
+  accent: { name: "Accent walls", base: "#8fa3a0" },
+  ceiling: { name: "Ceilings", base: SURFACES.ceiling, byRoom: true },
+  trim: { name: "Trim", base: SURFACES.trim },
+  door: { name: "Doors", base: SURFACES.door },
+  floor: { name: "Floors", base: WOOD, byRoom: true },
+  wetFloor: { name: "Bath and utility floors", base: TILE, byRoom: true },
+  workFloor: { name: "Garage and porch floors", base: CONCRETE, byRoom: true },
+  cabinet: { name: "Cabinets", base: "#eeeae0", byRoom: true },
+  island: { name: "Island", base: "#5d6b72", byRoom: true },
+  counter: { name: "Countertops", base: "#d8d4cb", byRoom: true },
+  siding: { name: "Siding", base: SURFACES.siding },
+  siding2: { name: "Second siding", base: "#b9b1a0" },
+  outTrim: { name: "Outside trim", base: SURFACES.trim },
+  shutter: { name: "Shutters", base: "#3f4a46" },
+  frontDoor: { name: "Front door", base: SURFACES.entryDoor },
+  garageDoor: { name: "Garage door", base: SURFACES.door },
+  roof: { name: "Roof", base: SURFACES.roof },
+  masonry: { name: "Chimney", base: SURFACES.brick },
+  foundation: { name: "Foundation and steps", base: SURFACES.slab },
+  deck: { name: "Decks", base: "#a98f6f" },
+};
+
+export const floorRole = (use: RoomUse): Role =>
   ["bath", "laundry", "mudroom", "utility", "conservatory"].includes(use)
-    ? TILE
+    ? "wetFloor"
     : ["garage", "workshop", "porch", "storage"].includes(use)
-      ? CONCRETE
-      : WOOD;
+      ? "workFloor"
+      : "floor";

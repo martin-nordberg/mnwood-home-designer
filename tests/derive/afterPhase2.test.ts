@@ -70,11 +70,11 @@ test("a gable over a lower roof is sided there, and nowhere inside", () => {
   let sided = 0;
   for (const p of levelPieces(level, h.beside())) {
     // Each has its place in the table of colors.
-    expect(p.colors.length).toBeLessThanOrEqual(RUN);
+    expect(p.surfaces.length).toBeLessThanOrEqual(RUN);
     if (p.item?.kind !== "wall" || p.out) continue;
     const m = buildSolid(k, p.spec);
     for (let i = 0; i < m.slots.length; i += 3) {
-      const color = p.colors[m.slots[i] as number];
+      const color = p.surfaces[m.slots[i] as number]?.base;
       const at = [0, 1, 2].map(
         (x) => [0, 1, 2].reduce((s, j) => s + (m.positions[(i + j) * 3 + x] as number), 0) / 3,
       ) as [number, number, number];

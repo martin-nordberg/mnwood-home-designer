@@ -23,6 +23,8 @@ export type RoofId = Id;
 export type DormerId = Id;
 export type ChimneyId = Id;
 export type ViewId = Id;
+export type ColorId = Id;
+export type SchemeId = Id;
 
 export interface MnhdFile {
   format: "mnhd";
@@ -42,6 +44,63 @@ export interface Design {
   variantOrder: VariantId[];
   /** Tracing images. Variants share them, so a copy of a variant doesn't double the file. */
   assets: Record<AssetId, Asset>;
+  /** The paint colors in use, copied from the palettes [COLOR-02]. */
+  colors: Record<ColorId, PaintColor>;
+}
+
+export interface PaintColor {
+  id: ColorId;
+  /** The palette it came from; empty for a free color. */
+  palette: string;
+  number: string;
+  name: string;
+  hex: string;
+}
+
+/** What a surface is, for color schemes [COLOR-09]. */
+export const INTERIOR_ROLES = [
+  "wall",
+  "accent",
+  "ceiling",
+  "trim",
+  "door",
+  "floor",
+  "wetFloor",
+  "workFloor",
+  "cabinet",
+  "island",
+  "counter",
+] as const;
+export const EXTERIOR_ROLES = [
+  "siding",
+  "siding2",
+  "outTrim",
+  "shutter",
+  "frontDoor",
+  "garageDoor",
+  "roof",
+  "masonry",
+  "foundation",
+  "deck",
+] as const;
+export type InteriorRole = (typeof INTERIOR_ROLES)[number];
+export type ExteriorRole = (typeof EXTERIOR_ROLES)[number];
+export type Role = InteriorRole | ExteriorRole;
+
+/** What a surface is painted or made of. A role takes what the scheme says [COLOR-10]. */
+export type Finish = { kind: "paint"; color: ColorId } | { kind: "role"; role: Role };
+export type Finishes = Partial<Record<Role, Finish>>;
+
+/** A finish for each role; the usual one where there's none [COLOR-09]. */
+export interface Scheme {
+  name: string;
+  finishes: Finishes;
+}
+
+export interface SchemeSet {
+  schemes: Record<SchemeId, Scheme>;
+  order: SchemeId[];
+  active: SchemeId;
 }
 
 export interface Asset {
@@ -67,6 +126,8 @@ export interface Variant {
   site: Site;
   buildings: Record<BuildingId, Building>;
   buildingOrder: BuildingId[];
+  /** Colors indoors and outdoors change separately [COLOR-09]. */
+  schemes: { interior: SchemeSet; exterior: SchemeSet };
   /** In the order they were saved [VIEW-09]. */
   savedViews?: Record<ViewId, SavedView>;
 }
@@ -179,6 +240,8 @@ export interface Roof {
   kind: "solid" | "glass";
   /** By the wall under the edge, so that they go along when it moves [ROOF-07]. */
   edges: Record<string, RoofEdge>;
+  /** Of its own [COLOR-10]. */
+  finishes?: Record<string, Finish>;
   /** Settings whose walls are gone, until the user has seen it [ROOF-07]. */
   lost?: Record<string, RoofEdge>;
 }
@@ -199,6 +262,7 @@ export interface Dormer {
   pitch: number;
   /** In its front wall, evenly spaced. */
   windows: { type: SashType; count: number; width: number; height: number; grille?: Grille };
+  finishes?: Record<string, Finish>;
 }
 
 export interface Chimney {
@@ -211,6 +275,7 @@ export interface Chimney {
   depth: number;
   /** Its top above the building's zero. Otherwise it clears the roofs around it. */
   top?: number;
+  finishes?: Record<string, Finish>;
 }
 
 export const STAIR_SHAPES = ["straight", "L", "U"] as const;
@@ -241,6 +306,7 @@ export interface Stair {
   under?: StairId;
   /** Outdoor steps: how far down they go from their level, to the ground [STAIR-05]. */
   drop?: number;
+  finishes?: Record<string, Finish>;
 }
 
 export interface Level {
@@ -350,6 +416,11 @@ export interface Wall {
   height?: number;
   /** Which part of the wall the node line follows, looking from a to b. */
   line: "left" | "center" | "right";
+  /**
+   * Sides with a finish of their own [COLOR-03]: "left" or "right" looking from a to b, for the
+   * outside, and with a slash and a room's ID for the part in that room.
+   */
+  finishes?: Record<string, Finish>;
 }
 
 export const DOOR_TYPES = [
@@ -413,6 +484,8 @@ export interface Opening {
   transom?: true;
   /** Of a bay window: how far out it goes, and the angle of its sides to the wall [OPEN-08]. */
   bay?: { depth: number; angle: number };
+  /** Of its own: "trim" or "fill", a slash, and the wall's side [COLOR-10]. */
+  finishes?: Record<string, Finish>;
 }
 
 export const ROOM_USES = [
@@ -450,4 +523,6 @@ export interface Room {
   ceilingShape: "flat" | "vaulted" | "arched";
   floorOffset: number;
   openToBelow: boolean;
+  /** Instead of the scheme's [COLOR-03, COLOR-04]. */
+  finishes?: Finishes;
 }

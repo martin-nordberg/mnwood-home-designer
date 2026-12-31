@@ -9,6 +9,7 @@ import { createEffect, createSignal, For, onSettled, Show, useContext } from "so
 import { Box3, Quaternion, Vector3 } from "three";
 import { VIEWS } from "../../app/actions.ts";
 import { ActionsContext } from "../../app/context.ts";
+import { type Aim, widened } from "../../app/painting.ts";
 import { restoreView } from "../../app/savedViews.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
@@ -31,7 +32,7 @@ import { canvasPicture, svgPicture } from "../../plan/picture.tsx";
 import { levelPrimitives } from "../../plan/primitives.ts";
 import { tracingCorners } from "../../plan/tracing.ts";
 import { Figure } from "../../render/figure.ts";
-import { House, type HouseItem } from "../../render/house.ts";
+import { House, type HouseItem, surfaceAt } from "../../render/house.ts";
 import { type Projection, sameProjection, snapshot } from "../../render/projection.ts";
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { workerMaker } from "../../render/solidSource.ts";
@@ -258,14 +259,38 @@ export function Viewports() {
       }
       return hitAt(vp, x, y)?.object.userData.item;
     };
-    /** The first thing that isn't cut away. */
-    const hitAt = (vp: Viewport, x: number, y: number) => {
+    /** The first thing that isn't cut away. Paint goes through glass. */
+    const hitAt = (vp: Viewport, x: number, y: number, glass = true) => {
       cut(vp);
       const { line, on } = ui.section();
       const hits = r.raycast(x, y, house.meshes())?.hits ?? [];
       return hits.find(
-        ({ point }) => vp.eye || !on || !line || intoSection(line, [point.x, point.y]) >= 0,
+        ({ point, object }) =>
+          (glass || !object.userData.piece?.glass) &&
+          (vp.eye || !on || !line || intoSection(line, [point.x, point.y]) >= 0),
       );
+    };
+
+    // ---- Painting [COLOR-08]
+    const { painter } = session;
+    const paints = (vp: Viewport | undefined): vp is Viewport =>
+      ui.tool() === "paint" && !!vp && vp.kind !== "plan";
+    const aimAt = (vp: Viewport, x: number, y: number) => {
+      const hit = hitAt(vp, x, y, false);
+      return hit && surfaceAt(hit);
+    };
+    const reachOf = (e: MouseEvent, aim: Aim) =>
+      e.ctrlKey || e.metaKey ? "surface" : e.shiftKey ? widened(ui.reach(), aim) : ui.reach();
+    const showPaint = (vp: Viewport | undefined, x: number, y: number, e?: MouseEvent) => {
+      const aim = paints(vp) ? aimAt(vp, x, y) : undefined;
+      const trial = aim && e && painter.trial(aim, reachOf(e, aim));
+      house.tryOut(trial);
+      ui.setPaintTarget(trial?.target);
+      r.requestRender();
+    };
+    const paintAt = (vp: Viewport, x: number, y: number, e: MouseEvent) => {
+      const aim = aimAt(vp, x, y);
+      if (aim) painter.click(aim, reachOf(e, aim));
     };
 
     /** The figure, if nothing stands before it [FIX-08]. */
@@ -539,7 +564,9 @@ export function Viewports() {
           const plan = vp?.kind === "plan";
           // While walking, only what a click does something with: a door.
           const quiet = vp?.eye ? hit?.kind !== "opening" : plan && !tools.tool().highlights;
-          ui.setHover(quiet ? undefined : hit);
+          const painting = ui.tool() === "paint";
+          ui.setHover(quiet || painting ? undefined : hit);
+          if (painting) showPaint(vp, x ?? 0, y ?? 0, e);
           if (!e || x === undefined || y === undefined) return;
           r.canvas.style.cursor = vp && onFigure(vp, x, y) ? "grab" : "";
           const p = toolPointer(x, y, e);
@@ -556,6 +583,7 @@ export function Viewports() {
             return;
           }
           const right = vp && RIGHTS[vp.kind];
+          if (paints(vp)) return;
           if (vp && right) {
             facing = tools.facade.down({ ...facePointer(vp, x, y, e), item: pick(x, y) }, right)
               ? vp
@@ -591,7 +619,7 @@ export function Viewports() {
           if (looking) {
             looking = undefined;
             const vp = r.viewportAt(x, y);
-            if (click && vp?.eye) walkTo(vp, x, y);
+            if (click && vp?.eye) paints(vp) ? paintAt(vp, x, y, e) : walkTo(vp, x, y);
             return;
           }
           if (facing) tools.facade.up();
@@ -616,6 +644,7 @@ export function Viewports() {
           }
           const vp = r.viewportAt(x, y);
           if (vp?.kind === "plan" || vp?.eye) return; // the tools' business
+          if (paints(vp)) return paintAt(vp, x, y, e);
           if (e.shiftKey || e.ctrlKey || e.metaKey) return hit && selection.toggle(hit);
           selection.set(hit ? [hit] : []);
           choose(hit);
@@ -808,21 +837,29 @@ export function Viewports() {
         live: live(),
         at,
         shown,
+        colors: session.store.model().colors,
         roofs: ui.roofsShown(),
         views: [ui.dollhouse(), ui.oneBuilding(), ui.section()], // the renderer asks for these
       };
     },
-    ({ live: l, at, shown, roofs }) => {
+    ({ live: l, at, shown, roofs, colors }) => {
       l?.house.showRoofs(roofs);
       l?.house.showLevels((b, x) => shown.has(`${b}/${x}`));
-      l?.house.sync(at.variant);
+      l?.house.sync(at.variant, colors);
       l?.r.setTurn(((at.building?.place.angle ?? 0) * Math.PI) / 180);
       l?.r.requestRender();
     },
   );
   createEffect(
-    () => ({ on: ui.tool() === "walk", live: live() }),
-    ({ on, live: l }) => {
+    () => ({ tool: ui.tool(), live: live() }),
+    ({ tool, live: l }) => {
+      if (tool !== "paint") {
+        l?.house.tryOut(undefined);
+        l?.r.requestRender();
+      }
+      // One can paint while walking about.
+      if (tool === "paint" && walker.at()) return;
+      const on = tool === "walk";
       if (l && on) walks?.begin();
       else walks?.end();
     },

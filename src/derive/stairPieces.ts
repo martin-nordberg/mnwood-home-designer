@@ -3,6 +3,7 @@
 import { SURFACES } from "../data/looks.ts";
 import type { Prism } from "../geometry/solids.ts";
 import type { Level } from "../model/types.ts";
+import { surface } from "./finishes.ts";
 import { type Piece, piece, r3 } from "./pieces.ts";
 import { levelRail, slopingRail } from "./railings.ts";
 import { guardRuns, isOpen, type RailRun, stairRuns } from "./stairRails.ts";
@@ -14,7 +15,19 @@ const NOSING = 1;
 /** From the line along the steps' corners down to the underside. */
 const DEPTH = 9;
 
-const COLORS = [SURFACES.tread, SURFACES.trim];
+const own = (s: StairPlan, key: string) => ({
+  kind: "stair" as const,
+  id: s.id,
+  key,
+  finishes: s.stair.finishes,
+});
+const surfaces = (s: StairPlan) =>
+  s.stair.drop === undefined
+    ? [
+        surface("floor", own(s, "tread"), undefined, SURFACES.tread),
+        surface("trim", own(s, "side")),
+      ]
+    : [surface("foundation", own(s, "tread")), surface("foundation", own(s, "side"))];
 
 /** One railing, wherever it stands. */
 function railPiece(s: StairPlan, r: RailRun): Piece {
@@ -32,7 +45,14 @@ function railPiece(s: StairPlan, r: RailRun): Piece {
     },
     at: [r.a[0], r.a[1], r.z + (from / s.stair.tread) * s.rise],
     angle,
-    colors: [SURFACES.rail],
+    surfaces: [
+      surface(
+        s.stair.drop === undefined ? "trim" : "outTrim",
+        own(s, "rail"),
+        undefined,
+        SURFACES.rail,
+      ),
+    ],
   });
 }
 
@@ -48,7 +68,6 @@ export function* stairPieces(s: StairPlan, level: Level): Generator<Piece> {
   for (const r of runs) yield railPiece(s, r);
   const inset = { left: isOpen(s, "left", runs), right: isOpen(s, "right", runs) };
   const outdoors = s.stair.drop !== undefined;
-  const colors = outdoors ? [SURFACES.slab, SURFACES.slab] : COLORS;
   const item = { kind: "stair", id: s.id, level: s.from } as const;
   for (const [i, f] of s.flights.entries()) {
     if (f.risers < 2) continue;
@@ -58,7 +77,7 @@ export function* stairPieces(s: StairPlan, level: Level): Generator<Piece> {
       spec: { prisms: flight(s, f, i > 0, outdoors ? undefined : inset) },
       at: [f.at[0], f.at[1], f.z],
       angle: Math.atan2(f.u[1], f.u[0]),
-      colors,
+      surfaces: surfaces(s),
     });
   }
   const landing = s.treads.find((t) => t.landing);
@@ -89,7 +108,7 @@ export function* stairPieces(s: StairPlan, level: Level): Generator<Piece> {
     },
     at: [at[0], at[1], landing.z],
     angle: Math.atan2(u[1], u[0]),
-    colors: COLORS,
+    surfaces: surfaces(s),
   });
 }
 

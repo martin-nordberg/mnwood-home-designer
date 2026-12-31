@@ -125,6 +125,9 @@ export const MENUS: MenuDef[] = [
       "building.shed",
     ],
   },
-  { label: "Tools", items: ["tool.paint", "tool.measure", "tool.section", "tool.walk"] },
+  {
+    label: "Tools",
+    items: ["tool.paint", "tools.palettes", "tool.measure", "tool.section", "tool.walk"],
+  },
   { label: "Help", items: ["help.shortcuts", "help.expressKeys", "-", "help.about"] },
 ];

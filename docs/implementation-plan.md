@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.5: Phase 1 is done, and all of Phase 2 is built and waits for a hands-on check |
+| **Status** | Draft v0.6: Phases 0, 1 and 2 are done, and Phase 3 is under way |
 | **Implements** | `docs/requirements.md` v0.6, following `docs/design.md` |
 | **Last updated** | 2026-12-30 |
 

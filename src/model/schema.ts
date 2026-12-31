@@ -7,8 +7,10 @@ import {
   CAMERA_KINDS,
   DOOR_STYLES,
   DORMER_TYPES,
+  EXTERIOR_ROLES,
   GARAGE_STYLES,
   GRILLES,
+  INTERIOR_ROLES,
   ITEM_COLORS,
   type MnhdFile,
   OPENING_HEADS,
@@ -24,12 +26,34 @@ import {
 export const MEDIA_TYPE = "application/vnd.emmenwood.mnhd+json";
 export const EXTENSION = ".mnhd";
 /** Goes up with every change that needs a migration. */
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 
 export const num = v.pipe(v.number(), v.finite());
 const nonNeg = v.pipe(num, v.minValue(0));
 export const positive = v.pipe(num, v.gtValue(0));
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
+
+const ROLES = [...INTERIOR_ROLES, ...EXTERIOR_ROLES] as const;
+const finish = v.variant("kind", [
+  v.object({ kind: v.literal("paint"), color: id }),
+  v.object({ kind: v.literal("role"), role: v.picklist(ROLES) }),
+]);
+const finishes = v.object(
+  Object.fromEntries(ROLES.map((r) => [r, v.optional(finish)])) as Record<
+    (typeof ROLES)[number],
+    v.OptionalSchema<typeof finish, undefined>
+  >,
+);
+/** Of one thing's own surfaces, by what the program calls them. */
+const ownFinishes = v.optional(v.record(v.pipe(v.string(), v.maxLength(100)), finish));
+
+export const paintColor = v.object({
+  id,
+  palette: v.string(),
+  number: v.string(),
+  name: v.string(),
+  hex: v.pipe(v.string(), v.hexColor()),
+});
 
 export const wall = v.object({
   a: id,
@@ -38,6 +62,7 @@ export const wall = v.object({
   thickness: v.optional(nonNeg),
   height: v.optional(positive),
   line: v.picklist(["left", "center", "right"]),
+  finishes: ownFinishes,
 });
 
 export const room = v.object({
@@ -48,6 +73,7 @@ export const room = v.object({
   ceilingShape: v.picklist(["flat", "vaulted", "arched"]),
   floorOffset: num,
   openToBelow: v.boolean(),
+  finishes: v.optional(finishes),
 });
 
 export const opening = v.object({
@@ -65,6 +91,7 @@ export const opening = v.object({
   sidelights: v.optional(v.picklist(SIDELIGHTS)),
   transom: v.optional(v.literal(true)),
   bay: v.optional(v.object({ depth: positive, angle: positive })),
+  finishes: ownFinishes,
 });
 
 export const item = v.object({
@@ -152,6 +179,7 @@ const stair = v.object({
   sides: v.object({ left: side, right: side }),
   under: v.optional(id),
   drop: v.optional(positive),
+  finishes: ownFinishes,
 });
 
 const upper = v.object({ pitch: positive, height: nonNeg });
@@ -182,6 +210,7 @@ const roof = v.object({
   kind: v.picklist(["solid", "glass"]),
   edges: roofEdges,
   lost: v.optional(roofEdges),
+  finishes: ownFinishes,
 });
 
 const dormer = v.object({
@@ -200,6 +229,7 @@ const dormer = v.object({
     height: positive,
     grille: v.optional(v.picklist(GRILLES)),
   }),
+  finishes: ownFinishes,
 });
 
 const chimney = v.object({
@@ -210,6 +240,7 @@ const chimney = v.object({
   width: positive,
   depth: positive,
   top: v.optional(num),
+  finishes: ownFinishes,
 });
 
 /** The order lists every key once. */
@@ -272,6 +303,18 @@ const savedView = v.object({
   figure: v.optional(v.tuple([num, num, num])),
 });
 
+const schemeSet = v.pipe(
+  v.object({
+    schemes: v.record(id, v.object({ name: v.string(), finishes })),
+    order: v.pipe(v.array(id), v.minLength(1)),
+    active: id,
+  }),
+  v.check(
+    (s) => inOrder(s.schemes, s.order) && s.active in s.schemes,
+    "The list of color schemes doesn't match the schemes.",
+  ),
+);
+
 const variant = v.pipe(
   v.object({
     name: v.string(),
@@ -281,6 +324,7 @@ const variant = v.pipe(
     }),
     buildings: v.record(id, building),
     buildingOrder: v.array(id),
+    schemes: v.object({ interior: schemeSet, exterior: schemeSet }),
     savedViews: v.optional(v.record(id, savedView)),
   }),
   v.check(
@@ -307,6 +351,7 @@ const design = v.pipe(
     variants: v.record(id, variant),
     variantOrder: v.pipe(v.array(id), v.minLength(1)),
     assets: v.optional(v.record(id, asset), {}),
+    colors: v.record(id, paintColor),
   }),
   v.check(
     (d) => inOrder(d.variants, d.variantOrder),

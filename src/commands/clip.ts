@@ -10,9 +10,10 @@ import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { onWall, openingAxes, toWall, wallAxes } from "../derive/openings.ts";
 import type { P2 } from "../derive/wallGraph.ts";
-import { item, note, num, opening, room, wall } from "../model/schema.ts";
+import { item, note, num, opening, paintColor, room, wall } from "../model/schema.ts";
 import type {
   DimId,
+  Finish,
   Item,
   ItemId,
   Level,
@@ -21,12 +22,14 @@ import type {
   NoteId,
   Opening,
   OpeningId,
+  PaintColor,
   Room,
   RoomId,
   Wall,
   WallId,
 } from "../model/types.ts";
 import { defineCommand } from "./command.ts";
+import { dropColors } from "./finishes.ts";
 import { freeRoomName } from "./rooms.ts";
 import { type At, addLine, levelIn, NO_LEVEL, plain, settle } from "./walls.ts";
 
@@ -38,7 +41,9 @@ const clipSchema = v.object({
   walls: v.array(v.object({ ...wallFields, a: point, b: point })),
   /** `at` is where its middle is, and `u` the way its wall goes. */
   openings: v.array(v.object({ item: opening, at: point, u: point })),
-  rooms: v.array(room),
+  /** With the room each came from, for the paint on its walls. */
+  rooms: v.array(v.object({ ...room.entries, from: v.optional(v.string()) })),
+  colors: v.optional(v.array(paintColor), []),
   notes: v.array(note),
   items: v.optional(v.array(item), []),
   dims: v.array(v.object({ a: point, b: point, off: num })),
@@ -48,7 +53,8 @@ export interface Clip {
   "mnhd-clipboard": 1;
   walls: (Omit<Wall, "a" | "b"> & { a: P2; b: P2 })[];
   openings: { item: Opening; at: P2; u: P2 }[];
-  rooms: Room[];
+  rooms: (Room & { from?: RoomId | undefined })[];
+  colors: PaintColor[];
   notes: Note[];
   items: Item[];
   dims: { a: P2; b: P2; off: number }[];
@@ -74,7 +80,23 @@ export function parseClip(text: string): Clip | undefined {
   }
 }
 
-export function copyItems(level: Level, ids: Copied): Clip | undefined {
+type Own = Record<string, Finish>;
+/** The finishes of a wall's sides, or of what's in it, when left and right change over. */
+const overturned = (f: Own): Own =>
+  Object.fromEntries(
+    Object.entries(f).map(([k, v]) => [
+      k.replace(/\b(left|right)\b/, (s) => other[s as "left" | "right"]),
+      v,
+    ]),
+  );
+const turnedOver = <T extends { finishes?: Own | undefined }>(x: T, turn: boolean): T =>
+  turn && x.finishes ? { ...x, finishes: overturned(x.finishes) } : x;
+
+export function copyItems(
+  level: Level,
+  ids: Copied,
+  colors: Record<string, PaintColor> = {},
+): Clip | undefined {
   const graph = levelGraph(level);
   const areas = roomAreas(level);
   /** The stretch of each wall that comes along. A room brings only what's beside it. */
@@ -96,6 +118,7 @@ export function copyItems(level: Level, ids: Copied): Clip | undefined {
     walls: [],
     openings: [],
     rooms: [],
+    colors: [],
     notes: [],
     items: [],
     dims: [],
@@ -114,7 +137,8 @@ export function copyItems(level: Level, ids: Copied): Clip | undefined {
     if ((chosen.has(id) || inside) && axes)
       clip.openings.push({ item: o, at: onWall(axes, o.at, 0), u: axes.u });
   }
-  for (const id of ids.rooms ?? []) if (level.rooms[id]) clip.rooms.push(level.rooms[id]);
+  for (const id of ids.rooms ?? [])
+    if (level.rooms[id]) clip.rooms.push({ ...level.rooms[id], from: id });
   for (const id of ids.notes ?? []) if (level.notes[id]) clip.notes.push(level.notes[id]);
   for (const id of ids.items ?? []) if (level.items[id]) clip.items.push(level.items[id]);
   for (const id of ids.dims ?? []) {
@@ -130,6 +154,11 @@ export function copyItems(level: Level, ids: Copied): Clip | undefined {
     for (const [n, x] of Object.entries(level.items))
       if (!ids.items?.includes(n) && inArea([x.x, x.y], area)) clip.items.push(x);
   }
+  const painted = [...clip.walls, ...clip.openings.map((o) => o.item), ...clip.rooms];
+  const used = painted.flatMap((x) => Object.values(x.finishes ?? {}));
+  clip.colors = Object.values(colors).filter((c) =>
+    used.some((f) => f.kind === "paint" && f.color === c.id),
+  );
   const { walls, openings, notes, dims, items } = clip;
   const count = walls.length + openings.length + notes.length + dims.length + items.length;
   return count ? clip : undefined;
@@ -179,14 +208,15 @@ export function placeClip(c: Clip, { dx, dy, mirror = false, turns = 0 }: Placin
   };
   return {
     "mnhd-clipboard": 1,
+    colors: c.colors,
     walls: c.walls.map((w) => ({
-      ...w,
+      ...turnedOver(w, mirror),
       a: go(w.a),
       b: go(w.b),
       line: mirror ? other[w.line] : w.line,
     })),
     openings: c.openings.map((o) => ({
-      item: mirror ? { ...o.item, swing: other[o.item.swing] } : o.item,
+      item: mirror ? { ...turnedOver(o.item, true), swing: other[o.item.swing] } : o.item,
       at: go(o.at),
       u: spin(...o.u),
     })),
@@ -241,7 +271,7 @@ export const pasteClip = defineCommand<At & { clip: Clip; label?: string }>({
       if (taken) continue;
       const turned = axes.u[0] * u[0] + axes.u[1] * u[1] < 0;
       level.openings[ctx.newId()] = {
-        ...item,
+        ...turnedOver(item, turned),
         host: { wall: host[0] },
         at: along,
         hinge: turned ? (item.hinge === "start" ? "end" : "start") : item.hinge,
@@ -252,13 +282,37 @@ export const pasteClip = defineCommand<At & { clip: Clip; label?: string }>({
     if (alone && homeless) return { error: "Doors and windows need a wall to go into." };
     // Rooms the paste made get the settings of the ones copied.
     const areas = roomAreas(plain(level) as Level);
+    const became = new Map<RoomId, RoomId>();
     for (const r of clip.rooms) {
       const hit = [...areas].find(([, area]) => inArea([r.seed.x, r.seed.y], area))?.[0];
       const now = hit === undefined ? undefined : level.rooms[hit];
       if (!now || hit === undefined || was.rooms[hit]) continue;
-      const { seed: _, ...settings } = r;
+      const { seed: _, from, ...settings } = r;
+      if (from) became.set(from, hit);
       Object.assign(now, settings, { name: freeRoomName(level, r.name || "Room", hit) });
     }
+    for (const c of clip.colors) draft.colors[c.id] ??= { ...c };
+    // And its walls their paint, on the sides that face the same rooms.
+    for (const w of clip.walls) {
+      if (!w.finishes) continue;
+      const middle: P2 = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2];
+      for (const [id, now] of Object.entries(level.walls)) {
+        const axes = was.walls[id] ? undefined : wallAxes(level, now);
+        if (!axes) continue;
+        const [along, left] = toWall(axes, middle);
+        if (Math.abs(left) > 0.1 || along < 0 || along > axes.length) continue;
+        const u = [w.b[0] - w.a[0], w.b[1] - w.a[1]] as const;
+        const back = axes.u[0] * u[0] + axes.u[1] * u[1];
+        if (Math.abs(axes.u[0] * u[1] - axes.u[1] * u[0]) > 0.01) continue;
+        const kept = Object.entries(turnedOver(w, back < 0).finishes ?? {}).flatMap(([k, f]) => {
+          const [side, room] = k.split("/");
+          const to = room && became.get(room);
+          return room && !to ? [] : [[to ? `${side}/${to}` : k, { ...f }] as const];
+        });
+        if (kept.length) now.finishes = { ...now.finishes, ...Object.fromEntries(kept) };
+      }
+    }
+    dropColors(draft);
   },
 });
 

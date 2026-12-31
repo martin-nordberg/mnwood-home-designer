@@ -5,6 +5,7 @@
  */
 
 import { type Accessor, createSignal } from "solid-js";
+import type { PaintTarget } from "../commands/finishes.ts";
 import type { RoofStyle } from "../geometry/roofs/roof.ts";
 import type {
   BuildingId,
@@ -17,6 +18,7 @@ import type {
   WallKind,
   WindowType,
 } from "../model/types.ts";
+import type { Brush, Reach } from "./painting.ts";
 import type { SelItem } from "./selection.ts";
 
 export type ToolId =
@@ -188,6 +190,17 @@ export interface UiState {
   /** Which other level shows faintly under the plan [LEVEL-02]. */
   underlay: Accessor<Underlay>;
   setUnderlay(u: Underlay): void;
+  /** What the paint tool paints with, and how far it reaches [COLOR-08]. */
+  brush: Accessor<Brush | undefined>;
+  setBrush(b: Brush | undefined): void;
+  reach: Accessor<Reach>;
+  setReach(r: Reach): void;
+  /** The next click takes up a color instead. */
+  sampling: Accessor<boolean>;
+  setSampling(on: boolean): void;
+  /** What a click would paint. */
+  paintTarget: Accessor<PaintTarget | undefined>;
+  setPaintTarget(t: PaintTarget | undefined): void;
   viewRequests: Emitter<ViewRequest>;
   activeView: Accessor<ActiveView | undefined>;
   setActiveView(v: ActiveView | undefined): void;
@@ -247,6 +260,10 @@ export function createUiState(): UiState {
   const [activeView, setActiveView] = createSignal<ActiveView | undefined>(undefined);
   const [renaming, setRenaming] = createSignal<string | undefined>(undefined);
   const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
+  const [brush, setBrush] = createSignal<Brush | undefined>(undefined);
+  const [reach, setReach] = createSignal<Reach>("auto");
+  const [sampling, setSampling] = createSignal(false);
+  const [paintTarget, setPaintTarget] = createSignal<PaintTarget | undefined>(undefined);
   const [underlay, setUnderlay] = createSignal<Underlay>("none");
   let nextNotice = 1;
   const dismiss = (id: number) => setNotices((list) => list.filter((n) => n.id !== id));
@@ -284,6 +301,14 @@ export function createUiState(): UiState {
     anyHidden: () => hidden().size > 0,
     underlay,
     setUnderlay: (u) => setUnderlay(u),
+    brush,
+    setBrush: (b) => setBrush(() => b),
+    reach,
+    setReach: (r) => setReach(r),
+    sampling,
+    setSampling: (on) => setSampling(on),
+    paintTarget,
+    setPaintTarget: (t) => setPaintTarget(() => t),
     viewRequests: createEmitter<ViewRequest>(),
     activeView,
     setActiveView: (v) => setActiveView(() => v),

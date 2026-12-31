@@ -64,7 +64,7 @@ export function createClipboard(session: Session): Clipboard {
     const c = chosen();
     const variant = store.current().variants[store.currentVariant()];
     const level = c && variant?.buildings[c.at.building]?.levels[c.at.level];
-    return level && copyItems(level, c.copied);
+    return level && copyItems(level, c.copied, store.current().colors);
   };
   const place = (clip: Clip, label: string, mirror = false) => {
     if (!session.place().level) return false;

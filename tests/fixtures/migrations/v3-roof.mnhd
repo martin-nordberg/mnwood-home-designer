@@ -1,0 +1,585 @@
+{
+ "format": "mnhd",
+ "formatVersion": 3,
+ "appVersion": "0.0.0",
+ "design": {
+  "id": "wpt92o6uguq8",
+  "meta": {
+   "title": "Untitled",
+   "notes": "",
+   "created": "2026-12-31T13:32:51.846Z",
+   "modified": "2026-12-31T00:00:00.000Z"
+  },
+  "settings": {
+   "drawSnap": 6,
+   "adjustSnap": 1,
+   "dimTextSize": 13,
+   "fullDims": false
+  },
+  "variants": {
+   "bblvfkupxznf": {
+    "name": "Variant 1",
+    "site": {
+     "north": 0,
+     "latitude": 42
+    },
+    "buildings": {
+     "riy4rd720n5o": {
+      "name": "House",
+      "kind": "house",
+      "place": {
+       "x": 0,
+       "y": 0,
+       "angle": 0,
+       "floorZ": 0
+      },
+      "levels": {
+       "p9frlia4chbw": {
+        "name": "First floor",
+        "ceiling": 96,
+        "floorThickness": 12,
+        "nodes": {
+         "7fixrojuhwvu": {
+          "x": 0,
+          "y": 0
+         },
+         "nfp4d0h3x16r": {
+          "x": 672,
+          "y": 0
+         },
+         "mhqm0yrfl1id": {
+          "x": 672,
+          "y": 336
+         },
+         "jrydmxnud96d": {
+          "x": 0,
+          "y": 336
+         },
+         "kdhucnbe10um": {
+          "x": 360,
+          "y": 0,
+          "on": "jtf50ietcoln"
+         },
+         "j4ulbg6trqq5": {
+          "x": 360,
+          "y": 336,
+          "on": "y818deb3uowz"
+         },
+         "yyrrrr38o27t": {
+          "x": 360,
+          "y": 144,
+          "on": "afj2cezw5v3r"
+         },
+         "fy2svyonvbjb": {
+          "x": 672,
+          "y": 144,
+          "on": "cqde2d3fonlf"
+         },
+         "gqiojbmwcmhv": {
+          "x": 360,
+          "y": 192,
+          "on": "afj2cezw5v3r"
+         },
+         "buparcshlbr3": {
+          "x": 672,
+          "y": 192,
+          "on": "cqde2d3fonlf"
+         },
+         "4exwvu574pj0": {
+          "x": 516,
+          "y": 0,
+          "on": "jtf50ietcoln"
+         },
+         "q79kerlj8juo": {
+          "x": 516,
+          "y": 144,
+          "on": "5kjsk26ooavw"
+         },
+         "e582498bpjtp": {
+          "x": 444,
+          "y": 192,
+          "on": "d61pn0h42psx"
+         },
+         "rix63oiml4dp": {
+          "x": 444,
+          "y": 336,
+          "on": "y818deb3uowz"
+         },
+         "um540l5n2vkd": {
+          "x": 516,
+          "y": 192,
+          "on": "d61pn0h42psx"
+         },
+         "ev669jvpmoq8": {
+          "x": 516,
+          "y": 336,
+          "on": "y818deb3uowz"
+         },
+         "vg1w5snlc1x8": {
+          "x": 0,
+          "y": 168,
+          "on": "5fpl4wjwpct4"
+         },
+         "n1xgu8oxziq1": {
+          "x": 360,
+          "y": 168,
+          "on": "afj2cezw5v3r"
+         }
+        },
+        "walls": {
+         "jtf50ietcoln": {
+          "a": "7fixrojuhwvu",
+          "b": "nfp4d0h3x16r",
+          "kind": "exterior",
+          "line": "right"
+         },
+         "cqde2d3fonlf": {
+          "a": "nfp4d0h3x16r",
+          "b": "mhqm0yrfl1id",
+          "kind": "exterior",
+          "line": "right"
+         },
+         "y818deb3uowz": {
+          "a": "mhqm0yrfl1id",
+          "b": "jrydmxnud96d",
+          "kind": "exterior",
+          "line": "right"
+         },
+         "5fpl4wjwpct4": {
+          "a": "jrydmxnud96d",
+          "b": "7fixrojuhwvu",
+          "kind": "exterior",
+          "line": "right"
+         },
+         "afj2cezw5v3r": {
+          "a": "kdhucnbe10um",
+          "b": "j4ulbg6trqq5",
+          "kind": "interior",
+          "line": "center"
+         },
+         "5kjsk26ooavw": {
+          "a": "yyrrrr38o27t",
+          "b": "fy2svyonvbjb",
+          "kind": "interior",
+          "line": "center"
+         },
+         "d61pn0h42psx": {
+          "a": "gqiojbmwcmhv",
+          "b": "buparcshlbr3",
+          "kind": "interior",
+          "line": "center"
+         },
+         "td4eq3xnyyzf": {
+          "a": "4exwvu574pj0",
+          "b": "q79kerlj8juo",
+          "kind": "interior",
+          "line": "center"
+         },
+         "l9mcygnxm57l": {
+          "a": "e582498bpjtp",
+          "b": "rix63oiml4dp",
+          "kind": "interior",
+          "line": "center"
+         },
+         "b4y0ppw4d4k5": {
+          "a": "um540l5n2vkd",
+          "b": "ev669jvpmoq8",
+          "kind": "interior",
+          "line": "center"
+         },
+         "s91kc7ov06f9": {
+          "a": "vg1w5snlc1x8",
+          "b": "n1xgu8oxziq1",
+          "kind": "divider",
+          "line": "center"
+         }
+        },
+        "rooms": {
+         "aawlvmxy239f": {
+          "seed": {
+           "x": 182.375,
+           "y": 87.5
+          },
+          "name": "Living room",
+          "use": "living",
+          "ceilingShape": "flat",
+          "floorOffset": 0,
+          "openToBelow": false
+         },
+         "q2v5nryvr3q3": {
+          "seed": {
+           "x": 591.625,
+           "y": 261.625
+          },
+          "name": "Main bedroom",
+          "use": "bedroom",
+          "ceilingShape": "flat",
+          "floorOffset": 0,
+          "openToBelow": false
+         },
+         "wo9o3z0zctk7": {
+          "seed": {
+           "x": 438,
+           "y": 74.375
+          },
+          "name": "Bedroom 2",
+          "use": "bedroom",
+          "ceilingShape": "flat",
+          "floorOffset": 0,
+          "openToBelow": false
+         },
+         "wiakn9qknyuv": {
+          "seed": {
+           "x": 513.625,
+           "y": 168
+          },
+          "name": "Hall",
+          "use": "hall",
+          "ceilingShape": "flat",
+          "floorOffset": 0,
+          "openToBelow": false
+         },
+         "c6cnjsktyw3q": {
+          "seed": {
+           "x": 591.625,
+           "y": 74.375
+          },
+          "name": "Bedroom 3",
+          "use": "bedroom",
+          "ceilingShape": "flat",
+          "floorOffset": 0,
+          "openToBelow": false
+         },
+         "vz340qpkekhi": {
+          "seed": {
+           "x": 402,
+           "y": 261.625
+          },
+          "name": "Bath",
+          "use": "bath",
+          "ceilingShape": "flat",
+          "floorOffset": 0,
+          "openToBelow": false
+         },
+         "d54yempaxlzg": {
+          "seed": {
+           "x": 480,
+           "y": 261.625
+          },
+          "name": "Main bath",
+          "use": "bath",
+          "ceilingShape": "flat",
+          "floorOffset": 0,
+          "openToBelow": false
+         },
+         "pg6j6dv8ot0h": {
+          "seed": {
+           "x": 182.375,
+           "y": 248.5
+          },
+          "name": "Kitchen",
+          "use": "kitchen",
+          "ceilingShape": "flat",
+          "floorOffset": 0,
+          "openToBelow": false
+         }
+        },
+        "openings": {
+         "kl0jj9ouoggc": {
+          "host": {
+           "wall": "jtf50ietcoln"
+          },
+          "at": 144,
+          "width": 36,
+          "height": 80,
+          "sill": 0,
+          "type": "hinged",
+          "hinge": "start",
+          "swing": "left",
+          "style": "panel6"
+         },
+         "hsuhnkdl0q8q": {
+          "host": {
+           "wall": "5kjsk26ooavw"
+          },
+          "at": 72.25,
+          "width": 32,
+          "height": 80,
+          "sill": 0,
+          "type": "hinged",
+          "hinge": "start",
+          "swing": "right",
+          "style": "panel6"
+         },
+         "dyrrrvw8z7bp": {
+          "host": {
+           "wall": "5kjsk26ooavw"
+          },
+          "at": 204.25,
+          "width": 32,
+          "height": 80,
+          "sill": 0,
+          "type": "hinged",
+          "hinge": "start",
+          "swing": "right",
+          "style": "panel6"
+         },
+         "wy8nbihrnelc": {
+          "host": {
+           "wall": "d61pn0h42psx"
+          },
+          "at": 36.25,
+          "width": 32,
+          "height": 80,
+          "sill": 0,
+          "type": "hinged",
+          "hinge": "start",
+          "swing": "right",
+          "style": "panel6"
+         },
+         "ox21r9biafbv": {
+          "host": {
+           "wall": "d61pn0h42psx"
+          },
+          "at": 204.25,
+          "width": 32,
+          "height": 80,
+          "sill": 0,
+          "type": "hinged",
+          "hinge": "start",
+          "swing": "right",
+          "style": "panel6"
+         },
+         "6uwmvdsy0wyu": {
+          "host": {
+           "wall": "b4y0ppw4d4k5"
+          },
+          "at": 69.625,
+          "width": 32,
+          "height": 80,
+          "sill": 0,
+          "type": "hinged",
+          "hinge": "end",
+          "swing": "right",
+          "style": "panel6"
+         },
+         "s7mp1wi1jidk": {
+          "host": {
+           "wall": "afj2cezw5v3r"
+          },
+          "at": 168,
+          "width": 43,
+          "height": 80,
+          "sill": 0,
+          "type": "cased",
+          "hinge": "end",
+          "swing": "right"
+         },
+         "b0h229kmikf6": {
+          "host": {
+           "wall": "jtf50ietcoln"
+          },
+          "at": 60,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "start",
+          "swing": "right"
+         },
+         "1wsdjdn6eby3": {
+          "host": {
+           "wall": "jtf50ietcoln"
+          },
+          "at": 239.75,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "end",
+          "swing": "right"
+         },
+         "f3lwj8jfqqbv": {
+          "host": {
+           "wall": "jtf50ietcoln"
+          },
+          "at": 432.25,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "start",
+          "swing": "right"
+         },
+         "zslohv7n5c7f": {
+          "host": {
+           "wall": "jtf50ietcoln"
+          },
+          "at": 588.25,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "start",
+          "swing": "right"
+         },
+         "211314b2sqqv": {
+          "host": {
+           "wall": "cqde2d3fonlf"
+          },
+          "at": 74.375,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "end",
+          "swing": "right"
+         },
+         "qi66jim19yfm": {
+          "host": {
+           "wall": "cqde2d3fonlf"
+          },
+          "at": 261.625,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "end",
+          "swing": "right"
+         },
+         "j24a94y2xko4": {
+          "host": {
+           "wall": "y818deb3uowz"
+          },
+          "at": 83.75,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "end",
+          "swing": "right"
+         },
+         "knor5i3boicn": {
+          "host": {
+           "wall": "y818deb3uowz"
+          },
+          "at": 275.75,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "end",
+          "swing": "right"
+         },
+         "4e9dhh5h69c7": {
+          "host": {
+           "wall": "y818deb3uowz"
+          },
+          "at": 432.25,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "start",
+          "swing": "right"
+         },
+         "5aveza789xam": {
+          "host": {
+           "wall": "y818deb3uowz"
+          },
+          "at": 576,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "end",
+          "swing": "right"
+         },
+         "koewkjpe5pb9": {
+          "host": {
+           "wall": "5fpl4wjwpct4"
+          },
+          "at": 252,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "end",
+          "swing": "right"
+         },
+         "gxew47kmuivh": {
+          "host": {
+           "wall": "5fpl4wjwpct4"
+          },
+          "at": 84,
+          "width": 36,
+          "height": 48,
+          "sill": 32,
+          "type": "doubleHung",
+          "hinge": "start",
+          "swing": "right"
+         }
+        },
+        "dims": {
+         "changes": {},
+         "manual": {}
+        },
+        "notes": {},
+        "items": {}
+       }
+      },
+      "levelOrder": [
+       "p9frlia4chbw"
+      ],
+      "firstFloor": "p9frlia4chbw",
+      "stairs": {},
+      "roofs": {
+       "ehm0g8eohb4y": {
+        "name": "Roof",
+        "level": "p9frlia4chbw",
+        "outline": {
+         "seed": {
+          "x": 448,
+          "y": 224
+         }
+        },
+        "overhang": 12,
+        "levelEaves": true,
+        "thickness": 9,
+        "raise": 0,
+        "kind": "solid",
+        "pitch": 6,
+        "edges": {
+         "cqde2d3fonlf": {
+          "type": "gable"
+         },
+         "5fpl4wjwpct4": {
+          "type": "gable"
+         }
+        }
+       }
+      },
+      "dormers": {},
+      "chimneys": {
+       "u1nn6bvbf1nr": {
+        "from": "p9frlia4chbw",
+        "x": 240,
+        "y": 252,
+        "angle": 0,
+        "width": 48,
+        "depth": 24
+       }
+      }
+     }
+    },
+    "buildingOrder": [
+     "riy4rd720n5o"
+    ]
+   }
+  },
+  "variantOrder": [
+   "bblvfkupxznf"
+  ],
+  "assets": {}
+ }
+}

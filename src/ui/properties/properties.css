@@ -150,3 +150,172 @@ textarea.prop-text {
   font-size: 0.82rem;
   color: var(--warning, #e0a040);
 }
+
+/* Finish and the paint picker [COLOR-01, COLOR-02]. */
+.finish {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 100%;
+}
+.paint-current {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  padding: 0 0.4rem;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.paint-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.swatch {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid var(--text-muted);
+  border-radius: 3px;
+}
+.paint-picker {
+  margin: 0.3rem 0 0;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-width: 0;
+}
+.paint-picker-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+.paint-picker-label {
+  margin: 0.4rem 0 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.paint-note {
+  margin: 0.2rem 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+  gap: 4px;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.swatch-cell {
+  aspect-ratio: 1;
+  min-width: 28px;
+  border: 1px solid rgb(0 0 0 / 0.35);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.swatch-cell.current {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.paint-picker-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.paint-picker-foot input[type="color"] {
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.paint-picker button.link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0.2rem;
+}
+
+/* Palette manager [COLOR-02]. */
+.palette-manager {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: 1rem;
+  min-height: 22rem;
+}
+.palette-list select {
+  width: 100%;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.palette-list-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+.palette-detail {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.palette-colors {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.4rem 0;
+}
+.palette-colors th {
+  text-align: left;
+  color: var(--text-muted);
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+.palette-colors input[type="text"] {
+  width: 100%;
+  min-height: 28px;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 0.3rem;
+  font: inherit;
+}
+.palette-colors input[type="color"] {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.paint-current.chosen {
+  outline: 2px solid var(--accent);
+}
+.finish-line {
+  display: flex;
+  gap: 0.3rem;
+  width: 100%;
+}
+.finish-line .paint-current {
+  flex: 1;
+  min-width: 0;
+}
+.role-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.3rem;
+  margin: 0.4rem 0;
+}

@@ -28,12 +28,27 @@ const eachBuilding =
     return { ...file, design: { ...design, variants } };
   };
 
+const oneScheme = (): JsonObject => ({
+  schemes: { first: { name: "Scheme 1", finishes: {} } },
+  order: ["first"],
+  active: "first",
+});
+
 /** Keyed by the version a step upgrades *from*. */
 export const migrations: Record<number, MigrationStep> = {
   // Stairs.
   1: eachBuilding((b) => ({ ...b, stairs: {} })),
   // Roofs, dormers and chimneys.
   2: eachBuilding((b) => ({ ...b, roofs: {}, dormers: {}, chimneys: {} })),
+  // Colors and schemes.
+  3: (file) => {
+    const design = object(file.design);
+    const variants = mapValues(design.variants, (variant) => ({
+      ...variant,
+      schemes: { interior: oneScheme(), exterior: oneScheme() },
+    }));
+    return { ...file, design: { ...design, variants, colors: {} } };
+  },
 };
 
 export type MigrationResult =

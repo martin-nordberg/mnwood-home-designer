@@ -47,6 +47,7 @@ import {
 import { labelKey, manualLine } from "../../plan/labels.ts";
 import { FLIPS } from "../../tools/openingDrag.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
+import { RoomColors } from "./FinishField.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
 import { SizeOptions } from "./SizeOptions.tsx";
@@ -234,6 +235,7 @@ export function RoomProperties(props: { item: Of<"room"> }) {
               />
             </Row>
           </Show>
+          <RoomColors at={{ ...at(), id: props.item.id }} room={r()} />
           <Row label="Label">
             <Check
               label="Show in the plan"

@@ -3,9 +3,10 @@
 import { SURFACES } from "../data/looks.ts";
 import type { P3 } from "../geometry/roofs/solve.ts";
 import type { Prism, RoofBody, RoofSolid } from "../geometry/solids.ts";
-import type { Level, Room, Wall } from "../model/types.ts";
+import type { Finish, Level, Role, Room, Wall } from "../model/types.ts";
 import type { ChimneyPlan } from "./chimneys.ts";
 import { DORMER_WALL, type DormerPlan } from "./dormers.ts";
+import { fixed, surface } from "./finishes.ts";
 import { type Piece, piece, r3 } from "./pieces.ts";
 import { clipLine } from "./roofLines.ts";
 import type { RoofPlan } from "./roofs.ts";
@@ -36,7 +37,15 @@ export function placed(
   };
 }
 
+type Kind = "roof" | "dormer" | "chimney";
+/** Its own surfaces: the covering, the trim at its edges, and so on. */
+const has =
+  (kind: Kind, id: string, finishes: Record<string, Finish> | undefined) =>
+  (role: Role, key: string = role, base?: string) =>
+    surface(role, { kind, id, key, finishes }, undefined, base);
+
 export function* roofPieces(r: RoofPlan): Generator<Piece> {
+  const as = has("roof", r.id, r.roof.finishes);
   const item = { kind: "roof", id: r.id } as const;
   if (!r.solid) {
     // It can't be worked out: a flat lid, until it's put right.
@@ -49,7 +58,7 @@ export function* roofPieces(r: RoofPlan): Generator<Piece> {
       spec: { prisms: [prism] },
       at: [0, 0, r.bearing - r.floor - r.roof.thickness],
       angle: 0,
-      colors: [SURFACES.roof],
+      surfaces: [as("roof")],
     });
     return;
   }
@@ -72,7 +81,7 @@ export function* roofPieces(r: RoofPlan): Generator<Piece> {
       spec: { prisms: [], roof: { ...solid, own: { ...low, thickness: PANE } } },
       at: [0, 0, 0],
       angle: 0,
-      colors: [SURFACES.glass, SURFACES.glass, SURFACES.glass],
+      surfaces: [0, 1, 2].map(() => fixed(SURFACES.glass)),
       glass: true,
     });
     solid.only = bars(r).map((s) => s.map(point));
@@ -84,10 +93,7 @@ export function* roofPieces(r: RoofPlan): Generator<Piece> {
     spec: { prisms: [], roof: solid },
     at: [0, 0, 0],
     angle: 0,
-    colors:
-      r.roof.kind === "glass"
-        ? [SURFACES.trim, SURFACES.trim, SURFACES.trim]
-        : [SURFACES.roof, SURFACES.trim, SURFACES.trim],
+    surfaces: [as(r.roof.kind === "glass" ? "outTrim" : "roof"), as("outTrim"), as("outTrim")],
   });
 }
 
@@ -95,6 +101,7 @@ export function* roofPieces(r: RoofPlan): Generator<Piece> {
 export function* dormerPieces(r: RoofPlan, d: DormerPlan): Generator<Piece> {
   if (!d.solid || !d.body || !r.body) return;
   const item = { kind: "dormer", id: d.id } as const;
+  const as = has("dormer", d.id, d.dormer.finishes);
   const at = [d.front[0], d.front[1], r.floor] as const;
   const angle = Math.atan2(d.u[1], d.u[0]);
   const base = { item, at: [at[0], at[1], 0] as [number, number, number], angle };
@@ -119,7 +126,7 @@ export function* dormerPieces(r: RoofPlan, d: DormerPlan): Generator<Piece> {
         })),
       },
     },
-    colors: [SURFACES.roof, SURFACES.trim, SURFACES.trim],
+    surfaces: [as("roof"), as("outTrim"), as("outTrim")],
   });
   // The front is along X, and the sides run back from it.
   const half = r3(d.dormer.width / 2);
@@ -166,7 +173,7 @@ export function* dormerPieces(r: RoofPlan, d: DormerPlan): Generator<Piece> {
     ...base,
     id: `dormer:${d.id}:walls`,
     spec: { prisms: [walls] },
-    colors: [SURFACES.wall, SURFACES.siding, SURFACES.trim],
+    surfaces: [as("wall"), as("siding"), as("outTrim")],
   });
   const { solid, glass } = unitSpec({
     type,
@@ -182,8 +189,9 @@ export function* dormerPieces(r: RoofPlan, d: DormerPlan): Generator<Piece> {
       sill,
     ];
     const id = `dormer:${d.id}:window:${i}`;
-    const colors = [SURFACES.trim, SURFACES.trim];
-    yield piece({ item, id, spec: solid, at: spot, angle, colors });
+    // Y goes into the house.
+    const surfaces = [as("trim"), as("trim"), as("outTrim"), as("outTrim")];
+    yield piece({ item, id, spec: solid, at: spot, angle, surfaces });
     if (glass)
       yield piece({
         item,
@@ -191,7 +199,7 @@ export function* dormerPieces(r: RoofPlan, d: DormerPlan): Generator<Piece> {
         spec: glass,
         at: spot,
         angle,
-        colors: [SURFACES.glass],
+        surfaces: [fixed(SURFACES.glass)],
         glass: true,
       });
   }
@@ -199,7 +207,8 @@ export function* dormerPieces(r: RoofPlan, d: DormerPlan): Generator<Piece> {
 
 /** The part of a chimney on one level: up to the next one, or all the way with its cap. */
 export function chimneyPiece(c: ChimneyPlan, floor: number, to: number | undefined, from: string) {
-  const { width, depth, angle } = c.chimney;
+  const { width, depth, angle, finishes } = c.chimney;
+  const as = has("chimney", c.id, finishes);
   const box = (more: number, z: [number, number], slot: number): Prism => {
     const [x, y] = [r3(width / 2 + more), r3(depth / 2 + more)];
     return {
@@ -230,7 +239,7 @@ export function chimneyPiece(c: ChimneyPlan, floor: number, to: number | undefin
     spec: { prisms },
     at: [c.chimney.x, c.chimney.y, 0],
     angle: (angle * Math.PI) / 180,
-    colors: [SURFACES.brick, SURFACES.cap],
+    surfaces: [as("masonry"), as("masonry", "cap", SURFACES.cap)],
   });
 }
 

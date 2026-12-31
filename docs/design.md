@@ -203,7 +203,7 @@ interface Wall {
   kind: 'exterior' | 'interior' | 'half' | 'railing' | 'divider' | 'glazed'; // [WALL-03, 07, 08, 12]
   thickness?: number; height?: number;   // override the kind's defaults
   line: 'left' | 'center' | 'right';     // which part of the wall the node line follows
-  surfaces?: Record<SurfaceKey, SurfaceOverride>; // accent walls [COLOR-03]
+  finishes?: Record<string, Finish>;       // accent walls, "left/<room>" [COLOR-03]
 }
 ```
 
@@ -593,9 +593,13 @@ A surface's finish is found in this order [COLOR-09, COLOR-10]:
 3. the active scheme's color for that role
 4. the built-in default.
 
+Pieces carry the first two with each surface (`derive/finishes.ts`), and the renderer looks up the rest as it draws. So another scheme changes no piece. Doors and windows have their own trim and leaf on each side, so a front door can be red outside and white inside, and each room has its own trim.
+
+**What a click paints** (`app/painting.ts`): walls, ceilings and floors in their room; trim, doors, siding and the roof everywhere, by changing the scheme; and a surface that has its own color, only itself. Ctrl paints only the surface, and Shift swaps the two reaches: walls everywhere, or trim in one room. The view shows the result while pointing. Paint goes through glass.
+
 - **Interior roles**: main wall, accent, ceiling, trim, doors, floor, cabinets, island, counter. A room can override any of them, trim included [COLOR-04, COLOR-07].
-- **Exterior roles**: siding, second siding, trim, shutters, front door, garage door, roof, foundation, deck.
-- A `FinishRef` is a paint color, a wood species, or a named pattern with colors. Sherwin-Williams stays a separate file, loaded when first needed [COLOR-01].
+- **Exterior roles**: siding, second siding, trim, shutters, front door, garage door, roof, chimney, foundation, deck. A floor has one of three roles by the use of its room: ordinary, wet or work floors.
+- A `Finish` is a role (an accent wall follows the scheme), a paint color, a wood species, or a named pattern with colors. Sherwin-Williams stays a separate file, loaded when first needed [COLOR-01].
 - Switching schemes is a command, so it can be undone. Hovering over a scheme's name previews it.
 
 ---

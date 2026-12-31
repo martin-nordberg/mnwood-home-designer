@@ -7,15 +7,16 @@
  */
 
 import { WALL_DEFAULTS } from "../data/defaults.ts";
-import { floorColor, SURFACES } from "../data/looks.ts";
+import { floorRole, SURFACES } from "../data/looks.ts";
 import { headRise } from "../data/openingStyles.ts";
 import { isWindow } from "../data/openings.ts";
 import type { Prism, RoofBody, SolidSpec } from "../geometry/solids.ts";
-import type { Level, Opening, Room, Wall } from "../model/types.ts";
+import type { Level, Opening, Role, Room, Wall } from "../model/types.ts";
 import { bayParts, bayPlace } from "./bay.ts";
 import { type Beside, remember } from "./beside.ts";
 import { archRise, ceilingHeight, hasFloorAbove, longWay } from "./ceilings.ts";
 import { type Move, moveOf } from "./doorMoves.ts";
+import { fixed, type Surface, surface } from "./finishes.ts";
 import { levelGraph, roomAreas } from "./levelGraph.ts";
 import { openAreas, openEdges } from "./openBelow.ts";
 import { onWall, openingAxes, outOf, outward } from "./openings.ts";
@@ -52,8 +53,8 @@ export interface Piece {
   /** Where its origin is in the level, and how it's turned, in radians. */
   at: [number, number, number];
   angle: number;
-  /** A color for each of its surfaces. */
-  colors: readonly string[];
+  /** What each of its surfaces is. */
+  surfaces: readonly Surface[];
   glass?: boolean;
   /** The way out, of an outer wall and what's in it. */
   out?: P2;
@@ -183,17 +184,25 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
       angle: Math.atan2(u[1], u[0]),
       ...(out ? { out } : {}),
     };
-    const face = (room: number) => (room < 0 ? SURFACES.siding : SURFACES.wall);
-    const colors = [
-      face(s.leftRoom),
-      face(s.rightRoom),
-      SURFACES.cut,
-      SURFACES.trim,
-      SURFACES.siding,
+    const named = [s.leftRoom, s.rightRoom].map((i) => roomOf(level, graph.rooms[i]));
+    const mine = { kind: "wall", id: s.wall, finishes: wall.finishes } as const;
+    const face = (side: 0 | 1) => {
+      const name = side ? "right" : "left";
+      const room = named[side];
+      return (side ? s.rightRoom : s.leftRoom) < 0
+        ? surface("siding", { ...mine, key: name })
+        : surface("wall", { ...mine, key: room ? `${name}/${room.id}` : name }, room);
+    };
+    const surfaces = [
+      face(0),
+      face(1),
+      fixed(SURFACES.cut),
+      surface("trim"),
+      surface("siding", { ...mine, key: "over" }),
     ];
     const id = `wall:${s.wall}:${n}`;
     const covers = beside.covers ?? [];
-    const rooms = [s.leftRoom, s.rightRoom].map((i) => roomOf(level, graph.rooms[i])?.room);
+    const rooms = named.map((n) => n?.room);
     const attic = !!beside.above?.attic && Object.keys(beside.above.walls).length > 0;
     const how = wallUnder(level, wall, rooms, covers, attic);
     let under: Prism["under"];
@@ -223,19 +232,24 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
     }
     if (wall.kind === "railing" || wall.kind === "glazed") {
       const { solid, glass } = openWork(wall, { outline, left, right, low, height, holes, under });
-      const sides = edge ? SURFACES.trim : undefined;
+      const sides = edge ? surface("trim") : undefined;
+      const rail = named.some(Boolean) ? "trim" : "outTrim";
       yield piece({
         ...base,
         id,
         spec: solid,
-        colors: [SURFACES.rail, sides ?? face(s.leftRoom), sides ?? face(s.rightRoom)],
+        surfaces: [
+          surface(rail, { ...mine, key: "rail" }, undefined, SURFACES.rail),
+          sides ?? face(0),
+          sides ?? face(1),
+        ],
       });
       if (glass.prisms.length)
         yield piece({
           ...base,
           id: `${id}:glass`,
           spec: glass,
-          colors: [SURFACES.glass],
+          surfaces: [fixed(SURFACES.glass)],
           glass: true,
         });
       continue;
@@ -267,7 +281,7 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
       ...base,
       id,
       spec: { prisms: [prism], ...(seams.length ? { seams } : {}) },
-      colors,
+      surfaces,
     });
   }
 }
@@ -451,16 +465,25 @@ function* openings(level: Level): Generator<Piece> {
       angle: Math.atan2(w.u[1], w.u[0]),
       ...(out ? { out } : {}),
     };
+    const surfaces = openingSurfaces(level, id, o, wall);
     yield piece({
       ...base,
       id: `opening:${id}`,
       spec: solid,
-      colors: [SURFACES.trim, fillColor(o, wall)],
+      surfaces,
     });
     if (o.type === "bay") {
       const place = bayPlace(w, o);
       const angle = base.angle + (o.swing === "left" ? 0 : Math.PI);
-      for (const p of bayParts(o, r3(w.left - w.right), level.floorThickness)) {
+      for (const p of bayParts(o, r3(w.left - w.right), level.floorThickness, (role) => {
+        const side = o.swing === "left" ? "right" : "left";
+        const key = role === "trim" ? `trim/${side}` : `bay/${role}`;
+        return surface(
+          role,
+          { kind: "opening", id, key, finishes: o.finishes },
+          role in INDOORS ? roomBeside(level, o, side) : undefined,
+        );
+      })) {
         const [x, y] = place([p.at[0], p.at[1]]);
         yield piece({
           item: base.item,
@@ -468,7 +491,7 @@ function* openings(level: Level): Generator<Piece> {
           spec: p.spec,
           at: [x, y, o.sill + p.at[2]],
           angle: angle + p.angle,
-          colors: p.colors,
+          surfaces: p.surfaces,
           ...(p.glass ? { glass: true } : {}),
           ...(out ? { out } : {}),
         });
@@ -479,7 +502,7 @@ function* openings(level: Level): Generator<Piece> {
         ...base,
         id: `opening:${id}:glass`,
         spec: glass,
-        colors: [SURFACES.glass],
+        surfaces: [fixed(SURFACES.glass)],
         glass: true,
       });
     const left = out ? out[1] * w.u[0] - out[0] * w.u[1] > 0 : false;
@@ -489,7 +512,7 @@ function* openings(level: Level): Generator<Piece> {
         ...base,
         id: `opening:${id}:leaf${i}`,
         spec: leaf.solid,
-        colors: [SURFACES.trim, fillColor(o, wall)],
+        surfaces,
         move,
       });
       if (leaf.glass)
@@ -497,7 +520,7 @@ function* openings(level: Level): Generator<Piece> {
           ...base,
           id: `opening:${id}:leaf${i}:glass`,
           spec: leaf.glass,
-          colors: [SURFACES.glass],
+          surfaces: [fixed(SURFACES.glass)],
           glass: true,
           move,
         });
@@ -505,12 +528,48 @@ function* openings(level: Level): Generator<Piece> {
   }
 }
 
-const fillColor = (o: Opening, wall: Wall) =>
-  isWindow(o.type) || o.type === "slidingGlass"
-    ? SURFACES.sash
-    : wall.kind === "exterior" && o.type !== "garage"
-      ? SURFACES.entryDoor
-      : SURFACES.door;
+const INDOORS = { wall: true, trim: true };
+
+/** The room on one side of a door or window. */
+function roomBeside(level: Level, o: Opening, side: "left" | "right") {
+  const g = levelGraph(level);
+  const s = g.segments.find((x) => x.wall === o.host.wall && o.at >= x.start && o.at <= x.end);
+  return s && roomOf(level, g.rooms[side === "left" ? s.leftRoom : s.rightRoom]);
+}
+
+/** Its trim and what fills it, on the wall's left and then on its right. */
+function openingSurfaces(level: Level, id: string, o: Opening, wall: Wall): Surface[] {
+  const out = outward(level, o);
+  const w = openingAxes(level, o);
+  const outer = out && w ? (w.u[0] * out[1] - w.u[1] * out[0] > 0 ? "left" : "right") : undefined;
+  return (["left", "right"] as const).flatMap((side) => {
+    const room = roomBeside(level, o, side);
+    const outside = side === outer;
+    const of = (part: string, role: Role, base?: string) =>
+      surface(
+        role,
+        { kind: "opening", id, key: `${part}/${side}`, finishes: o.finishes },
+        room,
+        base,
+      );
+    const trim = outside ? "outTrim" : "trim";
+    return [
+      of("trim", trim),
+      isWindow(o.type) || o.type === "slidingGlass"
+        ? of("fill", trim, SURFACES.sash)
+        : of(
+            "fill",
+            !outside
+              ? "door"
+              : o.type === "garage"
+                ? "garageDoor"
+                : wall.kind === "exterior"
+                  ? "frontDoor"
+                  : "door",
+          ),
+    ];
+  });
+}
 
 /** A slab in every room, at its own height. One that's open to below has none [LEVEL-06, LEVEL-10]. */
 function* floors(level: Level, beside: Beside): Generator<Piece> {
@@ -564,7 +623,11 @@ function* floors(level: Level, beside: Beside): Generator<Piece> {
       },
       at: [x0, y0, z],
       angle: 0,
-      colors: [floorColor(room?.use ?? "other"), SURFACES.slab, SURFACES.trim],
+      surfaces: [
+        surface(floorRole(room?.use ?? "other"), undefined, id && room ? { id, room } : undefined),
+        fixed(SURFACES.slab),
+        surface("trim"),
+      ],
     });
   }
 }
@@ -621,7 +684,7 @@ function* ceilings(level: Level, beside: Beside): Generator<Piece> {
       // A hair below what's over it, so that the two don't flicker.
       at: [...origin, -CLEAR],
       angle: Math.atan2(u[1], u[0]),
-      colors: [SURFACES.ceiling],
+      surfaces: [surface("ceiling", undefined, named)],
     });
   }
 }

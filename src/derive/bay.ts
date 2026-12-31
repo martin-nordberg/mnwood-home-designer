@@ -8,7 +8,8 @@ import { SURFACES } from "../data/looks.ts";
 import { BAY } from "../data/openings.ts";
 import { buildRoof, type RoofEdgeSpec } from "../geometry/roofs/roof.ts";
 import type { Prism, SolidSpec } from "../geometry/solids.ts";
-import type { Opening } from "../model/types.ts";
+import type { Opening, Role } from "../model/types.ts";
+import { fixed, type Surface } from "./finishes.ts";
 import type { WallAxes } from "./openings.ts";
 import { unitSpec } from "./units.ts";
 import type { P2 } from "./wallGraph.ts";
@@ -118,12 +119,14 @@ export function bayParts(
   o: Pick<Opening, "width" | "height" | "sill" | "bay" | "grille">,
   thickness: number,
   floor: number,
+  /** Of a role, indoors or not. */
+  as: (role: Role) => Surface,
 ): {
   part: string;
   spec: SolidSpec;
   at: readonly [number, number, number];
   angle: number;
-  colors: string[];
+  surfaces: Surface[];
   glass?: true;
 }[] {
   const { outer, inner, windows } = bayShape(o, thickness);
@@ -175,7 +178,7 @@ export function bayParts(
       spec: { prisms },
       at,
       angle: 0,
-      colors: [SURFACES.wall, SURFACES.siding, SURFACES.trim],
+      surfaces: [as("wall"), as("siding"), as("outTrim")],
     },
   ];
   const slope: RoofEdgeSpec = { kind: "slope", pitch: PITCH, overhang: OVERHANG };
@@ -208,7 +211,7 @@ export function bayParts(
       },
       at,
       angle: 0,
-      colors: [SURFACES.roof, SURFACES.trim, SURFACES.trim],
+      surfaces: [as("roof"), as("outTrim"), as("outTrim")],
     });
   for (const [i, w] of windows.entries()) {
     const { solid, glass } = unitSpec({
@@ -223,14 +226,14 @@ export function bayParts(
       ...base,
       part: `window:${i}`,
       spec: solid,
-      colors: [SURFACES.trim, SURFACES.sash],
+      surfaces: [as("outTrim"), as("outTrim"), as("trim"), as("trim")],
     });
     if (glass)
       out.push({
         ...base,
         part: `window:${i}:glass`,
         spec: glass,
-        colors: [SURFACES.glass],
+        surfaces: [fixed(SURFACES.glass)],
         glass: true,
       });
   }

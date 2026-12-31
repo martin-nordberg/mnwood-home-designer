@@ -4,7 +4,15 @@
 import { CEILING_HEIGHT, FLOOR_THICKNESS } from "../data/defaults.ts";
 import { newId } from "./ids.ts";
 import { FORMAT_VERSION } from "./schema.ts";
-import type { Building, BuildingKind, Design, Level, MnhdFile, Variant } from "./types.ts";
+import type {
+  Building,
+  BuildingKind,
+  Design,
+  Level,
+  MnhdFile,
+  SchemeSet,
+  Variant,
+} from "./types.ts";
 import { APP_VERSION } from "./version.ts";
 
 type Ids = () => string;
@@ -42,6 +50,12 @@ export function newBuilding(name: string, kind: BuildingKind, ids: Ids = newId):
   };
 }
 
+const oneScheme = (): SchemeSet => ({
+  schemes: { first: { name: "Scheme 1", finishes: {} } },
+  order: ["first"],
+  active: "first",
+});
+
 /** A site with an empty house. */
 export function newVariant(name: string, ids: Ids = newId): Variant {
   const house = ids();
@@ -50,6 +64,7 @@ export function newVariant(name: string, ids: Ids = newId): Variant {
     site: { north: 0, latitude: 42 },
     buildings: { [house]: newBuilding("House", "house", ids) },
     buildingOrder: [house],
+    schemes: { interior: oneScheme(), exterior: oneScheme() },
   };
 }
 
@@ -63,6 +78,7 @@ export function newDesign(title = "Untitled", now = new Date(), ids: Ids = newId
     variants: { [variant]: newVariant("Variant 1", ids) },
     variantOrder: [variant],
     assets: {},
+    colors: {},
   };
 }
 
