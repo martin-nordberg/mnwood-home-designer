@@ -19,6 +19,9 @@ export const SURFACES = {
   rail: "#f3f0ea",
   glass: "#a9cbdc",
   slab: "#a9a49a",
+  /** Glass tops, oven doors and the like. */
+  dark: "#2b2e31",
+  basin: "#f4f5f3",
 } as const;
 
 const WOOD = "#c8a477";
@@ -45,6 +48,8 @@ export const ROLES: Record<Role, { name: string; base: string; byRoom?: true; ma
     island: { name: "Island", base: "#5d6b72", byRoom: true },
     counter: { name: "Countertops", base: "#d8d4cb", byRoom: true },
     tile: { name: "Wall tile", base: "#f0f1ed", byRoom: true, material: "subway-white" },
+    hardware: { name: "Handles and faucets", base: "#8f8a80" },
+    appliance: { name: "Appliances", base: "#b4b8ba" },
     beam: { name: "Beams", base: "#8d6a47", byRoom: true },
     siding: { name: "Siding", base: SURFACES.siding },
     siding2: { name: "Second siding", base: "#b9b1a0" },

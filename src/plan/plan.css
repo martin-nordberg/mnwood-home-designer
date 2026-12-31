@@ -256,6 +256,25 @@
   --item: #8c98a8;
 }
 
+/* Cabinets [FIX-01]: what hangs on the wall is dashed. */
+.plan .plan-cabinet {
+  fill: var(--plan-floor);
+  stroke: var(--plan-line);
+  stroke-width: 1.4px;
+}
+
+.plan .plan-faint {
+  stroke: var(--plan-line);
+  stroke-width: 0.7px;
+  opacity: 0.7;
+}
+
+.plan .plan-high {
+  stroke: var(--plan-line);
+  stroke-width: 1px;
+  stroke-dasharray: 5 3;
+}
+
 /* The strip at the bottom of a page. */
 .plan .page-line {
   stroke: #22324a;

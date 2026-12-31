@@ -15,6 +15,7 @@ import { applyPatches, enablePatches, type Patch, produceWithPatches } from "imm
 import { type Accessor, createSignal } from "solid-js";
 import { newId } from "../model/ids.ts";
 import type { Design, VariantId } from "../model/types.ts";
+import { followCabinets } from "./cabinetFollow.ts";
 import { type Command, type CommandCtx, type CommandError, isCommandError } from "./command.ts";
 import { followRoofs } from "./roofFollow.ts";
 
@@ -133,7 +134,11 @@ export function createModelStore(initial: Design, options: StoreOptions = {}): M
     const [next, patches, inverse] = produceWithPatches(base, (draft) => {
       const r = command.apply(draft, args, { ...tools, variant });
       if (isCommandError(r)) failure.error = r;
-      else followRoofs(draft, base, variant);
+      else {
+        followRoofs(draft, base, variant);
+        const wrong = followCabinets(draft, base, variant, tools.newId);
+        if (wrong) failure.error = wrong;
+      }
     });
     if (failure.error) return { error: failure.error.error };
     return { next, patches, inverse, label: command.label(args, base) };

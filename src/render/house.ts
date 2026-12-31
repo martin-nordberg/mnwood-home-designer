@@ -38,7 +38,7 @@ import { type Mark, SlotTable, surfaceMaterial, useSlots } from "./surfaces.ts";
 
 export type HouseItem = Extract<
   SelItem,
-  { kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney" }
+  { kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney" | "item" }
 >;
 
 interface Shown {

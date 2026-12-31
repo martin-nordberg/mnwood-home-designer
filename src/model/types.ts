@@ -18,6 +18,7 @@ export type DimId = Id;
 export type NoteId = Id;
 export type AssetId = Id;
 export type ItemId = Id;
+export type UnitId = Id;
 export type StairId = Id;
 export type RoofId = Id;
 export type DormerId = Id;
@@ -72,6 +73,8 @@ export const INTERIOR_ROLES = [
   "counter",
   "tile",
   "beam",
+  "hardware",
+  "appliance",
 ] as const;
 export const EXTERIOR_ROLES = [
   "siding",
@@ -245,6 +248,8 @@ export interface Building {
   chimneys: Record<ChimneyId, Chimney>;
   /** What differs from the usual trim [TRIM-01]. */
   trim?: TrimSet;
+  /** The style of the cabinets [FIX-02]. */
+  cabinets?: CabinetStyle;
 }
 
 /** A second pitch from a height above the walls on: gambrel and mansard roofs [ROOF-05]. */
@@ -375,18 +380,88 @@ export const ITEM_COLORS = ["blue", "green", "amber", "rose", "violet", "gray"] 
 export type ItemColor = (typeof ITEM_COLORS)[number];
 
 /** A size rectangle: stands for furniture in the plan, and nowhere else [FIX-07]. */
-export interface Item {
-  type: "size";
+/** Something that stands on a level: its middle, and its size across and from front to back. */
+export interface Placed {
   name: string;
-  /** Its middle. */
   x: number;
   y: number;
   /** Degrees counter-clockwise. At 0 its back is up on the plan. */
   angle: number;
   width: number;
   depth: number;
+}
+
+/** A piece of furniture's size, in the plan only [FIX-07]. */
+export interface SizeItem extends Placed {
+  type: "size";
   color: ItemColor;
 }
+
+export const CABINET_KINDS = ["base", "wall", "tall", "island", "vanity"] as const;
+export type CabinetKind = (typeof CABINET_KINDS)[number];
+export const APPLIANCE_TYPES = [
+  "range",
+  "cooktop",
+  "dishwasher",
+  "refrigerator",
+  "wineCooler",
+  "washer",
+  "dryer",
+  "ovens",
+  "hood",
+  "microwave",
+] as const;
+export type ApplianceType = (typeof APPLIANCE_TYPES)[number];
+export const SINK_TYPES = ["single", "double", "farmhouse", "bar", "basin", "basins"] as const;
+export type SinkType = (typeof SINK_TYPES)[number];
+
+export const FRONT_FILLS = ["door", "glass", "drawer", "shelves", "open", "panel"] as const;
+export type FrontFill = (typeof FRONT_FILLS)[number];
+/** A cabinet's front, divided freely [FIX-13]. Rows go down, columns to the right. */
+export type FrontNode =
+  | { split: "rows" | "columns"; parts: FrontNode[]; sizes: (number | null)[] }
+  /** A wide door is two. Hinges are where they fit best if it doesn't say. */
+  | { fill: FrontFill; hinge?: "left" | "right" };
+
+export const DOOR_LOOKS = ["shaker", "raised", "beaded", "slab"] as const;
+export type DoorLook = (typeof DOOR_LOOKS)[number];
+/** How doors and drawers look [FIX-02]. */
+export interface CabinetStyle {
+  door: DoorLook;
+  /** Inset fronts lie in a frame; overlay fronts cover it. */
+  front: "overlay" | "inset";
+}
+
+export interface CabinetUnit {
+  id: UnitId;
+  width: number;
+  /** Keeps its width when the run is filled again. */
+  pinned?: true;
+  content:
+    | { kind: "cabinet"; front?: FrontNode; sink?: SinkType }
+    | { kind: "appliance"; type: ApplianceType }
+    /** The end of a run that another one stands in front of. */
+    | { kind: "corner" }
+    | { kind: "filler" }
+    /** Nothing, but the counter goes on. */
+    | { kind: "gap" };
+  style?: CabinetStyle;
+}
+
+/** Cabinets side by side, from the left as one faces them [FIX-01, FIX-12]. */
+export interface CabinetRun extends Placed {
+  type: "cabinets";
+  kind: CabinetKind;
+  /** With the countertop. */
+  height: number;
+  /** Over the floor. */
+  z: number;
+  units: CabinetUnit[];
+  style?: CabinetStyle;
+  finishes?: Record<string, Finish>;
+}
+
+export type Item = SizeItem | CabinetRun;
 
 /** A picture under the plan, to draw over [FILE-07]. */
 export interface TracingImage {
@@ -576,4 +651,6 @@ export interface Room {
   /** On all its walls that don't say otherwise [TRIM-04]. */
   treatment?: WallTreatment;
   ceilingTreatment?: CeilingTreatment;
+  /** Instead of the home's [FIX-02]. */
+  cabinets?: CabinetStyle;
 }

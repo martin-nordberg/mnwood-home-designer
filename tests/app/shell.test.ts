@@ -41,11 +41,12 @@ describe("actions", () => {
     expect(shortcutMatches("Z", press("z", { altKey: true }))).toBe(false);
   });
 
-  test("tools without an implementation are disabled, and their keys do nothing", () => {
+  test("tools have keys", () => {
     const { actions, session } = start();
-    expect(actions.get("tool.cabinet").enabled()).toBe(false);
-    expect(actions.handleKey(press("c"))).toBe(false);
-    expect(session.ui.tool()).toBe("select");
+    expect(actions.get("tool.cabinet").enabled()).toBe(true);
+    expect(actions.handleKey(press("c"))).toBe(true);
+    flush();
+    expect(session.ui.tool()).toBe("cabinet");
   });
 });
 

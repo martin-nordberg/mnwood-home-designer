@@ -169,8 +169,10 @@ export function pickPlan(
     const [id] = eave.id.split("/") as [RoofId];
     return id === roof ? eave : { ...eave, kind: "roof", id };
   }
-  // The last one drawn is on top.
-  const item = Object.entries(level.items).findLast(([, i]) => inPolygon(p, itemCorners(i)));
+  // The last one drawn is on top, and what hangs on the wall is over the rest.
+  const under = Object.entries(level.items).filter(([, i]) => inPolygon(p, itemCorners(i)));
+  const item =
+    under.findLast(([, i]) => i.type === "cabinets" && i.kind === "wall") ?? under.at(-1);
   if (item) return { kind: "item", id: item[0] };
   const stair = stairAt(p, stairs);
   if (stair) return { kind: "stair", id: stair.id, level: stair.from };

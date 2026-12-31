@@ -89,7 +89,7 @@ const TOOLS: [ToolId, string, string?, string?][] = [
   ["window", "Window", "N", "Window: point at a wall and click"],
   ["opening", "Opening", undefined, "Opening without a door: point at a wall and click"],
   ["stairs", "Stairs", "A", "Stairs: click where they start, or drag the way they go up"],
-  ["cabinet", "Cabinet run", "C"],
+  ["cabinet", "Cabinets", "C", "Cabinets: drag along a wall for a run of them, or click for one"],
   ["furniture", "Size rectangle", "U", "Size rectangle: shows if a bed, sofa or car fits"],
   ["roof", "Roof", "Q", "Roof: click a part of the house, or an edge of a roof to change it"],
   ["paint", "Paint", "K", "Paint: choose a color, then click walls, trim, doors or siding in 3-D"],

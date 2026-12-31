@@ -3,12 +3,17 @@
 
 import * as v from "valibot";
 import {
+  APPLIANCE_TYPES,
   BUILDING_KINDS,
+  CABINET_KINDS,
   CAMERA_KINDS,
   CEILING_TREATMENT_KINDS,
+  DOOR_LOOKS,
   DOOR_STYLES,
   DORMER_TYPES,
   EXTERIOR_ROLES,
+  FRONT_FILLS,
+  type FrontNode,
   GARAGE_STYLES,
   GRILLES,
   INTERIOR_ROLES,
@@ -19,6 +24,7 @@ import {
   ROOM_USES,
   SASH_TYPES,
   SIDELIGHTS,
+  SINK_TYPES,
   STAIR_SHAPES,
   STAIR_SIDES,
   WALL_KINDS,
@@ -87,6 +93,11 @@ export const wall = v.object({
   treatments: v.optional(v.record(id, treatment)),
 });
 
+const cabinetStyle = v.object({
+  door: v.picklist(DOOR_LOOKS),
+  front: v.picklist(["overlay", "inset"]),
+});
+
 export const room = v.object({
   seed: v.object({ x: num, y: num }),
   name: v.string(),
@@ -99,6 +110,7 @@ export const room = v.object({
   trim: v.optional(trim),
   treatment: v.optional(treatment),
   ceilingTreatment: v.optional(ceilingTreatment),
+  cabinets: v.optional(cabinetStyle),
 });
 
 export const opening = v.object({
@@ -119,16 +131,60 @@ export const opening = v.object({
   finishes: ownFinishes,
 });
 
-export const item = v.object({
-  type: v.literal("size"),
+const placed = {
   name: v.string(),
   x: num,
   y: num,
   angle: num,
   width: positive,
   depth: positive,
-  color: v.picklist(ITEM_COLORS),
+};
+
+const front: v.GenericSchema<FrontNode> = v.union([
+  v.pipe(
+    v.object({
+      split: v.picklist(["rows", "columns"]),
+      parts: v.pipe(v.array(v.lazy(() => front)), v.minLength(1), v.maxLength(24)),
+      sizes: v.array(v.nullable(positive)),
+    }),
+    v.check((n) => n.sizes.length === n.parts.length, "Each part of a front needs a size."),
+  ),
+  v.object({
+    fill: v.picklist(FRONT_FILLS),
+    hinge: v.optional(v.picklist(["left", "right"])),
+  }),
+]) as v.GenericSchema<FrontNode>;
+const unit = v.object({
+  id,
+  width: positive,
+  pinned: v.optional(v.literal(true)),
+  content: v.variant("kind", [
+    v.object({
+      kind: v.literal("cabinet"),
+      front: v.optional(front),
+      sink: v.optional(v.picklist(SINK_TYPES)),
+    }),
+    v.object({ kind: v.literal("appliance"), type: v.picklist(APPLIANCE_TYPES) }),
+    v.object({ kind: v.literal("corner") }),
+    v.object({ kind: v.literal("filler") }),
+    v.object({ kind: v.literal("gap") }),
+  ]),
+  style: v.optional(cabinetStyle),
 });
+
+export const item = v.variant("type", [
+  v.object({ type: v.literal("size"), ...placed, color: v.picklist(ITEM_COLORS) }),
+  v.object({
+    type: v.literal("cabinets"),
+    ...placed,
+    kind: v.picklist(CABINET_KINDS),
+    height: positive,
+    z: num,
+    units: v.array(unit),
+    style: v.optional(cabinetStyle),
+    finishes: v.optional(v.record(v.string(), finish)),
+  }),
+]);
 
 const tracing = v.object({
   asset: id,
@@ -286,6 +342,7 @@ const building = v.pipe(
     roofs: v.record(id, roof),
     dormers: v.record(id, dormer),
     trim: v.optional(trim),
+    cabinets: v.optional(cabinetStyle),
     chimneys: v.record(id, chimney),
   }),
   v.check(

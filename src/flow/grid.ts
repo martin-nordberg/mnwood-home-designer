@@ -283,7 +283,9 @@ function levelSheet(
     if (floors.length) z = Math.max(...floors);
     fill(s, [outline], z);
   }
-  for (const i of Object.values(level.items)) fill(s, [itemCorners(i)], Number.NaN);
+  // One walks under what hangs on the wall.
+  for (const i of Object.values(level.items))
+    if (i.type !== "cabinets" || i.z < 40) fill(s, [itemCorners(i)], Number.NaN);
   for (const c of closed) fill(s, [c], Number.NaN);
   measure(s);
   for (const [, o] of ways) squeeze(s, level, o);

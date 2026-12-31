@@ -60,7 +60,7 @@ export function covers(t: PaintTarget, s: Surface, at: { building: string; level
   if (t.kind === "room")
     return at.level === t.level && s.room === t.id && s.role === t.role && !s.mine;
   const { own } = s;
-  const levels = t.own.kind !== "wall" && t.own.kind !== "opening";
+  const levels = !["wall", "opening", "item"].includes(t.own.kind);
   return (
     (levels || at.level === t.level) &&
     own?.kind === t.own.kind &&

@@ -8,7 +8,7 @@ import { sizePreset } from "../data/sizes.ts";
 import { againstFaces, backToWall, facesOf, itemAxes, itemCorners } from "../derive/items.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { newId } from "../model/ids.ts";
-import type { Item, ItemId, Level } from "../model/types.ts";
+import type { Item, ItemId, Level, SizeItem } from "../model/types.ts";
 import { itemSize } from "../plan/labels.ts";
 import { pathData, polygonOps } from "../plan/primitives.ts";
 import { roundTo, stepFor } from "../plan/snap.ts";
@@ -28,7 +28,7 @@ export function furnitureTool(session: Session): Tool {
     now = item;
     setGhost(() => item);
   };
-  const plain = (): Omit<Item, "x" | "y" | "angle"> => {
+  const plain = (): Omit<SizeItem, "x" | "y" | "angle"> => {
     const { name, width, depth, color } = sizePreset(session.ui.drawing().size);
     return { type: "size", name, width, depth, color };
   };

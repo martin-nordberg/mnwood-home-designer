@@ -340,3 +340,76 @@ textarea.prop-text {
   gap: 0.4rem;
   margin-bottom: 0.4rem;
 }
+
+/* Cabinets from the front [FIX-12]. */
+.run-front {
+  width: 100%;
+  max-height: 11rem;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  touch-action: manipulation;
+}
+.run-front rect,
+.run-front line {
+  vector-effect: non-scaling-stroke;
+}
+.run-unit {
+  cursor: pointer;
+  outline: none;
+}
+.run-unit rect {
+  stroke: #6d665a;
+  stroke-width: 0.6px;
+}
+.run-unit .unit-back {
+  fill: transparent;
+  stroke: none;
+}
+.run-unit .front-wood {
+  fill: #efe9dc;
+}
+.run-unit .front-pull {
+  fill: #6d665a;
+}
+.run-unit .front-steel {
+  fill: #c3c8ca;
+}
+.run-unit .front-dark {
+  fill: #3b3f43;
+}
+.run-unit .front-glass {
+  fill: #b9d6e2;
+  fill-opacity: 0.6;
+}
+.run-unit .unit-frame {
+  fill: transparent;
+  stroke: none;
+}
+.run-unit:hover .unit-frame {
+  fill: rgb(74 144 217 / 12%);
+}
+.run-unit.chosen .unit-frame,
+.run-unit:focus-visible .unit-frame {
+  stroke: var(--accent);
+  stroke-width: 2.5px;
+}
+.run-front .front-floor {
+  stroke: var(--text);
+  stroke-width: 1px;
+}
+.run-front .front-counter {
+  stroke: #8b8578;
+  stroke-width: 3px;
+}
+.prop-note {
+  margin: 0.25rem 0 0.4rem;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+.prop-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.4rem 0;
+}

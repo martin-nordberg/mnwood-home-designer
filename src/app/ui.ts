@@ -6,6 +6,7 @@
 
 import { type Accessor, createSignal } from "solid-js";
 import type { PaintTarget } from "../commands/finishes.ts";
+import type { Choice } from "../derive/cabinetPlaces.ts";
 import type { SchemeTrial } from "../derive/finishes.ts";
 import type { RoofStyle } from "../geometry/roofs/roof.ts";
 import type {
@@ -16,6 +17,7 @@ import type {
   SavedView,
   SectionLine,
   StairShape,
+  UnitId,
   WallKind,
   WindowType,
 } from "../model/types.ts";
@@ -59,6 +61,8 @@ export interface Drawing {
   window: WindowType;
   /** The size rectangle to place: a common size's ID. */
   size: string;
+  /** What the cabinet tool puts down. */
+  cabinet: Choice;
   /** The next stairs. */
   stair: StairShape | "outdoor";
   turn: "left" | "right";
@@ -205,6 +209,9 @@ export interface UiState {
   /** What a click would paint. */
   paintTarget: Accessor<PaintTarget | undefined>;
   setPaintTarget(t: PaintTarget | undefined): void;
+  /** One of the selected cabinets [FIX-12]. */
+  unit: Accessor<UnitId | undefined>;
+  setUnit(id: UnitId | undefined): void;
   viewRequests: Emitter<ViewRequest>;
   activeView: Accessor<ActiveView | undefined>;
   setActiveView(v: ActiveView | undefined): void;
@@ -240,11 +247,13 @@ export function createUiState(): UiState {
     door: "hinged",
     window: "doubleHung",
     size: "king-bed",
+    cabinet: "base",
     stair: "straight",
     turn: "left",
     roof: "gable",
     roofPart: "roof",
   });
+  const [unit, setUnit] = createSignal<UnitId | undefined>(undefined);
   const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);
   const [roofsShown, setRoofsShown] = createSignal(true);
@@ -313,6 +322,8 @@ export function createUiState(): UiState {
     sampling,
     setSampling: (on) => setSampling(on),
     schemeTrial,
+    unit,
+    setUnit: (id) => setUnit(() => id),
     setSchemeTrial: (t) => setSchemeTrial(() => t),
     paintTarget,
     setPaintTarget: (t) => setPaintTarget(() => t),

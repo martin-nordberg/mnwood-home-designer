@@ -1,7 +1,7 @@
 /** What a level gets from the rest of its building, and results remembered by both. */
 
 import { floorHeights } from "../model/levels.ts";
-import type { Building, Level, LevelId, TrimSet } from "../model/types.ts";
+import type { Building, CabinetStyle, Level, LevelId, TrimSet } from "../model/types.ts";
 import type { ChimneyPlan } from "./chimneys.ts";
 import { chimneysOn, levelRoofs, type RoofPlan } from "./roofs.ts";
 import { levelStairs, type StairPlan } from "./stairs.ts";
@@ -20,6 +20,7 @@ export interface Beside {
   next?: number;
   /** The trim of the building. */
   trim?: TrimSet;
+  cabinets?: CabinetStyle;
   /** This level's floor, above the building's zero. */
   floor?: number;
 }
@@ -37,6 +38,7 @@ export function besideLevel(b: Building, id: LevelId): Beside {
     ...levelRoofs(b, id),
     ...chimneyPart(b, id),
     ...(b.trim ? { trim: b.trim } : {}),
+    ...(b.cabinets ? { cabinets: b.cabinets } : {}),
   };
 }
 

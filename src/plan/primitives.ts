@@ -21,6 +21,7 @@ import type { P2, RoomArea, Segment } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
 import type { ItemColor, Level, WallKind } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
+import { cabinetPrims } from "./cabinetShapes.ts";
 import {
   dimLines,
   dimMiddle,
@@ -70,6 +71,10 @@ export type PlanStyle =
   | "dim"
   | "note"
   | "item"
+  | "cabinet"
+  /** Of what hangs on the wall. */
+  | "high"
+  | "faint"
   | `item-${ItemColor}`;
 
 export type Prim = {
@@ -243,6 +248,10 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
   }
   for (const [key, i] of Object.entries(level.items)) {
     const id = `${prefix}item:${key}`;
+    if (i.type === "cabinets") {
+      out.push(...cabinetPrims(id, i, text));
+      continue;
+    }
     const d = pathData(polygonOps(itemCorners(i)));
     out.push({ id, layer: "items", style: `item-${i.color}`, kind: "path", d });
     const label = itemLabel(i, text, dims);

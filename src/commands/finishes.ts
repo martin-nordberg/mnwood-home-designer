@@ -50,6 +50,7 @@ function holder(v: Draft<Variant>, t: PaintTarget): { on: Keeps; key: string } |
     roof: b?.roofs,
     dormer: b?.dormers,
     chimney: b?.chimneys,
+    item: level?.items as Record<string, Keeps> | undefined,
   }[kind]?.[id];
   return on && { on, key };
 }
@@ -67,6 +68,7 @@ function* keepers(d: Design): Generator<Keeps> {
         yield* Object.values(l.walls);
         yield* Object.values(l.rooms);
         yield* Object.values(l.openings);
+        yield* Object.values(l.items) as Keeps[];
       }
     }
   }

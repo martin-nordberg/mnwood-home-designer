@@ -6,6 +6,7 @@
 
 import { original } from "immer";
 import * as v from "valibot";
+import { mirroredRun } from "../derive/cabinetRuns.ts";
 import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { onWall, openingAxes, toWall, wallAxes } from "../derive/openings.ts";
@@ -154,7 +155,8 @@ export function copyItems(
     for (const [n, x] of Object.entries(level.items))
       if (!ids.items?.includes(n) && inArea([x.x, x.y], area)) clip.items.push(x);
   }
-  const painted = [...clip.walls, ...clip.openings.map((o) => o.item), ...clip.rooms];
+  const runs = clip.items.flatMap((i) => (i.type === "cabinets" ? [i] : []));
+  const painted = [...clip.walls, ...clip.openings.map((o) => o.item), ...clip.rooms, ...runs];
   const used = painted.flatMap((x) => Object.values(x.finishes ?? {}));
   clip.colors = Object.values(colors).filter((c) =>
     used.some((f) => f.kind === "paint" && f.color === c.id),
@@ -223,7 +225,7 @@ export function placeClip(c: Clip, { dx, dy, mirror = false, turns = 0 }: Placin
     rooms: c.rooms.map((r) => ({ ...r, seed: at(r.seed) })),
     notes: c.notes.map(at),
     items: c.items.map((i) => ({
-      ...at(i),
+      ...at(mirror && i.type === "cabinets" ? mirroredRun(i) : i),
       angle: ((((mirror ? -i.angle : i.angle) + turns * 90) % 360) + 360) % 360,
     })),
     dims: c.dims.map((d) => ({ a: go(d.a), b: go(d.b), off: mirror ? -d.off : d.off })),

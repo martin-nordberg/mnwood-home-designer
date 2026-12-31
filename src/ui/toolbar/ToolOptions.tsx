@@ -3,6 +3,7 @@
 import { For, Show, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
 import type { Drawing, DrawKind } from "../../app/ui.ts";
+import { APPLIANCES, CABINETS, SINKS } from "../../data/cabinets.ts";
 import {
   GRILLE_NAMES,
   HEAD_NAMES,
@@ -13,13 +14,17 @@ import {
 import { openingKind } from "../../data/openings.ts";
 import { ROOF_STYLES } from "../../data/roofs.ts";
 import { STAIR_NAMES } from "../../data/stairs.ts";
+import type { Choice } from "../../derive/cabinetPlaces.ts";
 import type { RoofStyle } from "../../geometry/roofs/roof.ts";
 import { formatLength } from "../../model/format.ts";
 import {
+  APPLIANCE_TYPES,
+  CABINET_KINDS,
   DOOR_TYPES,
   type DoorType,
   type Opening,
   type OpeningType,
+  SINK_TYPES,
   STAIR_SHAPES,
   type StairShape,
   WALL_KINDS,
@@ -53,6 +58,9 @@ export function ToolOptions() {
       </Show>
       <Show when={ui.tool() === "furniture"}>
         <FurnitureOptions />
+      </Show>
+      <Show when={ui.tool() === "cabinet"}>
+        <CabinetOptions />
       </Show>
     </>
   );
@@ -168,6 +176,43 @@ function FurnitureOptions() {
           onChange={(e) => ui.setDrawing({ size: e.currentTarget.value })}
         >
           <SizeOptions chosen={ui.drawing().size} />
+        </select>
+      </label>
+    </div>
+  );
+}
+
+const CABINET_CHOICES: [string, [Choice, string][]][] = [
+  ["Cabinets", CABINET_KINDS.map((k) => [k, CABINETS[k].name])],
+  ["Sinks", SINK_TYPES.map((s) => [`sink:${s}`, SINKS[s].name])],
+  ["Appliances", APPLIANCE_TYPES.map((t) => [`appliance:${t}`, APPLIANCES[t].name])],
+];
+
+/** Cabinets, or what goes among them [FIX-01, FIX-12]. */
+function CabinetOptions() {
+  const { ui } = useContext(SessionContext);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
+    <div class="tool-options" role="group" aria-label="Tool options">
+      <label class="place-pick">
+        <span>Add</span>
+        <select
+          aria-label="Add"
+          onChange={(e) => ui.setDrawing({ cabinet: e.currentTarget.value as Choice })}
+        >
+          <For each={CABINET_CHOICES}>
+            {([group, list]) => (
+              <optgroup label={group}>
+                <For each={list}>
+                  {([value, name]) => (
+                    <option value={value} selected={value === ui.drawing().cabinet}>
+                      {name}
+                    </option>
+                  )}
+                </For>
+              </optgroup>
+            )}
+          </For>
         </select>
       </label>
     </div>

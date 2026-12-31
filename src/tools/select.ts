@@ -14,14 +14,17 @@ import { updateChimney } from "../commands/roofParts.ts";
 import { setDim } from "../commands/setDim.ts";
 import { updateStair } from "../commands/stairs.ts";
 import { type At, against, wallEnds } from "../commands/walls.ts";
+import { isRun, onRun, type PlacedUnit, placedUnits, unitAt } from "../derive/cabinetRuns.ts";
 import { levelGraph, wallFaces } from "../derive/levelGraph.ts";
 import { acrossRoom } from "../derive/roomSides.ts";
 import { resolveStair } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
-import type { Level, Wall, WallId } from "../model/types.ts";
+import type { CabinetRun, Item, Level, Wall, WallId } from "../model/types.ts";
 import { labelAt, type PlanItem } from "../plan/pick.ts";
+import { pathData, polygonOps } from "../plan/primitives.ts";
 import { roundTo, stepFor } from "../plan/snap.ts";
 import { onTracing } from "../plan/tracing.ts";
+import { dividerHandles, dragDivider, resizeRun } from "./cabinet.ts";
 import { moveDim, moveLabel, moveManual, moveNote, moveTracing } from "./dimDrag.ts";
 import { itemHandles, moveItem, resizeItem } from "./furniture.ts";
 import { gapShapes } from "./opening.ts";
@@ -99,6 +102,24 @@ export function clearances(level: Level, id: WallId, near: P2): Shape[] {
   return out;
 }
 
+/** The back of cabinets stays where it is: it has no handle. */
+const handlesOf = (i: Item) => {
+  const all = itemHandles(i);
+  if (!isRun(i)) return all;
+  return [...all.toSpliced(2, 1), ...dividerHandles(i)];
+};
+
+const unitShape = (r: CabinetRun, { unit, x }: PlacedUnit): Shape[] => {
+  const to = x + unit.width;
+  const ops = polygonOps([
+    onRun(r, x, 0),
+    onRun(r, to, 0),
+    onRun(r, to, r.depth),
+    onRun(r, x, r.depth),
+  ]);
+  return [{ kind: "path", d: pathData(ops), style: "outline" }];
+};
+
 export function selectTool(session: Session): Tool {
   const { selection, store } = session;
   let drag: WallDrag | undefined;
@@ -144,7 +165,7 @@ export function selectTool(session: Session): Tool {
   const handles = () => {
     const c = chosen();
     const i = chosenItem();
-    return c ? openingHandles(c.level, c.o) : i ? itemHandles(i.i) : [];
+    return c ? openingHandles(c.level, c.o) : i ? handlesOf(i.i) : [];
   };
 
   const preview = (d: WallDrag, by: number) => {
@@ -167,7 +188,9 @@ export function selectTool(session: Session): Tool {
         : chosen()
           ? "Drag it along the wall, or a jamb to resize it. X: flip"
           : chosenItem()
-            ? "Drag it, or a side to resize it. R: turn"
+            ? isRun(chosenItem()?.i)
+              ? "Drag it, an end, or a line between two. Click again to choose one. R: turn"
+              : "Drag it, or a side to resize it. R: turn"
             : chosenDim()
               ? "Type a new size, or click it again. Drag it to move it. Delete hides it"
               : chosenStair()
@@ -192,7 +215,12 @@ export function selectTool(session: Session): Tool {
           sliding = deepenBay(session, h.at, h.level, c.id);
         else if (chosenItem() && handle >= 0) {
           const i = chosenItem();
-          if (i) sliding = resizeItem(session, i.at, i.level, i.id, handle);
+          if (i)
+            sliding = !isRun(i.i)
+              ? resizeItem(session, i.at, i.level, i.id, handle)
+              : handle > 2
+                ? dragDivider(session, i.at, i.level, i.id, handle - 3)
+                : resizeRun(session, i.at, i.level, i.id, handle === 2 ? 3 : handle);
         } else if (item?.kind === "item") {
           sliding = moveItem(session, h.at, h.level, item.id, pressed.p);
           selection.set([{ kind: "item", ...h.at, id: item.id }]);
@@ -291,7 +319,13 @@ export function selectTool(session: Session): Tool {
         }
         if (p.shift || p.ctrl) {
           if (item) selection.toggle(item);
-        } else selection.set(item ? [item] : []);
+        } else {
+          // A second click on cabinets is for one of them.
+          const run = item?.kind === "item" ? h?.level.items[item.id] : undefined;
+          const twice = one && item && selKey(one) === selKey(item);
+          session.ui.setUnit(twice && isRun(run) ? unitAt(run, p.p)?.unit.id : undefined);
+          selection.set(item ? [item] : []);
+        }
       }
       finish();
     },
@@ -369,7 +403,11 @@ export function selectTool(session: Session): Tool {
       if (c && (!dragging() || sliding))
         return dragging() ? gapShapes(c.level, c.o) : openingHandles(c.level, c.o);
       const i = chosenItem();
-      if (i && !dragging()) return itemHandles(i.i);
+      if (i && !dragging()) {
+        const unit = isRun(i.i) ? placedUnits(i.i).find((u) => u.unit.id === session.ui.unit()) : 0;
+        const around = unit && isRun(i.i) ? unitShape(i.i, unit) : [];
+        return [...handlesOf(i.i), ...around];
+      }
       const d = dragging() ? drag : undefined;
       const level = d ? here(session)?.level : undefined;
       if (!d || !level?.walls[d.id]) return [];

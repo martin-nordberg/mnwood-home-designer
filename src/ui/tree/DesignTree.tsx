@@ -10,7 +10,7 @@ import { renameItem } from "../../app/actions.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import { openingKind } from "../../data/openings.ts";
-import type { BuildingId, LevelId } from "../../model/types.ts";
+import type { BuildingId, Item, LevelId } from "../../model/types.ts";
 import { Icon } from "../icons.tsx";
 import { WALL_NAMES } from "../properties/labels.ts";
 
@@ -54,7 +54,8 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
   const rooms = () => Object.keys(level()?.rooms ?? {});
   const walls = () => Object.keys(level()?.walls ?? {});
   const openings = () => Object.keys(level()?.openings ?? {});
-  const items = () => Object.keys(level()?.items ?? {});
+  const items = (type: Item["type"]) =>
+    Object.entries(level()?.items ?? {}).flatMap(([id, i]) => (i.type === type ? [id] : []));
   const stairs = () =>
     Object.entries(place().variant.buildings[props.building]?.stairs ?? {}).flatMap(([id, s]) =>
       s.from === props.id ? [id] : [],
@@ -100,7 +101,7 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
         (level()?.tracing ? 1 : 0) +
         rooms().length +
         walls().length +
-        items().length +
+        Object.keys(level()?.items ?? {}).length +
         stairs().length +
         dormers().length +
         chimneys().length +
@@ -171,21 +172,30 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
           )}
         </For>
       </Folder>
-      <Folder
-        name="Size rectangles"
-        count={items().length}
-        holds={(s) => s.kind === "item" && s.level === props.id && s.building === props.building}
-      >
-        <For each={items()}>
-          {(id) => (
-            <Row
-              item={{ kind: "item", ...at(), id }}
-              name={level()?.items[id]?.name || "Size rectangle"}
-              rename
-            />
-          )}
-        </For>
-      </Folder>
+      <For each={ITEM_FOLDERS}>
+        {([type, name, single]) => (
+          <Folder
+            name={name}
+            count={items(type).length}
+            holds={(s) =>
+              s.kind === "item" &&
+              s.level === props.id &&
+              s.building === props.building &&
+              items(type).includes(s.id)
+            }
+          >
+            <For each={items(type)}>
+              {(id) => (
+                <Row
+                  item={{ kind: "item", ...at(), id }}
+                  name={level()?.items[id]?.name || single}
+                  rename
+                />
+              )}
+            </For>
+          </Folder>
+        )}
+      </For>
     </Row>
   );
 }
@@ -237,6 +247,11 @@ function Caret(props: { name: string; open: boolean; onToggle: () => void }) {
     </button>
   );
 }
+
+const ITEM_FOLDERS: [Item["type"], string, string][] = [
+  ["cabinets", "Cabinets", "Cabinets"],
+  ["size", "Size rectangles", "Size rectangle"],
+];
 
 /** A group that isn't an item itself. It starts closed: a house has a lot of walls. */
 function Folder(props: {

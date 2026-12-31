@@ -36,10 +36,10 @@ import { formatAbout, formatArea } from "../../model/format.ts";
 import {
   DOOR_TYPES,
   ITEM_COLORS,
-  type Item,
   type Opening,
   type OpeningType,
   ROOM_USES,
+  type SizeItem,
   type TracingImage,
   WALL_KINDS,
   WINDOW_TYPES,
@@ -47,6 +47,7 @@ import {
 import { labelKey, manualLine } from "../../plan/labels.ts";
 import { FLIPS } from "../../tools/openingDrag.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
+import { CabinetProperties } from "./CabinetProperties.tsx";
 import { RoomColors, WallSides } from "./FinishField.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
@@ -740,10 +741,25 @@ export function ItemProperties(props: { item: Of<"item"> }) {
   const edit = useEdit();
   const { at, level } = useLevel(() => props.item);
   const item = () => level()?.items[props.item.id];
-  const change = (c: Partial<Item>) =>
+  const size = () => {
+    const i = item();
+    return i?.type === "size" ? i : undefined;
+  };
+  const run = () => {
+    const i = item();
+    return i?.type === "cabinets" ? i : undefined;
+  };
+  const change = (c: Partial<SizeItem>) =>
     edit.run(updateItem, { ...at(), id: props.item.id, change: c });
   return (
-    <Show when={item()}>
+    <Show
+      when={size()}
+      fallback={
+        <Show when={run()}>
+          {(r) => <CabinetProperties at={{ ...at(), id: props.item.id }} run={r()} />}
+        </Show>
+      }
+    >
       {(i) => (
         <Section title="Size rectangle">
           <Row label="Label">

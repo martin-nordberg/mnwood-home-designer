@@ -184,8 +184,7 @@ interface Level {
   walls: Record<WallId, Wall>;
   openings: Record<OpeningId, Opening>;
   rooms: Record<RoomId, Room>;
-  items: Record<ItemId, Item>;           // fixtures, appliances, equipment, size rectangles
-  runs: Record<RunId, CabinetRun>;
+  items: Record<ItemId, Item>;           // cabinet runs, fixtures, equipment, size rectangles
   notes: Record<NoteId, Note>;
   dims: DimStore;                        // changes to generated ones by key, and the user's own
   tracing?: TracingImage;                // its picture is in the design's `assets`
@@ -244,17 +243,21 @@ interface Opening {
 }
 
 interface CabinetRun {                   // [FIX-01, FIX-12]
-  wall?: { id: WallId; side: Side };     // absent for an island
-  from: number; to: number; tier: 'base' | 'wall' | 'tall';
-  units: CabinetUnit[]; front: 'inset' | 'overlay'; doorStyle?: string; crown: boolean;
+  type: 'cabinets'; name: string;
+  x: number; y: number; angle: number;   // its middle; at 0 its back is up on the plan
+  width: number; depth: number; height: number; z: number;
+  kind: 'base' | 'wall' | 'tall' | 'island' | 'vanity';
+  units: CabinetUnit[];                  // from the left as you face them; they add up to the width
+  style?: CabinetStyle;                  // else its room's, else the home's
 }
 interface CabinetUnit {
-  id: string; width: number; pinned: boolean;
-  content: { kind: 'cabinet'; front: FrontNode; shape?: CustomShape } | { kind: 'appliance' | 'sink'; type: string } | { kind: 'filler' };
+  id: string; width: number; pinned?: true; style?: CabinetStyle;
+  content: { kind: 'cabinet'; front?: FrontNode; sink?: SinkType; shape?: CustomShape }
+         | { kind: 'appliance'; type: ApplianceType } | { kind: 'corner' | 'filler' | 'gap' };
 }
 type FrontNode =                         // a front divided freely [FIX-13]
-  | { split: 'rows' | 'columns'; sizes: (number | 'auto')[]; parts: FrontNode[] }
-  | { fill: 'door' | 'pair' | 'drawer' | 'shelves' | 'open' | 'panel' | 'glass' };
+  | { split: 'rows' | 'columns'; sizes: (number | null)[]; parts: FrontNode[] }  // null shares the rest
+  | { fill: 'door' | 'glass' | 'drawer' | 'shelves' | 'open' | 'panel'; hinge?: 'left' | 'right' };  // over 24 in, two doors
 
 interface Stair {                        // [STAIR-01..06]
   from: LevelId; shape: 'straight' | 'L' | 'U'; turn: 'left' | 'right';
@@ -268,7 +271,7 @@ interface Stair {                        // [STAIR-01..06]
 ```
 
 - An ordinary cabinet and a **custom one use the same type**. A custom cabinet is a unit with its own size, a freely divided front, and optionally a `CustomShape` (angled ends, corner plan, sloped top). Saved custom cabinets go into a personal library in the browser, as Emmenwood Designer's assemblies do.
-- Items against a wall store the wall and a distance along it, so they follow when it moves. Free-standing items store a position and an angle.
+- Items store a position and an angle, against a wall or not. After each command, a run whose back or end touched a wall that moved goes along with it, and one whose length changed is filled again (`commands/cabinetFollow.ts`).
 
 ### 5.6 Roofs, dormers and platforms
 
@@ -478,9 +481,10 @@ Steps = floor-to-floor height ÷ 7 3/4″, rounded up, which gives the exact ste
 ### 9.5 Cabinets
 
 - **Filling a run** [FIX-12]: fixed units (appliances, sinks, anything you've sized) keep their width. The rest is filled with standard widths from 9″ to 36″ in 3″ steps, preferring few, equal units. A filler strip takes what's left. Dropping in a range removes the unpinned units it covers and refills on both sides.
-- **Corners**: where two runs meet, the second starts after a corner unit.
+- **The tool** (`tools/cabinet.ts`): drag along a wall for a run, or click for one cabinet. Runs stop at corners, doors, other runs, and for wall cabinets at windows too. Over a refrigerator there's a low, deep one. Sinks and appliances go into the run they're brought to; elsewhere they make a run of one. A click on a selected run chooses one of its cabinets, and so does its front view in the properties.
+- **Corners**: where one run stands in front of the end of another, that end is a blind corner unit. It comes and goes by itself.
 - **Fronts** are built from the `FrontNode` tree, the door style, and inset or overlay gaps [FIX-02, FIX-13]. A sloped or angled custom cabinet is an ordinary one cut by planes.
-- **Countertops** join along connected runs and around corners. Sinks and ranges cut them [FIX-01].
+- **Countertops** run along the whole run and around corners, meeting the next run's. Sinks and ranges cut them [FIX-01]. Every cabinet is a piece of boards, and only the counter goes through the kernel.
 
 ### 9.6 Fixtures, equipment and size rectangles
 

@@ -15,6 +15,7 @@ import type { Prism, RoofBody, SolidSpec } from "../geometry/solids.ts";
 import type { Level, Opening, Role, Room, Wall } from "../model/types.ts";
 import { bayParts, bayPlace } from "./bay.ts";
 import { type Beside, remember } from "./beside.ts";
+import { cabinetPieces } from "./cabinetPieces.ts";
 import { archRise, ceilingHeight, hasFloorAbove, longWay } from "./ceilings.ts";
 import { ceilingWorkPieces } from "./ceilingWork.ts";
 import { type Move, moveOf } from "./doorMoves.ts";
@@ -41,7 +42,7 @@ import { unitOf, unitSpec } from "./units.ts";
 import { inPolygon, type P2, type RoomArea, type Segment } from "./wallGraph.ts";
 
 export interface PieceItem {
-  kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney";
+  kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney" | "item";
   id: string;
   /** If it isn't the one it's drawn with. */
   level?: string;
@@ -74,6 +75,7 @@ const remembered = remember((level: Level, beside: Beside): readonly Piece[] => 
   ...trimPieces(level, beside),
   ...treatmentPieces(level, beside),
   ...ceilingWorkPieces(level, beside),
+  ...cabinetPieces(level, beside),
   ...(beside.stairs ?? []).flatMap((s) => [...stairPieces(s, level)]),
   ...(beside.roofs ?? []).flatMap((r) => [
     ...roofPieces(r),
