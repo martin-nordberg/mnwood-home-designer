@@ -191,6 +191,15 @@ export interface Site {
 export const BUILDING_KINDS = ["house", "garage", "workshop", "shed", "other"] as const;
 export type BuildingKind = (typeof BUILDING_KINDS)[number];
 
+export const TRIM_PARTS = ["base", "casing", "crown"] as const;
+export type TrimPart = (typeof TRIM_PARTS)[number];
+/** A profile from `data/profiles.ts`, or "none", and its size on the wall. */
+export interface TrimChoice {
+  profile: string;
+  size: number;
+}
+export type TrimSet = Partial<Record<TrimPart, TrimChoice>>;
+
 export interface Building {
   name: string;
   kind: BuildingKind;
@@ -205,6 +214,8 @@ export interface Building {
   roofs: Record<RoofId, Roof>;
   dormers: Record<DormerId, Dormer>;
   chimneys: Record<ChimneyId, Chimney>;
+  /** What differs from the usual trim [TRIM-01]. */
+  trim?: TrimSet;
 }
 
 /** A second pitch from a height above the walls on: gambrel and mansard roofs [ROOF-05]. */
@@ -529,4 +540,6 @@ export interface Room {
   openToBelow: boolean;
   /** Instead of the scheme's [COLOR-03, COLOR-04]. */
   finishes?: Finishes;
+  /** Instead of the home's [TRIM-01]. */
+  trim?: TrimSet;
 }

@@ -51,6 +51,7 @@ import { RoomColors } from "./FinishField.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
 import { SizeOptions } from "./SizeOptions.tsx";
+import { TrimFields } from "./TrimFields.tsx";
 
 type Of<K extends SelItem["kind"]> = Extract<SelItem, { kind: K }>;
 
@@ -236,6 +237,13 @@ export function RoomProperties(props: { item: Of<"room"> }) {
             </Row>
           </Show>
           <RoomColors at={{ ...at(), id: props.item.id }} room={r()} />
+          <h3>Trim</h3>
+          <TrimFields
+            building={props.item.building}
+            room={{ level: props.item.level, id: props.item.id }}
+            own={r().trim}
+            home={session.place().variant.buildings[props.item.building]?.trim}
+          />
           <Row label="Label">
             <Check
               label="Show in the plan"

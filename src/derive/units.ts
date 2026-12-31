@@ -13,9 +13,10 @@ import {
   takesLights,
 } from "../data/openingStyles.ts";
 import { isWindow } from "../data/openings.ts";
+import { CASINGS, type CasingLook, OUTSIDE_CASING } from "../data/profiles.ts";
 import type { Vec2, Vec3 } from "../geometry/kernel/interface.ts";
 import type { Prism, SolidSpec } from "../geometry/solids.ts";
-import type { DoorStyle, GarageStyle, Grille, Opening } from "../model/types.ts";
+import type { DoorStyle, GarageStyle, Grille, Opening, TrimChoice } from "../model/types.ts";
 
 /** Surfaces of a unit, in order, on the side Y goes to. Those of the other side come after them. */
 export const UNIT_SLOTS = { trim: 0, fill: 1 } as const;
@@ -23,8 +24,6 @@ const BACK = 2;
 const { trim, fill } = UNIT_SLOTS;
 
 const FRAME = 1.5;
-const CASING = 3.25;
-const PROUD = 0.75;
 const SASH = 2;
 const MUNTIN = 0.75;
 
@@ -44,6 +43,8 @@ export interface Unit
     "type" | "width" | "height" | "head" | "style" | "grille" | "sidelights" | "transom"
   > {
   thickness: number;
+  /** The trim around it, on the side Y goes to and on the other. None is flat. */
+  casing?: (TrimChoice | undefined)[];
   /** Whether its hinges are at the end X starts from. */
   hinge?: Opening["hinge"];
 }
@@ -242,17 +243,23 @@ function makeUnit(o: Unit): UnitSpec {
   const line = (ring: Vec2[], y: number, both = true) => {
     for (const k of both ? [1, -1] : [1]) now.loops.push(ring.map(([x, z]): Vec3 => [x, y * k, z]));
   };
+  const box = ([x0, x1]: Span, [z0, z1]: Span): Vec2[] => [
+    [round(x0), round(z0)],
+    [round(x1), round(z0)],
+    [round(x1), round(z1)],
+    [round(x0), round(z1)],
+  ];
   const f = Math.min(FRAME, width / 8);
 
   /** Around the hole, from one distance outside it to another. Doors have none at the floor. */
-  const surround = (outer: number, inner: number, y: Span) => {
+  const surround = (outer: number, inner: number, y: Span, closed = window) => {
     const at = (d: number): Area => ({
       x: [-w - d, w + d],
-      low: window ? -d : 0,
+      low: closed ? -d : 0,
       top: over(-d),
     });
     const [big, small] = [around(at(outer)), around(at(inner))];
-    if (window) return slab([big, [...small].reverse()], y, trim);
+    if (closed) return slab([big, [...small].reverse()], y, trim);
     // Up the inside, over, down, and back around the outside.
     const [foot0, foot1, ...rest] = small as [Vec2, Vec2, ...Vec2[]];
     const [out0, out1, ...outer1] = big as [Vec2, Vec2, ...Vec2[]];
@@ -262,19 +269,52 @@ function makeUnit(o: Unit): UnitSpec {
   // Each half belongs to its own side.
   surround(-0.02, -f, [0, t]);
   surround(-0.02, -f, [-t, 0]);
-  surround(CASING, 0, [t, t + PROUD]);
-  surround(CASING, 0, [-t - PROUD, -t]);
   // The trim's outline and the hole's. Every edge of every part would be a tangle of lines.
   const hole: Area = { x: [-w, w], low: 0, top: over(0) };
-  line(
-    around({
-      x: [-w - CASING, w + CASING],
-      low: window ? -CASING : 0,
-      top: over(-CASING),
-    }),
-    t + PROUD,
-  );
-  line(around(hole), t + PROUD);
+  /** The trim on one side: 1 is where Y goes. */
+  const casing = (k: 1 | -1, { profile, size }: TrimChoice) => {
+    const look = (CASINGS[profile] ?? CASINGS.flat) as CasingLook;
+    const across = (from: number, to: number): Span =>
+      k > 0 ? [t + from, t + to] : [-t - to, -t - from];
+    const stool = window && !!look.stool;
+    const closed = window && !stool;
+    const head = rise ? undefined : look.head;
+    const mark = (ring: Vec2[], y: number) => line(ring, k * (t + y), false);
+    const board = (x: Span, z: Span, proud: number) => {
+      const ring = box(x, z);
+      slab([ring], across(0, proud), trim);
+      mark(ring, proud);
+    };
+    const [proud] = look.rings.map((r) => r[2]).sort((a, b) => b - a) as [number];
+    if (head) {
+      for (const x of [
+        [-w - size, -w],
+        [w, w + size],
+      ] as Span[])
+        board(x, [closed ? -size : 0, height], proud);
+      const high = size * head.size;
+      board([-w - size - 0.5, w + size + 0.5], [height, height + high], head.proud);
+      if (head.cap)
+        board(
+          [-w - size - 1.25, w + size + 1.25],
+          [height + high, height + high + head.cap],
+          head.proud + 0.75,
+        );
+    } else {
+      for (const [from, to, out] of look.rings) {
+        surround(size * to, size * from, across(0, out), closed);
+        const d = size * to;
+        mark(around({ x: [-w - d, w + d], low: closed ? -d : 0, top: over(-d) }), out);
+      }
+    }
+    mark(around(hole), look.rings[0]?.[2] ?? proud);
+    if (!stool) return;
+    board([-w - size - 0.75, w + size + 0.75], [-1, 0], 1.75);
+    board([-w - size + 0.25, w + size - 0.25], [-1 - size * 0.8, -1], 0.6);
+  };
+  const [front, back] = o.casing ?? [OUTSIDE_CASING, OUTSIDE_CASING];
+  if (front) casing(1, front);
+  if (back) casing(-1, back);
 
   const bar = (a: Area, p: Vec2, q: Vec2, y: number, slot: number) => {
     const c = clip(a, p, q);
@@ -516,11 +556,16 @@ function makeUnit(o: Unit): UnitSpec {
 }
 
 /** The parts of an opening that its unit depends on, so that equal ones share a mesh. */
-export const unitOf = (o: Opening, thickness: number): Unit => ({
+export const unitOf = (
+  o: Opening,
+  thickness: number,
+  casing?: (TrimChoice | undefined)[],
+): Unit => ({
   type: o.type,
   width: round(o.width),
   height: round(o.height),
   thickness: round(thickness),
+  ...(casing ? { casing } : {}),
   ...(o.head ? { head: o.head } : {}),
   ...(o.style ? { style: o.style } : {}),
   ...(o.grille ? { grille: o.grille } : {}),

@@ -7,6 +7,7 @@ import { withArena } from "./kernel/arena.ts";
 import type { Kernel, MeshData, Vec2, Vec3 } from "./kernel/interface.ts";
 import { belowRoof } from "./roofs/mesh.ts";
 import type { P3 } from "./roofs/solve.ts";
+import { type Sweep, sweepMesh } from "./sweep.ts";
 
 /** A roof, as far as the walls and ceilings under it are concerned, and other roofs. */
 export interface RoofBody {
@@ -89,6 +90,8 @@ export interface CeilingSpec {
 export interface SolidSpec {
   prisms: Prism[];
   ceiling?: CeilingSpec;
+  /** Trim along the edges of a room. */
+  sweeps?: Sweep[];
   roof?: RoofSolid;
   /** The lines to draw, instead of one at every edge: closed loops of points. */
   loops?: Vec3[][];
@@ -117,6 +120,7 @@ export function buildSolid(k: Kernel, spec: SolidSpec): SolidMesh {
   });
   if (spec.roof) parts.push(roof(k, spec.roof));
   if (spec.ceiling) parts.push(ceiling(k, spec.ceiling));
+  if (spec.sweeps) parts.push(...spec.sweeps.map(sweepMesh));
   const joined = <A extends Float32Array | Uint8Array>(
     make: new (n: number) => A,
     get: (p: SolidMesh) => A,

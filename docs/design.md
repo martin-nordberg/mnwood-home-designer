@@ -467,8 +467,9 @@ Steps = floor-to-floor height ÷ 7 3/4″, rounded up, which gives the exact ste
 
 ### 9.4 Trim
 
-- A **profile** is a small 2-D outline in `data/profiles.json`. Trim is that outline swept along a path, mitered at corners. It needs no solid cutting [TRIM-01].
-- `derive/trimPaths.ts` walks around each room's inside edge and breaks the path at doors, cabinets, stairs and fireplaces [TRIM-02].
+- A **profile** is a small 2-D outline in `data/profiles.ts`, drawn for a size. Trim is that outline swept along a path, mitered at corners (`geometry/sweep.ts`). It needs no solid cutting [TRIM-01].
+- `derive/trim.ts` walks around each room's inside edge and breaks the path at doors, dividers, stairs, openings in the floor and chimneys, and at cabinets [TRIM-02]. What a room has is its own choice, the home's, or the usual one: classic baseboards and casings, and no crown. Garages, porches and workshops have flat casings only. Crown needs a level edge, so vaulted, arched and attic rooms have none.
+- **Casings** belong to the door or window and differ by side, as the rooms do. Some have a header, or a sill board with an apron.
 - **Wall treatments** (chair rail, wainscoting, board and batten, beadboard, picture rail) are sweeps plus panels laid out evenly between breaks [TRIM-04]. **Ceilings** (coffers, trays, beams) are laid out on a grid centered in the room [TRIM-05].
 - **Exterior trim** (corner boards, frieze, eave moldings, shutters, columns, entry surround) follows the outline, the eaves and the openings [TRIM-06].
 - A **style preset** is one data entry naming profiles, sizes, door and window styles and colors by role [TRIM-03].

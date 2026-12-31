@@ -10,6 +10,7 @@ import { WALL_DEFAULTS } from "../data/defaults.ts";
 import { floorRole, SURFACES } from "../data/looks.ts";
 import { headRise } from "../data/openingStyles.ts";
 import { isWindow } from "../data/openings.ts";
+import { OUTSIDE_CASING } from "../data/profiles.ts";
 import type { Prism, RoofBody, SolidSpec } from "../geometry/solids.ts";
 import type { Level, Opening, Role, Room, Wall } from "../model/types.ts";
 import { bayParts, bayPlace } from "./bay.ts";
@@ -33,6 +34,7 @@ import {
 } from "./roofPieces.ts";
 import type { RoofPlan } from "./roofs.ts";
 import { guardPieces, stairPieces } from "./stairPieces.ts";
+import { trimOf, trimPieces } from "./trim.ts";
 import { unitOf, unitSpec } from "./units.ts";
 import { inPolygon, type P2, type RoomArea, type Segment } from "./wallGraph.ts";
 
@@ -65,8 +67,9 @@ export interface Piece {
 const remembered = remember((level: Level, beside: Beside): readonly Piece[] => [
   ...floors(level, beside),
   ...walls(level, beside),
-  ...openings(level),
+  ...openings(level, beside),
   ...ceilings(level, beside),
+  ...trimPieces(level, beside),
   ...(beside.stairs ?? []).flatMap((s) => [...stairPieces(s, level)]),
   ...(beside.roofs ?? []).flatMap((r) => [
     ...roofPieces(r),
@@ -164,7 +167,9 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
     const offsets = [s.leftRoom, s.rightRoom].map(
       (i) => roomOf(level, graph.rooms[i])?.room.floorOffset ?? 0,
     );
-    const low = -level.floorThickness + Math.min(0, ...offsets);
+    // Off the ceiling below, where its foot would show through.
+    const lift = beside.below && s.leftRoom >= 0 && s.rightRoom >= 0 ? 0.6 : 0;
+    const low = -level.floorThickness + Math.min(0, ...offsets) + lift;
     const holes = Object.values(level.openings).flatMap((o) => {
       const [x0, x1] = [o.at - o.width / 2 - s.start, o.at + o.width / 2 - s.start];
       return o.host.wall === s.wall && x1 > 0.1 && x0 < length - 0.1
@@ -450,14 +455,16 @@ function openWork(
   return { solid: { prisms: solid }, glass: { prisms: glass } };
 }
 
-function* openings(level: Level): Generator<Piece> {
+function* openings(level: Level, beside: Beside): Generator<Piece> {
   for (const [id, o] of Object.entries(level.openings)) {
     const w = openingAxes(level, o);
     const wall = level.walls[o.host.wall];
     if (!w || !wall || wall.kind === "divider") continue;
     const middle = (w.left + w.right) / 2;
     const [x, y] = onWall(w, o.at, middle);
-    const { solid, glass, leaves } = unitSpec(unitOf(o, w.left - w.right));
+    const { solid, glass, leaves } = unitSpec(
+      unitOf(o, w.left - w.right, casings(level, o, beside)),
+    );
     const out = outward(level, o);
     const base = {
       item: { kind: "opening", id } as const,
@@ -535,6 +542,15 @@ function roomBeside(level: Level, o: Opening, side: "left" | "right") {
   const g = levelGraph(level);
   const s = g.segments.find((x) => x.wall === o.host.wall && o.at >= x.start && o.at <= x.end);
   return s && roomOf(level, g.rooms[side === "left" ? s.leftRoom : s.rightRoom]);
+}
+
+/** The trim around it, on the wall's left and right. */
+function casings(level: Level, o: Opening, { trim }: Beside) {
+  const g = levelGraph(level);
+  const s = g.segments.find((x) => x.wall === o.host.wall && o.at >= x.start && o.at <= x.end);
+  return [s?.leftRoom ?? -1, s?.rightRoom ?? -1].map((i) =>
+    i < 0 ? OUTSIDE_CASING : trimOf("casing", roomOf(level, g.rooms[i])?.room, trim),
+  );
 }
 
 /** Its trim and what fills it, on the wall's left and then on its right. */

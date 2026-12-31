@@ -41,6 +41,7 @@ import {
 import { ChimneyProperties, DormerProperties } from "./RoofPartProperties.tsx";
 import { RoofEdgeProperties, RoofProperties } from "./RoofProperties.tsx";
 import { StairProperties } from "./StairProperties.tsx";
+import { TrimFields } from "./TrimFields.tsx";
 
 export function PropertiesPane() {
   const { selection, ui } = useContext(SessionContext);
@@ -236,6 +237,8 @@ function BuildingProperties(props: { id: BuildingId }) {
             <span class="prop-readonly">{building().levelOrder.length}</span>
           </Row>
           <AreaRows building={building()} levels={building().levelOrder} />
+          <h3>Trim</h3>
+          <TrimFields building={props.id} own={building().trim} />
         </Section>
       )}
     </Show>

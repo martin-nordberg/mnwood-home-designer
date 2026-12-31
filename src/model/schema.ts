@@ -48,6 +48,13 @@ const finishes = v.object(
 /** Of one thing's own surfaces, by what the program calls them. */
 const ownFinishes = v.optional(v.record(v.pipe(v.string(), v.maxLength(100)), finish));
 
+const trimChoice = v.object({ profile: v.string(), size: positive });
+const trim = v.object({
+  base: v.optional(trimChoice),
+  casing: v.optional(trimChoice),
+  crown: v.optional(trimChoice),
+});
+
 export const paintColor = v.object({
   id,
   palette: v.string(),
@@ -75,6 +82,7 @@ export const room = v.object({
   floorOffset: num,
   openToBelow: v.boolean(),
   finishes: v.optional(finishes),
+  trim: v.optional(trim),
 });
 
 export const opening = v.object({
@@ -261,6 +269,7 @@ const building = v.pipe(
     stairs: v.record(id, stair),
     roofs: v.record(id, roof),
     dormers: v.record(id, dormer),
+    trim: v.optional(trim),
     chimneys: v.record(id, chimney),
   }),
   v.check(
