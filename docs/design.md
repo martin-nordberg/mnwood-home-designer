@@ -618,7 +618,9 @@ Pieces carry the first two with each surface (`derive/finishes.ts`), and the ren
 
 ### 13.1 Hints
 
-Each hint is a small pure function over the model, the derived data and the flow results: `(ctx) => Hint[]`. A hint has a kind, the items it concerns and a message [HINT-01]. They run in the worker after a pause, and results go to the problems drawer. Dismissals are stored by kind and item IDs, and settings switch off whole kinds [HINT-02]. The "McMansion" set is separate and off by default [HINT-03].
+Each hint comes from a small pure function in `src/hints/`, over one level with what's derived from it, or over the whole design. A hint has a kind, the items it concerns and a message [HINT-01]. They're worked out a moment after a change, never during a drag, and results go to the problems drawer with a mark of their own. A whole house takes a few milliseconds, so they need no worker; those that need routes will follow the routes there. Dismissals are stored in the design's settings by kind and item IDs, and settings switch off whole kinds, or all [HINT-02]. The "McMansion" set is separate and off by default [HINT-03].
+
+Some choices that the table in the requirements leaves open: a **tight passage** is a hall's usual width, or the space in front of floor cabinets. A **door** hits what its swing covers, and also what stands within 18″ of the doorway. A **window** is also covered by a lower roof that rises in front of it. A **span** is measured to walls, and rooms with only a line between them are one space; ceiling beams and coffers count as support. An **outer wall upstairs** can stand out up to 2′ over the wall or posts below, as a jetty does.
 
 Things that are actually **broken** (an opening off the end of its wall, a roof that couldn't be solved, lost roof settings) use the same drawer with a warning mark, and can't be switched off.
 

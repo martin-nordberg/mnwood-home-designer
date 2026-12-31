@@ -130,6 +130,15 @@ export interface DesignSettings {
   dimTextSize: number;
   /** Dimensions along the outer walls to each opening and partition [DIM-06]. */
   fullDims: boolean;
+  hints?: HintSettings;
+}
+
+/** Hints that aren't wanted [HINT-02]. */
+export interface HintSettings {
+  off?: true;
+  /** Kinds, and single hints. Those that this version doesn't know are kept. */
+  kindsOff?: string[];
+  dismissed?: string[];
 }
 
 export interface Variant {

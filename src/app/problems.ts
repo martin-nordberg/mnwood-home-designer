@@ -13,7 +13,8 @@ export interface Problem {
   /** Stable for the same problem across evaluations. */
   id: string;
   kind: ProblemKind;
-  severity: "error" | "warning";
+  /** A hint is advice, and can be dismissed; the others are broken. */
+  severity: "error" | "warning" | "hint";
   message: string;
   /** What to select when the problem is clicked. */
   items: SelItem[];
@@ -27,6 +28,8 @@ export const PROBLEM_GROUPS: Record<ProblemKind, string> = {
   other: "Other",
 };
 
+const ORDER: readonly Problem["severity"][] = ["error", "warning", "hint"];
+
 export interface Problems {
   all: Accessor<Problem[]>;
   /** Add a source of problems; returns a function that removes it. */
@@ -38,7 +41,7 @@ export function createProblems(): Problems {
   const all = createMemo(() => {
     const out: Problem[] = [];
     for (const get of sources().values()) out.push(...get());
-    return out.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "error" ? -1 : 1));
+    return out.sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity));
   });
   return {
     all,

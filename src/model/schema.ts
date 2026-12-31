@@ -454,6 +454,13 @@ const design = v.pipe(
       adjustSnap: positive,
       dimTextSize: v.pipe(num, v.minValue(6), v.maxValue(48)),
       fullDims: v.optional(v.boolean(), false),
+      hints: v.optional(
+        v.object({
+          off: v.optional(v.literal(true)),
+          kindsOff: v.optional(v.array(v.string())),
+          dismissed: v.optional(v.array(v.string())),
+        }),
+      ),
     }),
     variants: v.record(id, variant),
     variantOrder: v.pipe(v.array(id), v.minLength(1)),

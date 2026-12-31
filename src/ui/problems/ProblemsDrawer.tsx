@@ -4,11 +4,13 @@
 import { createMemo, For, Show, useContext } from "solid-js";
 import { PROBLEM_GROUPS, type Problem, type ProblemKind } from "../../app/problems.ts";
 import { SessionContext } from "../../app/session.ts";
+import { changeHints } from "../../commands/structure.ts";
 
 export function ProblemsTitle() {
   const { problems } = useContext(SessionContext);
   const errors = () => problems.all().filter((p) => p.severity === "error").length;
-  const warnings = () => problems.all().length - errors();
+  const hints = () => problems.all().filter((p) => p.severity === "hint").length;
+  const warnings = () => problems.all().length - errors() - hints();
   return (
     <span class="problems-title">
       Problems
@@ -23,13 +25,21 @@ export function ProblemsTitle() {
             {warnings()}
           </span>
         </Show>
+        <Show when={hints()}>
+          <span class="badge hint" title={`${hints()} hints`}>
+            {hints()}
+          </span>
+        </Show>
       </Show>
     </span>
   );
 }
 
+const ICONS = { error: "✖", warning: "▲", hint: "●" };
+
 export function ProblemsDrawer() {
-  const { problems, selection, ui } = useContext(SessionContext);
+  const session = useContext(SessionContext);
+  const { problems, selection, store, ui } = session;
   const groups = createMemo(() => {
     const map = new Map<ProblemKind, Problem[]>();
     for (const p of problems.all()) {
@@ -53,6 +63,17 @@ export function ProblemsDrawer() {
             <section>
               <h4>
                 {PROBLEM_GROUPS[group()[0]]} <span class="problems-count">{group()[1].length}</span>
+                <Show when={group()[0] === "hint"}>
+                  <button
+                    type="button"
+                    class="problems-more"
+                    onClick={() =>
+                      void import("../dialogs/hints.tsx").then((m) => m.openHints(session))
+                    }
+                  >
+                    Choose hints…
+                  </button>
+                </Show>
               </h4>
               <ul>
                 <For each={group()[1]} keyed={(p) => p.id}>
@@ -65,10 +86,21 @@ export function ProblemsDrawer() {
                         title="Select and zoom to it"
                       >
                         <span class="problem-icon" aria-hidden="true">
-                          {p().severity === "error" ? "✖" : "▲"}
+                          {ICONS[p().severity]}
                         </span>
                         {p().message}
                       </button>
+                      <Show when={p().severity === "hint"}>
+                        <button
+                          type="button"
+                          class="problem-dismiss"
+                          title="Don't show this one again"
+                          aria-label={`Dismiss: ${p().message}`}
+                          onClick={() => store.dispatch(changeHints, { dismiss: p().id })}
+                        >
+                          Dismiss
+                        </button>
+                      </Show>
                     </li>
                   )}
                 </For>

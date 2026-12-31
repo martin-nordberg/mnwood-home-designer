@@ -133,6 +133,7 @@ export const MENUS: MenuDef[] = [
     items: [
       "tool.paint",
       "tools.suites",
+      "tools.hints",
       "tools.schemes",
       "tools.palettes",
       "tool.measure",

@@ -252,6 +252,11 @@ const DEFS: Def[] = [
     hint: "Colors by role, indoors and outdoors, to switch between",
   },
   {
+    id: "tools.hints",
+    label: "Hints…",
+    hint: "Which kinds of advice to show in the problems drawer",
+  },
+  {
     id: "tools.suites",
     label: "Suites…",
     hint: "Which rooms are for whom, and how large each part is",
@@ -532,6 +537,9 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
       ),
   });
 
+  bind("tools.hints", {
+    run: () => void import("../ui/dialogs/hints.tsx").then((m) => m.openHints(session)),
+  });
   bind("tools.suites", {
     run: () => void import("../ui/dialogs/suites.tsx").then((m) => m.openSuites(session)),
   });

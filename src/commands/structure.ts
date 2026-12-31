@@ -36,6 +36,33 @@ export const setSettings = defineCommand<Partial<DesignSettings>>({
   },
 });
 
+/** Which hints are wanted. One that's dismissed stays away until all of them are brought back. */
+export const changeHints = defineCommand<{
+  off?: boolean;
+  kind?: { id: string; off: boolean };
+  dismiss?: string;
+  restore?: boolean;
+}>({
+  id: "design.hints",
+  label: (a) =>
+    a.dismiss ? "Dismiss hint" : a.restore ? "Bring back hints" : "Change which hints show",
+  apply({ settings }, { off, kind, dismiss, restore }) {
+    const { hints = {} } = settings;
+    const kinds = new Set(hints.kindsOff);
+    if (kind?.off) kinds.add(kind.id);
+    else if (kind) kinds.delete(kind.id);
+    const gone = new Set(restore ? [] : hints.dismissed);
+    if (dismiss) gone.add(dismiss);
+    const next = {
+      ...((off ?? hints.off) ? { off: true as const } : {}),
+      ...(kinds.size ? { kindsOff: [...kinds] } : {}),
+      ...(gone.size ? { dismissed: [...gone] } : {}),
+    };
+    if (Object.keys(next).length) settings.hints = next;
+    else delete settings.hints;
+  },
+});
+
 export const setSite = defineCommand<Partial<Site>>({
   id: "site.set",
   label: () => "Change site",

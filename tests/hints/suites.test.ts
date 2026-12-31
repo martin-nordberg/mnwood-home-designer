@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { flush } from "solid-js";
+import { HINT_PAUSE } from "../../src/app/hints.ts";
 import { updateRoom } from "../../src/commands/roomEdits.ts";
 import { addSuite, assignSuite, deleteSuite } from "../../src/commands/suites.ts";
 import { OUTSIDE, roomGraph } from "../../src/derive/roomGraph.ts";
@@ -125,10 +126,14 @@ describe("suites [SUITE-02 to SUITE-04]", () => {
     expect(messages(r)).toHaveLength(before - 2);
   });
 
-  test("they're in the problems drawer, and select the suite's rooms", () => {
+  test("they're in the problems drawer, and select the suite's rooms", async () => {
     const r = row([]);
     r.suites("m", undefined, "i");
-    const found = r.d.session.problems.all().filter((p) => p.kind === "hint");
+    await new Promise((done) => setTimeout(done, HINT_PAUSE + 100));
+    flush();
+    const found = r.d.session.problems
+      .all()
+      .filter((p) => p.kind === "hint" && p.id.startsWith("suite"));
     expect(found.length).toBeGreaterThan(4);
     expect(found[0]?.items).toEqual([{ kind: "room", ...r.at(0) }]);
     expect(new Set(found.map((p) => p.id)).size).toBe(found.length);

@@ -67,6 +67,11 @@
   color: var(--on-warning);
 }
 
+.badge.hint {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .problems,
 .problems-empty {
   padding: 0.25rem 0.75rem 0.5rem;
@@ -111,6 +116,29 @@
 
 .problem.error .problem-icon {
   color: var(--danger);
+}
+
+.problem.hint .problem-icon {
+  color: var(--accent);
+}
+
+.problems li {
+  display: flex;
+}
+
+.problem-dismiss,
+.problems-more {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.problem-dismiss:hover,
+.problems-more:hover {
+  color: var(--text);
+  text-decoration: underline;
 }
 
 .problem.warning .problem-icon {

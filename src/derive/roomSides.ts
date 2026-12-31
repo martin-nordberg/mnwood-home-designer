@@ -67,7 +67,11 @@ export function roomSides(graph: WallGraph, area: RoomArea): RoomSides | undefin
 }
 
 /** Where a line from a point first meets the edge of a room. */
-export function acrossRoom(area: RoomArea, from: P2, u: P2): P2 | undefined {
+export function acrossRoom(
+  area: Pick<RoomArea, "polygon" | "holes">,
+  from: P2,
+  u: P2,
+): P2 | undefined {
   let least = Number.POSITIVE_INFINITY;
   for (const loop of [area.polygon, ...area.holes])
     loop.forEach((a, i) => {
