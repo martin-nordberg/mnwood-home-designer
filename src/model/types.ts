@@ -88,7 +88,11 @@ export type ExteriorRole = (typeof EXTERIOR_ROLES)[number];
 export type Role = InteriorRole | ExteriorRole;
 
 /** What a surface is painted or made of. A role takes what the scheme says [COLOR-10]. */
-export type Finish = { kind: "paint"; color: ColorId } | { kind: "role"; role: Role };
+export type Finish =
+  | { kind: "paint"; color: ColorId }
+  | { kind: "role"; role: Role }
+  /** Wood, tile and so on, from `data/materials.ts`. */
+  | { kind: "material"; id: string };
 export type Finishes = Partial<Record<Role, Finish>>;
 
 /** A finish for each role; the usual one where there's none [COLOR-09]. */

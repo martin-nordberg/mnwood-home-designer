@@ -2,7 +2,8 @@
 
 import { type PaintTarget, paint } from "../commands/finishes.ts";
 import { ROLES } from "../data/looks.ts";
-import { colorOf, lookOf, type Surface, surfaceColor } from "../derive/finishes.ts";
+import { material } from "../data/materials.ts";
+import { lookOf, type Skin, type Surface, skinOf, surfaceColor } from "../derive/finishes.ts";
 import { colorLabel, customColor } from "../model/paint.ts";
 import type { Finish, PaintColor, Variant } from "../model/types.ts";
 import type { Session } from "./session.ts";
@@ -79,6 +80,7 @@ export function targetName(t: PaintTarget, v: Variant): string {
 export const finishName = (f: Finish | undefined, colors: Record<string, PaintColor>): string => {
   if (!f) return "Usual color";
   if (f.kind === "role") return ROLES[f.role].name;
+  if (f.kind === "material") return material(f.id)?.name ?? "Usual color";
   const c = colors[f.color];
   return c ? colorLabel(c) : "Paint";
 };
@@ -87,7 +89,7 @@ export const finishName = (f: Finish | undefined, colors: Record<string, PaintCo
 export interface Trial {
   target: PaintTarget;
   covers(s: Surface, at: { building: string; level: string }): boolean;
-  color(s: Surface): string;
+  skin(s: Surface): Skin;
 }
 
 export interface Painter {
@@ -112,8 +114,8 @@ export function createPainter(session: Session): Painter {
       return {
         target,
         covers: (s, at) => covers(target, s, at),
-        color: ({ base, role }) =>
-          colorOf(brush.finish, look) ?? surfaceColor({ base, ...(role ? { role } : {}) }, look),
+        skin: ({ base, role, own }) =>
+          skinOf({ base, ...(role ? { role } : {}), ...(own ? { own } : {}) }, look, brush.finish),
       };
     },
     click(a, reach) {

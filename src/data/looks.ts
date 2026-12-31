@@ -21,34 +21,40 @@ export const SURFACES = {
   slab: "#a9a49a",
 } as const;
 
-const WOOD = "#c8a47a";
+const WOOD = "#c8a477";
 const TILE = "#cdd2d1";
 const CONCRETE = "#b9b9b5";
 
 /** What a role is called, its usual color, and whether rooms have one of their own as a rule. */
-export const ROLES: Record<Role, { name: string; base: string; byRoom?: true }> = {
-  wall: { name: "Walls", base: SURFACES.wall, byRoom: true },
-  accent: { name: "Accent walls", base: "#8fa3a0" },
-  ceiling: { name: "Ceilings", base: SURFACES.ceiling, byRoom: true },
-  trim: { name: "Trim", base: SURFACES.trim },
-  door: { name: "Doors", base: SURFACES.door },
-  floor: { name: "Floors", base: WOOD, byRoom: true },
-  wetFloor: { name: "Bath and utility floors", base: TILE, byRoom: true },
-  workFloor: { name: "Garage and porch floors", base: CONCRETE, byRoom: true },
-  cabinet: { name: "Cabinets", base: "#eeeae0", byRoom: true },
-  island: { name: "Island", base: "#5d6b72", byRoom: true },
-  counter: { name: "Countertops", base: "#d8d4cb", byRoom: true },
-  siding: { name: "Siding", base: SURFACES.siding },
-  siding2: { name: "Second siding", base: "#b9b1a0" },
-  outTrim: { name: "Outside trim", base: SURFACES.trim },
-  shutter: { name: "Shutters", base: "#3f4a46" },
-  frontDoor: { name: "Front door", base: SURFACES.entryDoor },
-  garageDoor: { name: "Garage door", base: SURFACES.door },
-  roof: { name: "Roof", base: SURFACES.roof },
-  masonry: { name: "Chimney", base: SURFACES.brick },
-  foundation: { name: "Foundation and steps", base: SURFACES.slab },
-  deck: { name: "Decks", base: "#a98f6f" },
-};
+export const ROLES: Record<Role, { name: string; base: string; byRoom?: true; material?: string }> =
+  {
+    wall: { name: "Walls", base: SURFACES.wall, byRoom: true },
+    accent: { name: "Accent walls", base: "#8fa3a0" },
+    ceiling: { name: "Ceilings", base: SURFACES.ceiling, byRoom: true },
+    trim: { name: "Trim", base: SURFACES.trim },
+    door: { name: "Doors", base: SURFACES.door },
+    floor: { name: "Floors", base: WOOD, byRoom: true, material: "white-oak" },
+    wetFloor: {
+      name: "Bath and utility floors",
+      base: TILE,
+      byRoom: true,
+      material: "tile-gray-12",
+    },
+    workFloor: { name: "Garage and porch floors", base: CONCRETE, byRoom: true },
+    cabinet: { name: "Cabinets", base: "#eeeae0", byRoom: true },
+    island: { name: "Island", base: "#5d6b72", byRoom: true },
+    counter: { name: "Countertops", base: "#d8d4cb", byRoom: true },
+    siding: { name: "Siding", base: SURFACES.siding },
+    siding2: { name: "Second siding", base: "#b9b1a0" },
+    outTrim: { name: "Outside trim", base: SURFACES.trim },
+    shutter: { name: "Shutters", base: "#3f4a46" },
+    frontDoor: { name: "Front door", base: SURFACES.entryDoor },
+    garageDoor: { name: "Garage door", base: SURFACES.door },
+    roof: { name: "Roof", base: SURFACES.roof },
+    masonry: { name: "Chimney", base: SURFACES.brick },
+    foundation: { name: "Foundation and steps", base: SURFACES.slab },
+    deck: { name: "Decks", base: "#a98f6f" },
+  };
 
 export const floorRole = (use: RoomUse): Role =>
   ["bath", "laundry", "mudroom", "utility", "conservatory"].includes(use)

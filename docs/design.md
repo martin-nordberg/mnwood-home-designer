@@ -599,7 +599,8 @@ Pieces carry the first two with each surface (`derive/finishes.ts`), and the ren
 
 - **Interior roles**: main wall, accent, ceiling, trim, doors, floor, cabinets, island, counter. A room can override any of them, trim included [COLOR-04, COLOR-07].
 - **Exterior roles**: siding, second siding, trim, shutters, front door, garage door, roof, chimney, foundation, deck. A floor has one of three roles by the use of its room: ordinary, wet or work floors.
-- A `Finish` is a role (an accent wall follows the scheme), a paint color, a wood species, or a named pattern with colors. Sherwin-Williams stays a separate file, loaded when first needed [COLOR-01].
+- A `Finish` is a paint color, a role (an accent wall follows the scheme), or a **material** from `data/materials.ts`: Emmenwood Designer's woods, tile, carpet, stone and countertops, with fixed colors. Sherwin-Williams stays a separate file, loaded when first needed [COLOR-01].
+- **Patterns** (boards, tiles, hexagons, herringbone, marble and so on) are drawn already in the clean look. A slot has two entries in the table: its color and mark, then the pattern's number and second color. The shader works the pattern out from the place on the piece, and fades it to an even color when it's too small to see. Wood shows boards on floors and ceilings only.
 - Switching schemes is a command, so it can be undone. Hovering over a scheme's name previews it. The schemes, indoors and outdoors, are under the paint in the right pane, with a color for each role. A new scheme starts as a copy.
 
 ---

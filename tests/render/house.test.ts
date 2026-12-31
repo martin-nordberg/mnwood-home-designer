@@ -99,10 +99,15 @@ describe("the surface table (ADR 0004) [COLOR-08]", () => {
     const bases = Array.from({ length: 700 }, () => t.take());
     expect(new Set(bases).size).toBe(700);
     const last = bases.at(-1) as number;
-    t.paint(last, ["#ff0000", "#00ff00"]);
+    t.paint(last, [{ color: "#ff0000" }, { color: "#00ff00" }]);
     t.mark(last, "selected");
     const data = t.texture.image.data as Uint8Array;
-    expect([...data.subarray(last * 4, last * 4 + 8)]).toEqual([255, 0, 0, 255, 0, 255, 0, 255]);
+    // A color and its mark, then the pattern's other color and its number, for each surface.
+    const [first, , second] = [0, 4, 8].map((i) => [
+      ...data.subarray(last * 4 + i, last * 4 + i + 4),
+    ]);
+    expect(first).toEqual([255, 0, 0, 255]);
+    expect(second).toEqual([0, 255, 0, 255]);
     expect(data.length).toBeGreaterThan(last * 4 + 16);
     t.give(last);
     expect(t.take()).toBe(last);

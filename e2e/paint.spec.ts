@@ -99,3 +99,16 @@ test("two schemes to switch between, seen by pointing at them [COLOR-09]", async
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect.poll(siding).toBeUndefined();
 });
+
+test("a room gets a carpet from its properties [COLOR-06]", async ({ page }) => {
+  const plan = await openPlan(page, "&demo=house");
+  await plan.click(8, 5);
+  const pane = page.getByLabel("Properties", { exact: true });
+  await pane.getByRole("button", { name: "Floor: As the scheme" }).click();
+  // Floors start with woods.
+  await expect(pane.getByRole("button", { name: "White oak", exact: true })).toBeVisible();
+  await pane.getByRole("combobox", { name: "Palette" }).selectOption({ label: "Carpet" });
+  await pane.getByRole("button", { name: "Blue", exact: true }).click();
+  await expect(pane.getByRole("button", { name: "Floor: Blue" })).toBeVisible();
+  expect((await finishes(page)).text).toContain('"floor":{"kind":"material","id":"carpet-blue"}');
+});

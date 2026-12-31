@@ -5,6 +5,7 @@
  */
 
 import { ROLES } from "../data/looks.ts";
+import { material, type PatternId } from "../data/materials.ts";
 import type {
   ColorId,
   Finish,
@@ -82,14 +83,72 @@ export function lookOf(v: Variant, colors: Record<ColorId, PaintColor>, trial?: 
   };
 }
 
-/** The color of a finish; none if its paint is gone. */
-export function colorOf(f: Finish | undefined, look: Look): string | undefined {
-  if (!f) return undefined;
-  if (f.kind === "paint") return look.colors[f.color]?.hex;
-  const said = look.finishes[f.role];
-  // A scheme's roles don't point at each other.
-  return (said?.kind === "role" ? undefined : colorOf(said, look)) ?? ROLES[f.role].base;
+/** How a surface is drawn. */
+export interface Skin {
+  color: string;
+  pattern?: PatternId;
+  /** The other color of the pattern. */
+  second?: string;
 }
 
-export const surfaceColor = (s: Surface, look: Look): string =>
-  colorOf(s.set, look) ?? (s.role && colorOf(look.finishes[s.role], look)) ?? s.base;
+/** The finish itself, after looking up roles; none if there's no such thing. */
+function resolved(f: Finish | undefined, look: Look): Finish | undefined {
+  if (f?.kind !== "role") return f;
+  const said = look.finishes[f.role];
+  // A scheme's roles don't point at each other.
+  return said?.kind === "role" ? undefined : said;
+}
+
+/** Darker, for the joints between boards. */
+const dark = (hex: string) =>
+  `#${[1, 3, 5]
+    .map((i) =>
+      Math.round(Number.parseInt(hex.slice(i, i + 2), 16) * 0.66)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+
+/** Boards are for floors, and ceilings; a cabinet of the same wood has none. */
+const BOARDS: readonly (Role | undefined)[] = ["floor", "wetFloor", "workFloor", "deck", "ceiling"];
+
+function skinFor(f: Finish | undefined, look: Look, role?: Role): Skin | undefined {
+  const r = resolved(f, look);
+  if (r?.kind === "paint") {
+    const color = look.colors[r.color]?.hex;
+    return color ? { color } : undefined;
+  }
+  if (r?.kind === "material") {
+    const m = material(r.id);
+    if (!m) return undefined;
+    const pattern =
+      m.pattern ?? (m.group === "wood" && BOARDS.includes(role) ? "planks" : undefined);
+    return pattern
+      ? { color: m.color, pattern, second: m.second ?? dark(m.color) }
+      : { color: m.color };
+  }
+  return f?.kind === "role" ? usual(f.role, look) : undefined;
+}
+
+function usual(role: Role, look: Look): Skin {
+  const { material: id, base } = ROLES[role];
+  return (id ? skinFor({ kind: "material", id }, look, role) : undefined) ?? { color: base };
+}
+
+/** The color of a finish; none if its paint is gone. */
+export const colorOf = (f: Finish | undefined, look: Look): string | undefined =>
+  skinFor(f, look)?.color;
+
+/** How a surface looks: by its own finish, its room's, the scheme's, or as usual. */
+export function skinOf(s: Surface, look: Look, brush?: Finish): Skin {
+  const { role, base } = s;
+  const skin =
+    skinFor(brush, look, role) ??
+    skinFor(s.set, look, role) ??
+    (role && skinFor(look.finishes[role], look, role)) ??
+    (role && base === ROLES[role].base ? usual(role, look) : { color: base });
+  // A step is one board.
+  return skin.pattern === "planks" && s.own?.kind === "stair" ? { color: skin.color } : skin;
+}
+
+export const surfaceColor = (s: Surface, look: Look): string => skinOf(s, look).color;

@@ -5,6 +5,7 @@ import { type Brush, finishName, paintBrush } from "../../app/painting.ts";
 import { SessionContext } from "../../app/session.ts";
 import { paint } from "../../commands/finishes.ts";
 import { floorRole, ROLES } from "../../data/looks.ts";
+import { groupOf } from "../../data/materials.ts";
 import { colorOf, lookOf, surfaceColor } from "../../derive/finishes.ts";
 import type { Finish, Role, Room } from "../../model/types.ts";
 import { Row, useEdit } from "./fields.tsx";
@@ -12,6 +13,7 @@ import { PaintPicker } from "./PaintPicker.tsx";
 
 export function FinishField(props: {
   label: string;
+  role?: Role;
   value: Finish | undefined;
   /** What it is without one. */
   usual: string;
@@ -59,6 +61,11 @@ export function FinishField(props: {
             palettes.used(c);
             props.onChange(paintBrush(c));
           }}
+          material={{
+            current: props.value?.kind === "material" ? props.value.id : undefined,
+            first: groupOf(props.role),
+            onPick: (id) => props.onChange({ finish: { kind: "material", id } }),
+          }}
         />
       </Show>
     </>
@@ -87,6 +94,7 @@ export function RoomColors(props: {
       <For each={roles()}>
         {(role) => (
           <FinishField
+            role={role}
             label={names[role] ?? ROLES[role].name}
             value={props.room.finishes?.[role]}
             usual={usual(role)}

@@ -96,6 +96,7 @@ export function SchemePane(props: { side: SchemeSide }) {
       <For each={ROLES_OF[props.side]}>
         {(role) => (
           <FinishField
+            role={role}
             label={ROLES[role].name}
             value={active()?.finishes[role]}
             usual={ROLES[role].base}

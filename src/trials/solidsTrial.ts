@@ -116,7 +116,7 @@ export async function solidsTrial(root: HTMLElement): Promise<void> {
     edits.push((main.at(-1) as number) + (await timed(show(v))));
   }
   const all = (color: string) => () => {
-    house.tryOut({ covers: () => true, color: () => color });
+    house.tryOut({ covers: () => true, skin: () => ({ color }) });
     draw();
   };
   const frames: number[] = [];

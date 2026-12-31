@@ -31,6 +31,10 @@ export function PaintPane() {
     const f = finish();
     return f?.kind === "paint" ? f.color : undefined;
   };
+  const madeOf = () => {
+    const f = finish();
+    return f?.kind === "material" ? f.id : undefined;
+  };
   const isAccent = () => {
     const f = finish();
     return f?.kind === "role" && f.role === "accent";
@@ -85,7 +89,14 @@ export function PaintPane() {
             <span class="paint-name">Pick up a color</span>
           </button>
         </div>
-        <PaintPicker current={current()} onPick={(c) => ui.setBrush(paintBrush(c))} />
+        <PaintPicker
+          current={current()}
+          onPick={(c) => ui.setBrush(paintBrush(c))}
+          material={{
+            current: madeOf(),
+            onPick: (id) => ui.setBrush({ finish: { kind: "material", id } }),
+          }}
+        />
       </Section>
       <SchemePane side="interior" />
       <SchemePane side="exterior" />

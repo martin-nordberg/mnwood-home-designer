@@ -25,7 +25,7 @@ import {
 import type { SelItem } from "../app/selection.ts";
 import { besideLevel } from "../derive/beside.ts";
 import { posed } from "../derive/doorMoves.ts";
-import { type Look, lookOf, type Surface, surfaceColor } from "../derive/finishes.ts";
+import { type Look, lookOf, type Skin, type Surface, skinOf } from "../derive/finishes.ts";
 import { levelPieces, type Piece } from "../derive/pieces.ts";
 import { looking } from "../derive/section.ts";
 import { sliceSolid } from "../geometry/slice.ts";
@@ -81,7 +81,7 @@ export interface Cutaway {
 /** Paint being tried out: where, and its color. */
 export interface Trial {
   covers(s: Surface, at: { building: string; level: string }): boolean;
-  color(s: Surface): string;
+  skin(s: Surface): Skin;
 }
 
 /** What a ray has hit: the surface, and the level it's on. */
@@ -384,13 +384,13 @@ export class House {
   /** Only what it is now: a new shape brings its own colors. */
   private paint(s: Shown): void {
     const at = s.mesh.userData.at as { building: string; level: string };
-    const colors = s.piece.surfaces.map((x) =>
-      this.trial?.covers(x, at) ? this.trial.color(x) : surfaceColor(x, this.look),
+    const skins = s.piece.surfaces.map((x) =>
+      this.trial?.covers(x, at) ? this.trial.skin(x) : skinOf(x, this.look),
     );
-    const key = colors.join();
+    const key = skins.map((x) => `${x.color}${x.pattern ?? ""}${x.second ?? ""}`).join();
     if (key === s.painted) return;
     s.painted = key;
-    this.slots.paint(s.slots, colors);
+    this.slots.paint(s.slots, skins);
   }
 
   /** Everything on screen is up to date. */
