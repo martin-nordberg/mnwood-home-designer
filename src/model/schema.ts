@@ -5,6 +5,7 @@ import * as v from "valibot";
 import {
   BUILDING_KINDS,
   CAMERA_KINDS,
+  CEILING_TREATMENT_KINDS,
   DOOR_STYLES,
   DORMER_TYPES,
   EXTERIOR_ROLES,
@@ -60,6 +61,12 @@ const treatment = v.object({
   kind: v.picklist(["none", ...WALL_TREATMENT_KINDS]),
   height: positive,
 });
+const ceilingTreatment = v.object({
+  kind: v.picklist(CEILING_TREATMENT_KINDS),
+  depth: positive,
+  spacing: positive,
+  turned: v.optional(v.literal(true)),
+});
 
 export const paintColor = v.object({
   id,
@@ -91,6 +98,7 @@ export const room = v.object({
   finishes: v.optional(finishes),
   trim: v.optional(trim),
   treatment: v.optional(treatment),
+  ceilingTreatment: v.optional(ceilingTreatment),
 });
 
 export const opening = v.object({

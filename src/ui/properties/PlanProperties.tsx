@@ -51,7 +51,7 @@ import { RoomColors, WallSides } from "./FinishField.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
 import { SizeOptions } from "./SizeOptions.tsx";
-import { TreatmentFields } from "./TreatmentFields.tsx";
+import { CeilingFields, TreatmentFields } from "./TreatmentFields.tsx";
 import { TrimFields } from "./TrimFields.tsx";
 
 type Of<K extends SelItem["kind"]> = Extract<SelItem, { kind: K }>;
@@ -250,6 +250,7 @@ export function RoomProperties(props: { item: Of<"room"> }) {
             at={{ ...at(), room: props.item.id }}
             own={r().treatment}
           />
+          <CeilingFields at={{ ...at(), room: props.item.id }} own={r().ceilingTreatment} />
           <Row label="Label">
             <Check
               label="Show in the plan"

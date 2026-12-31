@@ -1,11 +1,10 @@
 /** Wall treatments, laid out between doors and windows (design §9.4) [TRIM-04]. */
 
 import type { Outline } from "../data/profiles.ts";
-import { WALL_TREATMENTS } from "../data/treatments.ts";
 import type { Board } from "../geometry/boards.ts";
 import type { Level, Room, RoomId, Wall, WallId, WallTreatment } from "../model/types.ts";
 import type { Beside } from "./beside.ts";
-import { ceilingHeight } from "./ceilings.ts";
+import { wallTop } from "./ceilingWork.ts";
 import { surface } from "./finishes.ts";
 import { levelGraph } from "./levelGraph.ts";
 import { onWall, openingAxes } from "./openings.ts";
@@ -121,7 +120,7 @@ export function* treatmentPieces(level: Level, beside: Beside): Generator<Piece>
     const base = trimOf("base", room, beside.trim)?.size ?? 0;
     const crown = trimOf("crown", room, beside.trim)?.size ?? 0;
     const floor = room.floorOffset;
-    const top = ceilingHeight(level, room, area, beside) - crown;
+    const top = wallTop(level, room, area, beside) - crown;
     const sweep = sweeper(area);
     const boards: Board[] = [];
     for (const { t, walls } of kinds.values()) {

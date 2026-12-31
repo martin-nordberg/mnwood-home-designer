@@ -1,7 +1,14 @@
 /** Wall treatments of a room, or on one wall of it [TRIM-04]. */
 
-import { WALL_TREATMENTS } from "../data/treatments.ts";
-import type { BuildingId, LevelId, RoomId, WallId, WallTreatment } from "../model/types.ts";
+import { CEILING_TREATMENTS, WALL_TREATMENTS } from "../data/treatments.ts";
+import type {
+  BuildingId,
+  CeilingTreatment,
+  LevelId,
+  RoomId,
+  WallId,
+  WallTreatment,
+} from "../model/types.ts";
 import { activeVariant, defineCommand } from "./command.ts";
 
 export const setWallTreatment = defineCommand<{
@@ -32,6 +39,34 @@ export const setWallTreatment = defineCommand<{
       else delete w.treatments;
     } else if (t && t.kind !== "none") r.treatment = { ...t };
     else delete r.treatment;
+    return undefined;
+  },
+});
+
+/** Beams, coffers or a tray on a room's ceiling [TRIM-05]. */
+export const setCeilingTreatment = defineCommand<{
+  building: BuildingId;
+  level: LevelId;
+  room: RoomId;
+  treatment?: CeilingTreatment;
+}>({
+  id: "treatment.ceiling",
+  label: () => "Change ceiling treatment",
+  apply(draft, { building, level, room, treatment: t }, ctx) {
+    const r = activeVariant(draft, ctx).buildings[building]?.levels[level]?.rooms[room];
+    if (!r) return { error: "That room isn't there anymore." };
+    if (!t) {
+      delete r.ceilingTreatment;
+      return undefined;
+    }
+    const { name, depths, spacings, spacingName } = CEILING_TREATMENTS[t.kind];
+    if (t.depth < depths[0] || t.depth > depths[1])
+      return { error: `${name}: from ${depths[0]} to ${depths[1]} inches deep.` };
+    if (t.spacing < spacings[0] || t.spacing > spacings[1])
+      return {
+        error: `${name}, ${spacingName.toLowerCase()}: ${spacings[0]} to ${spacings[1]} inches.`,
+      };
+    r.ceilingTreatment = { ...t };
     return undefined;
   },
 });

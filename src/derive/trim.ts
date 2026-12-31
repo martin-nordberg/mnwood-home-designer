@@ -6,7 +6,7 @@ import { BASES, CROWNS, type Outline, TRIM_DEFAULT } from "../data/profiles.ts";
 import type { Sweep } from "../geometry/sweep.ts";
 import type { Level, Room, TrimChoice, TrimPart, Wall, WallId } from "../model/types.ts";
 import type { Beside } from "./beside.ts";
-import { ceilingHeight } from "./ceilings.ts";
+import { wallTop } from "./ceilingWork.ts";
 import { surface } from "./finishes.ts";
 import { levelGraph } from "./levelGraph.ts";
 import { type Piece, piece, r3, roomOf } from "./pieces.ts";
@@ -239,7 +239,7 @@ export function* trimPieces(level: Level, beside: Beside): Generator<Piece> {
     const named = roomOf(level, area);
     const room = named?.room;
     const floor = room?.floorOffset ?? 0;
-    const high = ceilingHeight(level, room, area, beside);
+    const high = wallTop(level, room, area, beside);
     const casing = trimOf("casing", room, beside.trim)?.size ?? 0;
     const { origin, sweeps, run } = sweeper(area);
     const base = trimOf("base", room, beside.trim);

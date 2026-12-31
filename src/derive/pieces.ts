@@ -16,6 +16,7 @@ import type { Level, Opening, Role, Room, Wall } from "../model/types.ts";
 import { bayParts, bayPlace } from "./bay.ts";
 import { type Beside, remember } from "./beside.ts";
 import { archRise, ceilingHeight, hasFloorAbove, longWay } from "./ceilings.ts";
+import { ceilingWorkPieces } from "./ceilingWork.ts";
 import { type Move, moveOf } from "./doorMoves.ts";
 import { fixed, type Surface, surface } from "./finishes.ts";
 import { levelGraph, roomAreas } from "./levelGraph.ts";
@@ -72,6 +73,7 @@ const remembered = remember((level: Level, beside: Beside): readonly Piece[] => 
   ...ceilings(level, beside),
   ...trimPieces(level, beside),
   ...treatmentPieces(level, beside),
+  ...ceilingWorkPieces(level, beside),
   ...(beside.stairs ?? []).flatMap((s) => [...stairPieces(s, level)]),
   ...(beside.roofs ?? []).flatMap((r) => [
     ...roofPieces(r),

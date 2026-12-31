@@ -71,6 +71,7 @@ export const INTERIOR_ROLES = [
   "island",
   "counter",
   "tile",
+  "beam",
 ] as const;
 export const EXTERIOR_ROLES = [
   "siding",
@@ -211,6 +212,17 @@ export const WALL_TREATMENT_KINDS = [
   "picture",
 ] as const;
 export type WallTreatmentKind = (typeof WALL_TREATMENT_KINDS)[number];
+export const CEILING_TREATMENT_KINDS = ["beams", "coffers", "tray"] as const;
+export type CeilingTreatmentKind = (typeof CEILING_TREATMENT_KINDS)[number];
+/** What comes down from a ceiling [TRIM-05]. */
+export interface CeilingTreatment {
+  kind: CeilingTreatmentKind;
+  depth: number;
+  /** Between beams; of a tray, the width of its edge. */
+  spacing: number;
+  /** Beams along the longer way, instead of across it. */
+  turned?: true;
+}
 /** What walls have on them, up to a height [TRIM-04]. */
 export interface WallTreatment {
   kind: WallTreatmentKind | "none";
@@ -563,4 +575,5 @@ export interface Room {
   trim?: TrimSet;
   /** On all its walls that don't say otherwise [TRIM-04]. */
   treatment?: WallTreatment;
+  ceilingTreatment?: CeilingTreatment;
 }
