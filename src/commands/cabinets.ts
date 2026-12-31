@@ -4,14 +4,17 @@ import type { Draft } from "immer";
 import { APPLIANCES, LEAST, SINKS } from "../data/cabinets.ts";
 import { dropIn, fillGap, refill, resizeUnit, totalWidth } from "../derive/cabinetFill.ts";
 import type {
+  BuildingId,
   CabinetRun,
   CabinetStyle,
   CabinetUnit,
   Design,
   ItemId,
+  LevelId,
+  RoomId,
   UnitId,
 } from "../model/types.ts";
-import { type CommandCtx, defineCommand } from "./command.ts";
+import { activeVariant, type CommandCtx, defineCommand } from "./command.ts";
 import { type At, levelIn, plain } from "./walls.ts";
 
 type Of = At & { id: ItemId };
@@ -188,4 +191,32 @@ export const fillAgain = defineCommand<Of>({
       close();
       return Math.abs(totalWidth(out) - total) < 0.1 ? out : undefined;
     }),
+});
+
+/** The style of the home, of a room or of a run. Without one it's as what's around it [FIX-02]. */
+export const setCabinetStyle = defineCommand<{
+  building: BuildingId;
+  room?: { level: LevelId; id: RoomId };
+  run?: { level: LevelId; id: ItemId };
+  style?: CabinetStyle;
+}>({
+  id: "cabinet.style",
+  label: () => "Change cabinet style",
+  apply(draft, { building, room, run, style }, ctx) {
+    const b = activeVariant(draft, ctx).buildings[building];
+    const item = run && b?.levels[run.level]?.items[run.id];
+    const on = run
+      ? item?.type === "cabinets"
+        ? item
+        : undefined
+      : room
+        ? b?.levels[room.level]?.rooms[room.id]
+        : b;
+    if (!on) return { error: "That isn't there anymore." };
+    const key = run ? "style" : "cabinets";
+    const to = on as { style?: CabinetStyle; cabinets?: CabinetStyle };
+    if (style) to[key] = { ...style };
+    else delete to[key];
+    return undefined;
+  },
 });

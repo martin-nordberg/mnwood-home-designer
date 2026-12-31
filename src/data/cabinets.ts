@@ -1,6 +1,13 @@
 /** Cabinets and what goes in them [FIX-01, FIX-02, FIX-12]. Inches. */
 
-import type { ApplianceType, CabinetKind, FrontNode, SinkType } from "../model/types.ts";
+import type {
+  ApplianceType,
+  CabinetKind,
+  CabinetStyle,
+  DoorLook,
+  FrontNode,
+  SinkType,
+} from "../model/types.ts";
 
 export interface CabinetKindData {
   name: string;
@@ -173,3 +180,21 @@ export const APPLIANCES: Record<ApplianceType, ApplianceData> = {
 /** The counter goes on over it. */
 export const underCounter = (t: ApplianceType): boolean =>
   t === "cooktop" || t === "dishwasher" || t === "wineCooler";
+
+/** Until the home, the room or the cabinets say otherwise. */
+export const USUAL_STYLE: CabinetStyle = { door: "shaker", front: "overlay" };
+export const DOOR_NAMES: Record<DoorLook, string> = {
+  shaker: "Shaker",
+  raised: "Raised panel",
+  beaded: "Beaded inset",
+  slab: "Slab",
+  glass: "Glass",
+};
+export const FRONT_NAMES: Record<CabinetStyle["front"], string> = {
+  overlay: "Overlay",
+  inset: "Inset",
+};
+export const takesCrown = (k: CabinetKind) => k === "wall" || k === "tall";
+/** Of the crown on cabinets, and how far it reaches down on them. */
+export const CROWN = 3;
+export const CROWN_LAP = 0.5;

@@ -483,7 +483,7 @@ Steps = floor-to-floor height ÷ 7 3/4″, rounded up, which gives the exact ste
 - **Filling a run** [FIX-12]: fixed units (appliances, sinks, anything you've sized) keep their width. The rest is filled with standard widths from 9″ to 36″ in 3″ steps, preferring few, equal units. A filler strip takes what's left. Dropping in a range removes the unpinned units it covers and refills on both sides.
 - **The tool** (`tools/cabinet.ts`): drag along a wall for a run, or click for one cabinet. Runs stop at corners, doors, other runs, and for wall cabinets at windows too. Over a refrigerator there's a low, deep one. Sinks and appliances go into the run they're brought to; elsewhere they make a run of one. A click on a selected run chooses one of its cabinets, and so does its front view in the properties.
 - **Corners**: where one run stands in front of the end of another, that end is a blind corner unit. It comes and goes by itself.
-- **Fronts** are built from the `FrontNode` tree, the door style, and inset or overlay gaps [FIX-02, FIX-13]. A sloped or angled custom cabinet is an ordinary one cut by planes.
+- **Fronts** are built from the `FrontNode` tree and a `CabinetStyle`: Shaker, raised panel, beaded inset, slab or glass doors, inset or overlay, with or without a crown on wall and tall cabinets [FIX-02, FIX-13]. The style is the cabinet's own, or else the run's, the room's or the home's. A sloped or angled custom cabinet is an ordinary one cut by planes.
 - **Countertops** run along the whole run and around corners, meeting the next run's. Sinks and ranges cut them [FIX-01]. Every cabinet is a piece of boards, and only the counter goes through the kernel.
 
 ### 9.6 Fixtures, equipment and size rectangles

@@ -1,13 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { createActions } from "../../src/app/actions.ts";
-import { changeUnit, divideUnit, removeUnit } from "../../src/commands/cabinets.ts";
+import {
+  changeUnit,
+  divideUnit,
+  removeUnit,
+  setCabinetStyle,
+} from "../../src/commands/cabinets.ts";
 import { updateItem } from "../../src/commands/items.ts";
 import { moveWall } from "../../src/commands/moveWall.ts";
 import { totalWidth } from "../../src/derive/cabinetFill.ts";
 import { placedUnits } from "../../src/derive/cabinetRuns.ts";
 import { itemCorners } from "../../src/derive/items.ts";
 import { levelPieces } from "../../src/derive/pieces.ts";
-import type { CabinetRun } from "../../src/model/types.ts";
+import type { Building, CabinetRun, CabinetStyle } from "../../src/model/types.ts";
 import { drive } from "./drive.ts";
 
 /** A room of 14 × 10 ft by its insides, from the origin. */
@@ -23,7 +28,11 @@ function room() {
     return { building: buildingId as string, level: levelId as string };
   };
   const ids = () => Object.keys(d.level().items);
-  return { ...d, runs, at, ids };
+  const building = () =>
+    d.session.store.current().variants[d.session.store.currentVariant()]?.buildings[
+      at().building
+    ] as Building;
+  return { ...d, runs, at, ids, building };
 }
 const box = (r: CabinetRun) => {
   const c = itemCorners(r);
@@ -205,4 +214,56 @@ test("each cabinet is a piece that belongs to its run, with one counter", () => 
   expect(top?.spec.prisms[0]?.z).toEqual([34.5, 36]);
   // Equal cabinets share their description.
   expect(new Set(pieces.map((p) => p.key)).size).toBe(2);
+});
+
+describe("the style of cabinets [FIX-02]", () => {
+  const looks = (d: ReturnType<typeof room>) =>
+    levelPieces(d.level(), {
+      ...(d.building().cabinets ? { cabinets: d.building().cabinets as CabinetStyle } : {}),
+    });
+  const count = (d: ReturnType<typeof room>, id: string) =>
+    looks(d).filter((p) => p.id.includes(id) && p.glass).length;
+
+  test("the home's, a room's, a run's and one cabinet's, the nearest first", () => {
+    const d = room();
+    d.drag([0.2, 9.5], [9, 9.5]);
+    const { store } = d.session;
+    const { building, level } = d.at();
+    const id = d.ids()[0] as string;
+    const glass: CabinetStyle = { door: "glass", front: "inset" };
+    const slab: CabinetStyle = { door: "slab", front: "overlay" };
+    expect(count(d, id)).toBe(0);
+    store.dispatch(setCabinetStyle, { building, style: glass });
+    expect(count(d, id)).toBe(3);
+    const at = Object.keys(d.level().rooms)[0] as string;
+    store.dispatch(setCabinetStyle, { building, room: { level, id: at }, style: slab });
+    expect(count(d, id)).toBe(0);
+    store.dispatch(setCabinetStyle, { building, run: { level, id }, style: glass });
+    expect(count(d, id)).toBe(3);
+    const unit = d.runs()[0]?.units[0]?.id as string;
+    store.dispatch(changeUnit, { ...d.at(), id, unit, style: slab });
+    expect(count(d, id)).toBe(2);
+    store.dispatch(changeUnit, { ...d.at(), id, unit, style: null });
+    store.dispatch(setCabinetStyle, { building, run: { level, id } });
+    store.dispatch(setCabinetStyle, { building, room: { level, id: at } });
+    expect(count(d, id)).toBe(3);
+  });
+
+  test("crown goes around the free ends of wall and tall cabinets", () => {
+    const d = room();
+    d.session.ui.setDrawing({ cabinet: "wall" });
+    d.hover([1, 9.8]);
+    d.drag([0.2, 9.8], [9, 9.8]);
+    d.session.store.dispatch(setCabinetStyle, {
+      building: d.at().building,
+      style: { door: "shaker", front: "overlay", crown: true },
+    });
+    const [sweep] = looks(d).find((p) => p.id.endsWith(":crown"))?.spec.sweeps ?? [];
+    // The left end is at a wall.
+    expect(sweep?.path).toEqual([
+      [108, 12],
+      [108, -0.75],
+      [0, -0.75],
+    ]);
+  });
 });

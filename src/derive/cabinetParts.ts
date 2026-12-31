@@ -175,7 +175,12 @@ export function cabinetLook(b: UnitBox, node: FrontNode, sink = false): UnitLook
   const low = b.toe ? TOE : 0;
   if (b.toe) box([0, w], [TOE_BACK, depth], [0, low], CAB, { plain: true });
   const inset = b.style.front === "inset";
-  const leaves = layout(node, { x: [0, w], z: [low, height] });
+  const leaves = layout(node, { x: [0, w], z: [low, height] }).map((l) =>
+    // Glass doors all over, but not on drawers.
+    b.style.door === "glass" && l.node.fill === "door"
+      ? { ...l, node: { ...l.node, fill: "glass" as const } }
+      : l,
+  );
   const open = (l: Leaf) => ["shelves", "open", "glass"].includes(l.node.fill);
   // The counter hides a sink's bowl, so its box ends below it.
   const top = sink ? height - 10 : height;

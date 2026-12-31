@@ -4,6 +4,7 @@ import { Match, Show, Switch, useContext } from "solid-js";
 import { renameItem } from "../../app/actions.ts";
 import type { SelItem } from "../../app/selection.ts";
 import { type Session, SessionContext } from "../../app/session.ts";
+import { setCabinetStyle } from "../../commands/cabinets.ts";
 import {
   setMeta,
   setSettings,
@@ -11,6 +12,7 @@ import {
   updateBuilding,
   updateLevel,
 } from "../../commands/structure.ts";
+import { USUAL_STYLE } from "../../data/cabinets.ts";
 import { type FloorArea, levelArea } from "../../derive/dimensions.ts";
 import { headroom } from "../../derive/headroom.ts";
 import { roomAreas } from "../../derive/levelGraph.ts";
@@ -24,6 +26,7 @@ import {
   type LevelId,
 } from "../../model/types.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
+import { CabinetStyleFields } from "./CabinetStyleFields.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { BUILDING_NAMES } from "./labels.ts";
 import { PaintPane } from "./PaintPane.tsx";
@@ -239,6 +242,14 @@ function BuildingProperties(props: { id: BuildingId }) {
           <AreaRows building={building()} levels={building().levelOrder} />
           <h3>Trim</h3>
           <TrimFields building={props.id} own={building().trim} />
+          <h3>Cabinets</h3>
+          <CabinetStyleFields
+            own={undefined}
+            usual={building().cabinets ?? USUAL_STYLE}
+            onChange={(style) =>
+              edit.run(setCabinetStyle, { building: props.id, ...(style ? { style } : {}) })
+            }
+          />
         </Section>
       )}
     </Show>

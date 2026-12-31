@@ -1,10 +1,23 @@
 /** Cabinet runs in 3-D: a piece for each cabinet, and one for the counter (design §9.5) [FIX-01]. */
 
-import { APPLIANCES, CABINETS, COUNTER, OVERHANG, SINKS, underCounter } from "../data/cabinets.ts";
+import {
+  APPLIANCES,
+  CABINETS,
+  COUNTER,
+  CROWN,
+  CROWN_LAP,
+  OVERHANG,
+  SINKS,
+  takesCrown,
+  USUAL_STYLE,
+  underCounter,
+} from "../data/cabinets.ts";
 import { SURFACES } from "../data/looks.ts";
+import { CROWNS } from "../data/profiles.ts";
 import type { Board } from "../geometry/boards.ts";
 import type { Vec2 } from "../geometry/kernel/interface.ts";
 import type { Prism } from "../geometry/solids.ts";
+import type { Sweep } from "../geometry/sweep.ts";
 import type { CabinetRun, CabinetStyle, Level } from "../model/types.ts";
 import type { Beside } from "./beside.ts";
 import { burners, unitLook } from "./cabinetParts.ts";
@@ -24,12 +37,11 @@ import { levelGraph } from "./levelGraph.ts";
 import { type Piece, piece, r3 } from "./pieces.ts";
 import { inPolygon, type P2 } from "./wallGraph.ts";
 
-const USUAL: CabinetStyle = { door: "shaker", front: "overlay" };
 export const styleOf = (
-  r: CabinetRun,
+  r: Pick<CabinetRun, "style">,
   home: Beside["cabinets"],
   room?: { cabinets?: CabinetStyle | undefined },
-): CabinetStyle => r.style ?? room?.cabinets ?? home ?? USUAL;
+): CabinetStyle => r.style ?? room?.cabinets ?? home ?? USUAL_STYLE;
 
 export function* cabinetPieces(level: Level, beside: Beside): Generator<Piece> {
   for (const [id, r] of Object.entries(level.items)) {
@@ -90,6 +102,18 @@ export function* cabinetPieces(level: Level, beside: Beside): Generator<Piece> {
           glass: true,
         });
     }
+    if (style.crown && takesCrown(r.kind)) {
+      const sweeps = crown(level, id, r, units, height);
+      if (sweeps.length)
+        yield piece({
+          id: `item:${id}:crown`,
+          item: { kind: "item", id },
+          spec: { prisms: [], sweeps },
+          at: [...onRun(r, 0, 0), floor],
+          angle,
+          surfaces: [surface(role, own("crown"), named)],
+        });
+    }
     if (!data.counter) continue;
     const top = counter(level, id, r, units);
     if (top.prisms.length)
@@ -112,12 +136,54 @@ export function* cabinetPieces(level: Level, beside: Beside): Generator<Piece> {
 const breaks = ({ unit: { content } }: PlacedUnit) =>
   content.kind === "appliance" && !underCounter(content.type);
 
-/** Does nothing stand here: no wall, and no other cabinets? */
-function isClear(level: Level, id: string, p: P2): boolean {
+/** Along the tops of cabinets, and around the ends that are free. */
+function crown(
+  level: Level,
+  id: string,
+  r: CabinetRun,
+  units: readonly PlacedUnit[],
+  height: number,
+): Sweep[] {
+  const cover = blocked(level.items, id);
+  const parts: PlacedUnit[][] = [[]];
+  for (const u of units) {
+    const { content: c } = u.unit;
+    if (c.kind === "gap" || (c.kind === "appliance" && c.type === "hood")) parts.push([]);
+    else (parts.at(-1) as PlacedUnit[]).push(u);
+  }
+  const profile = (CROWNS.classic ?? CROWNS.cove)?.outline(CROWN) ?? [];
+  const top = height + CROWN - CROWN_LAP;
+  return parts.flatMap((part) => {
+    const [first, last] = [part[0], part.at(-1)];
+    if (!first || !last) return [];
+    const [a, b] = [first.x, last.x + last.unit.width];
+    const free = (x: number) => isClear(level, id, onRun(r, x, r.depth / 2), r.z + height);
+    const [lo, hi] = [Math.max(a, cover.left), Math.min(b, r.width - cover.right)];
+    const f = -0.75;
+    const path: Vec2[] = [
+      ...(hi === b && free(b + 1.5) ? [[b, r.depth] as Vec2] : []),
+      [hi, f],
+      [lo, f],
+      ...(lo === a && free(a - 1.5) ? [[a, r.depth] as Vec2] : []),
+    ];
+    return [
+      {
+        profile: profile.map(([x, z]): Vec2 => [r3(x), r3(z + top)]),
+        path: path.map(([x, y]): Vec2 => [r3(x), r3(y)]),
+        closed: false,
+        slot: 0,
+      },
+    ];
+  });
+}
+
+/** Does nothing stand here: no wall, and no other cabinets at that height? */
+function isClear(level: Level, id: string, p: P2, z = 36): boolean {
   if (levelGraph(level).segments.some((s) => s.polygon.length > 2 && inPolygon(p, s.polygon)))
     return false;
   return !Object.entries(level.items).some(
-    ([other, i]) => other !== id && isRun(i) && i.z < 40 && inPolygon(p, itemCorners(i)),
+    ([other, i]) =>
+      other !== id && isRun(i) && i.z < z && i.z + i.height > z - 2 && inPolygon(p, itemCorners(i)),
   );
 }
 

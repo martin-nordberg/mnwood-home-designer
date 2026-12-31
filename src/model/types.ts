@@ -423,13 +423,15 @@ export type FrontNode =
   /** A wide door is two. Hinges are where they fit best if it doesn't say. */
   | { fill: FrontFill; hinge?: "left" | "right" };
 
-export const DOOR_LOOKS = ["shaker", "raised", "beaded", "slab"] as const;
+export const DOOR_LOOKS = ["shaker", "raised", "beaded", "slab", "glass"] as const;
 export type DoorLook = (typeof DOOR_LOOKS)[number];
 /** How doors and drawers look [FIX-02]. */
 export interface CabinetStyle {
   door: DoorLook;
   /** Inset fronts lie in a frame; overlay fronts cover it. */
   front: "overlay" | "inset";
+  /** On top of wall and tall cabinets. */
+  crown?: true;
 }
 
 export interface CabinetUnit {

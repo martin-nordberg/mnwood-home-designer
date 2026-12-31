@@ -96,6 +96,7 @@ export const wall = v.object({
 const cabinetStyle = v.object({
   door: v.picklist(DOOR_LOOKS),
   front: v.picklist(["overlay", "inset"]),
+  crown: v.optional(v.literal(true)),
 });
 
 export const room = v.object({

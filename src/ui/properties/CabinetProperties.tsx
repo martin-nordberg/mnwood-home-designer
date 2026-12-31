@@ -8,6 +8,7 @@ import {
   divideUnit,
   fillAgain,
   removeUnit,
+  setCabinetStyle,
   swapUnit,
 } from "../../commands/cabinets.ts";
 import { paint } from "../../commands/finishes.ts";
@@ -26,12 +27,14 @@ import { onRun, roomUnder } from "../../derive/cabinetRuns.ts";
 import type {
   ApplianceType,
   CabinetRun,
+  CabinetStyle,
   CabinetUnit,
   FrontNode,
   Role,
   SinkType,
 } from "../../model/types.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
+import { CabinetStyleFields } from "./CabinetStyleFields.tsx";
 import { FinishField } from "./FinishField.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { RunFront } from "./RunFront.tsx";
@@ -149,13 +152,28 @@ export function CabinetProperties(props: { at: ItemAt; run: CabinetRun }) {
             onCommit={(angle) => edit.run(updateItem, change({ angle }, "Turn cabinets"))}
           />
         </Row>
+        <CabinetStyleFields
+          own={run().style}
+          usual={styleOf({}, building()?.cabinets, room())}
+          usualName={room()?.cabinets ? "As the room" : "As the home"}
+          kind={run().kind}
+          onChange={(style) =>
+            edit.run(setCabinetStyle, {
+              building: props.at.building,
+              run: { level: props.at.level, id: props.at.id },
+              ...(style ? { style } : {}),
+            })
+          }
+        />
         <Row label="" hint="Everything that doesn't keep its width, in even sizes">
           <button type="button" class="prop-button" onClick={() => edit.run(fillAgain, props.at)}>
             Fill again
           </button>
         </Row>
       </Section>
-      <Show when={unit()}>{(u) => <UnitProperties at={props.at} run={run()} unit={u()} />}</Show>
+      <Show when={unit()}>
+        {(u) => <UnitProperties at={props.at} run={run()} unit={u()} style={style()} />}
+      </Show>
       <Section title="Colors">
         {unit() ? finish("This cabinet", role(), `unit/${unit()?.id}`) : undefined}
         <Show when={CABINETS[run().kind].counter}>
@@ -169,7 +187,12 @@ export function CabinetProperties(props: { at: ItemAt; run: CabinetRun }) {
 
 const same = (a: FrontNode, b: FrontNode) => JSON.stringify(a) === JSON.stringify(b);
 
-function UnitProperties(props: { at: ItemAt; run: CabinetRun; unit: CabinetUnit }) {
+function UnitProperties(props: {
+  at: ItemAt;
+  run: CabinetRun;
+  unit: CabinetUnit;
+  style: CabinetStyle;
+}) {
   const edit = useEdit();
   const { ui } = useContext(SessionContext);
   const unit = () => props.unit;
@@ -269,6 +292,17 @@ function UnitProperties(props: { at: ItemAt; run: CabinetRun; unit: CabinetUnit 
               }}
             />
           </Row>
+        </Show>
+        <Show when={cabinet() || unit().content.kind === "appliance"}>
+          <CabinetStyleFields
+            own={unit().style}
+            usual={props.style}
+            usualName="As the others"
+            kind="base"
+            onChange={(style) =>
+              edit.run(changeUnit, { ...at(), style: style ?? null, label: "Change cabinet style" })
+            }
+          />
         </Show>
         <div class="prop-buttons">
           <For

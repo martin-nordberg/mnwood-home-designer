@@ -5,6 +5,7 @@ import { renameItem } from "../../app/actions.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import { updateNote } from "../../commands/annotate.ts";
+import { setCabinetStyle } from "../../commands/cabinets.ts";
 import { changeDim } from "../../commands/dims.ts";
 import { updateItem } from "../../commands/items.ts";
 import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWall.ts";
@@ -13,6 +14,7 @@ import { type RoomChange, updateRoom } from "../../commands/roomEdits.ts";
 import { setDim } from "../../commands/setDim.ts";
 import { updateTracing } from "../../commands/tracing.ts";
 import { deleteItems, updateWall, wallEnds } from "../../commands/walls.ts";
+import { USUAL_STYLE } from "../../data/cabinets.ts";
 import { WALL_DEFAULTS } from "../../data/defaults.ts";
 import {
   GRILLE_NAMES,
@@ -30,12 +32,13 @@ import { besideLevel } from "../../derive/beside.ts";
 import { levelDims } from "../../derive/dimensions.ts";
 import { roomFloor } from "../../derive/floorArea.ts";
 import { headroom } from "../../derive/headroom.ts";
-import { levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
+import { inArea, levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
 import { formatAbout, formatArea } from "../../model/format.ts";
 import {
   DOOR_TYPES,
   ITEM_COLORS,
+  type Item,
   type Opening,
   type OpeningType,
   ROOM_USES,
@@ -48,6 +51,7 @@ import { labelKey, manualLine } from "../../plan/labels.ts";
 import { FLIPS } from "../../tools/openingDrag.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { CabinetProperties } from "./CabinetProperties.tsx";
+import { CabinetStyleFields } from "./CabinetStyleFields.tsx";
 import { RoomColors, WallSides } from "./FinishField.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
@@ -97,6 +101,13 @@ export function RoomProperties(props: { item: Of<"room"> }) {
   const floor = () => {
     const l = level();
     return l && roomFloor(l, props.item.id);
+  };
+  const homeStyle = () =>
+    session.place().variant.buildings[props.item.building]?.cabinets ?? USUAL_STYLE;
+  const hasCabinets = () => {
+    const [l, a] = [level(), area()];
+    const inside = (i: Item) => !!a && i.type === "cabinets" && inArea([i.x, i.y], a);
+    return !!room()?.cabinets || (!!l && Object.values(l.items).some(inside));
   };
   /** In an attic. */
   const usable = () => {
@@ -251,6 +262,20 @@ export function RoomProperties(props: { item: Of<"room"> }) {
             at={{ ...at(), room: props.item.id }}
             own={r().treatment}
           />
+          <Show when={hasCabinets()}>
+            <CabinetStyleFields
+              own={r().cabinets}
+              usual={homeStyle()}
+              usualName="As the home"
+              onChange={(style) =>
+                edit.run(setCabinetStyle, {
+                  building: props.item.building,
+                  room: { level: props.item.level, id: props.item.id },
+                  ...(style ? { style } : {}),
+                })
+              }
+            />
+          </Show>
           <CeilingFields at={{ ...at(), room: props.item.id }} own={r().ceilingTreatment} />
           <Row label="Label">
             <Check
