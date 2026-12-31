@@ -77,3 +77,22 @@ test("a custom front and shape, kept for other places [FIX-13]", async ({ page }
   expect(run.kind).toBe("tall");
   expect(run.units[0]?.shape).toMatchObject({ top: { right: 60 } });
 });
+
+test("a fireplace by its tool, and an island with seats [FIX-09]", async ({ page }) => {
+  const plan = await openPlan(page, "&demo=house");
+  const pane = page.getByLabel("Properties", { exact: true });
+  await page.keyboard.press("v");
+  await page.getByRole("combobox", { name: "Fixture" }).selectOption({ label: "Wood stove" });
+  await plan.click(14, 12.5);
+  await expect(pane.getByRole("heading", { name: "Wood stove" })).toBeVisible();
+  const deep = pane.getByRole("textbox", { name: "Depth" });
+  await deep.fill("30");
+  await deep.press("Enter");
+  await page.keyboard.press("c");
+  await page.getByRole("combobox", { name: "Add" }).selectOption({ label: "Island" });
+  await plan.click(32, 20);
+  await pane.getByRole("checkbox", { name: "Seats behind it" }).check();
+  const [stove, island] = (await runs(page)) as (Run & { depth: number; seats?: boolean })[];
+  expect(stove?.depth).toBe(30);
+  expect(island?.seats).toBe(true);
+});

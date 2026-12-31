@@ -112,7 +112,7 @@ export function layoutSheet(s: PlanSheet): Layout {
             headroom: s.headroom,
           })
         : [])
-    ).filter((p) => s.furniture || !p.id.startsWith("item:"));
+    ).filter((p) => s.furniture || !p.id.startsWith("size:"));
     return { prims, box: primsBox(prims, text) ?? { min: [0, 0], max: [120, 120] } };
   };
   const room = (size: readonly [number, number]): P2 => [

@@ -50,6 +50,7 @@ export const ROLES: Record<Role, { name: string; base: string; byRoom?: true; ma
     tile: { name: "Wall tile", base: "#f0f1ed", byRoom: true, material: "subway-white" },
     hardware: { name: "Handles and faucets", base: "#8f8a80" },
     appliance: { name: "Appliances", base: "#b4b8ba" },
+    fireplace: { name: "Fireplace", base: SURFACES.brick, byRoom: true },
     beam: { name: "Beams", base: "#8d6a47", byRoom: true },
     siding: { name: "Siding", base: SURFACES.siding },
     siding2: { name: "Second siding", base: "#b9b1a0" },

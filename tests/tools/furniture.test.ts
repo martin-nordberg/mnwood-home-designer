@@ -125,7 +125,7 @@ describe("size rectangles [FIX-07]", () => {
     const d = withRoom();
     d.use("furniture");
     d.click([10, 7]);
-    const prims = levelPrimitives(d.level(), { text: 6 }).filter((p) => p.id.startsWith("item:"));
+    const prims = levelPrimitives(d.level(), { text: 6 }).filter((p) => p.id.startsWith("size:"));
     expect(prims.map((p) => p.style)).toEqual(["item-blue", "item", "item"]);
     expect(prims.every((p) => p.layer === "items")).toBe(true);
   });

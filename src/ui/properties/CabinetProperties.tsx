@@ -155,6 +155,17 @@ export function CabinetProperties(props: { at: ItemAt; run: CabinetRun }) {
             onCommit={(angle) => edit.run(updateItem, change({ angle }, "Turn cabinets"))}
           />
         </Row>
+        <Show when={run().kind === "island"}>
+          <Row label="" hint="The countertop goes out 12 inches behind the cabinets">
+            <Check
+              label="Seats behind it"
+              checked={!!run().seats}
+              onChange={(on) =>
+                edit.run(updateItem, change({ seats: on ? true : undefined }, "Change island"))
+              }
+            />
+          </Row>
+        </Show>
         <CabinetStyleFields
           own={run().style}
           usual={styleOf({}, building()?.cabinets, room())}
@@ -179,6 +190,7 @@ export function CabinetProperties(props: { at: ItemAt; run: CabinetRun }) {
       </Show>
       <Section title="Colors">
         {unit() ? finish("This cabinet", role(), `unit/${unit()?.id}`) : undefined}
+        <Show when={run().kind === "seat"}>{finish("Cushion", "accent", "cushion")}</Show>
         <Show when={CABINETS[run().kind].counter}>
           {finish("Countertop", "counter", "counter")}
         </Show>

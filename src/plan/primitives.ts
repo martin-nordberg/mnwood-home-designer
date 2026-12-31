@@ -22,6 +22,7 @@ import { formatAbout } from "../model/format.ts";
 import type { ItemColor, Level, WallKind } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
 import { cabinetPrims } from "./cabinetShapes.ts";
+import { fixturePrims } from "./fixtureShapes.ts";
 import {
   dimLines,
   dimMiddle,
@@ -248,17 +249,23 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
   }
   for (const [key, i] of Object.entries(level.items)) {
     const id = `${prefix}item:${key}`;
+    // Size rectangles can be left off a page.
+    if (i.type === "fixture") {
+      out.push(...fixturePrims(id, i));
+      continue;
+    }
     if (i.type === "cabinets") {
       out.push(...cabinetPrims(id, i, text));
       continue;
     }
     const d = pathData(polygonOps(itemCorners(i)));
-    out.push({ id, layer: "items", style: `item-${i.color}`, kind: "path", d });
+    const size = `${prefix}size:${key}`;
+    out.push({ id: size, layer: "items", style: `item-${i.color}`, kind: "path", d });
     const label = itemLabel(i, text, dims);
     const angle = label ? -readableAngle(-label.angle) : 0;
     label?.lines.forEach((words, n) => {
       out.push({
-        id: `${id}:${n}`,
+        id: `${size}:${n}`,
         layer: "items",
         style: "item",
         kind: "text",

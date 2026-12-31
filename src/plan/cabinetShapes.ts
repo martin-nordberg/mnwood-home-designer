@@ -1,6 +1,6 @@
 /** Cabinets in the plan: their fronts, sinks and appliances (design §10.2) [FIX-01, FIX-06]. */
 
-import { APPLIANCES, SINKS } from "../data/cabinets.ts";
+import { APPLIANCES, SEATING, SINKS } from "../data/cabinets.ts";
 import { burners } from "../derive/cabinetParts.ts";
 import { onRun, type PlacedUnit, placedUnits, runAxes } from "../derive/cabinetRuns.ts";
 import { runAreas } from "../derive/cabinetShape.ts";
@@ -37,7 +37,9 @@ export function* cabinetPrims(id: string, r: CabinetRun, text: number): Generato
     line([x, 0], [x, r.depth]),
   );
   if (cuts.length) yield path(":cuts", cuts, high ? "high" : "faint");
-  const symbols: PathOp[] = [];
+  const symbols: PathOp[] = r.seats
+    ? line([0, r.depth + SEATING], [r.width, r.depth + SEATING])
+    : [];
   const labels: { u: PlacedUnit; text: string }[] = [];
   for (const u of units) {
     const { content, width: w } = u.unit;

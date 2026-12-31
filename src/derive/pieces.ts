@@ -20,6 +20,7 @@ import { archRise, ceilingHeight, hasFloorAbove, longWay } from "./ceilings.ts";
 import { ceilingWorkPieces } from "./ceilingWork.ts";
 import { type Move, moveOf } from "./doorMoves.ts";
 import { fixed, type Surface, surface } from "./finishes.ts";
+import { fixturePieces } from "./fixturePieces.ts";
 import { levelGraph, roomAreas } from "./levelGraph.ts";
 import { openAreas, openEdges } from "./openBelow.ts";
 import { onWall, openingAxes, outOf, outward } from "./openings.ts";
@@ -76,6 +77,7 @@ const remembered = remember((level: Level, beside: Beside): readonly Piece[] => 
   ...treatmentPieces(level, beside),
   ...ceilingWorkPieces(level, beside),
   ...cabinetPieces(level, beside),
+  ...fixturePieces(level),
   ...(beside.stairs ?? []).flatMap((s) => [...stairPieces(s, level)]),
   ...(beside.roofs ?? []).flatMap((r) => [
     ...roofPieces(r),

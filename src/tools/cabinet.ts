@@ -43,6 +43,9 @@ const SINGLE: Record<CabinetKind, number> = {
   tall: 24,
   island: 72,
   vanity: 36,
+  bookcase: 36,
+  seat: 60,
+  closet: 36,
 };
 
 type Ghost =

@@ -22,6 +22,7 @@ import {
   CABINET_KINDS,
   DOOR_TYPES,
   type DoorType,
+  type FixtureKind,
   type Opening,
   type OpeningType,
   SINK_TYPES,
@@ -31,6 +32,7 @@ import {
   WINDOW_TYPES,
   type WindowType,
 } from "../../model/types.ts";
+import { FixtureOptions } from "../properties/FixtureOptions.tsx";
 import { WALL_NAMES } from "../properties/labels.ts";
 import { SizeOptions } from "../properties/SizeOptions.tsx";
 
@@ -58,6 +60,17 @@ export function ToolOptions() {
       </Show>
       <Show when={ui.tool() === "furniture"}>
         <FurnitureOptions />
+      </Show>
+      <Show when={ui.tool() === "fixture"}>
+        <label class="place-pick tool-options">
+          <span>Add</span>
+          <select
+            aria-label="Fixture"
+            onChange={(e) => ui.setDrawing({ fixture: e.currentTarget.value as FixtureKind })}
+          >
+            <FixtureOptions chosen={ui.drawing().fixture} />
+          </select>
+        </label>
       </Show>
       <Show when={ui.tool() === "cabinet"}>
         <CabinetOptions />

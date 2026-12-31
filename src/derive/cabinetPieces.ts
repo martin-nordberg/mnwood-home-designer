@@ -1,7 +1,8 @@
 /** Cabinet runs in 3-D: a piece for each cabinet, and one for the counter (design §9.5) [FIX-01]. */
 
-import { APPLIANCES, CABINETS, takesCrown, USUAL_STYLE } from "../data/cabinets.ts";
+import { APPLIANCES, CABINETS, CUSHION, takesCrown, USUAL_STYLE } from "../data/cabinets.ts";
 import { SURFACES } from "../data/looks.ts";
+import type { Board } from "../geometry/boards.ts";
 import type { CabinetRun, CabinetStyle, Level } from "../model/types.ts";
 import type { Beside } from "./beside.ts";
 import { unitLook } from "./cabinetParts.ts";
@@ -88,6 +89,24 @@ export function* cabinetPieces(level: Level, beside: Beside): Generator<Piece> {
           angle,
           surfaces: [surface(role, own("crown"), named)],
         });
+    }
+    if (r.kind === "seat") {
+      const cushion: Board = {
+        at: [0, 0],
+        u: [1, 0],
+        x: [0.25, r3(r.width - 0.25)],
+        y: [-0.75, r3(r.depth - 0.25)],
+        z: [height, height + CUSHION],
+        slot: 0,
+      };
+      yield piece({
+        id: `item:${id}:cushion`,
+        item: { kind: "item", id },
+        spec: { prisms: [], boards: [cushion] },
+        at: [...onRun(r, 0, 0), floor],
+        angle,
+        surfaces: [surface("accent", own("cushion"), named)],
+      });
     }
     if (!data.counter) continue;
     const top = counter(level, id, r, units);

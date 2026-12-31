@@ -69,6 +69,7 @@ const GROUPS: [string, [string, string][]][] = [
     [
       ["tool.stairs", "stairs"],
       ["tool.cabinet", "cabinet"],
+      ["tool.fixture", "fixture"],
       ["tool.furniture", "furniture"],
       ["tool.roof", "roof"],
       ["tool.paint", "paint"],

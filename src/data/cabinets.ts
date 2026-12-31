@@ -37,6 +37,26 @@ export const CABINETS: Record<CabinetKind, CabinetKindData> = {
   },
   tall: { name: "Tall cabinets", height: 84, depth: 24, z: 0, counter: false, toe: true, most: 36 },
   island: { name: "Island", height: 36, depth: 24, z: 0, counter: true, toe: true, most: 36 },
+  bookcase: {
+    name: "Bookcases",
+    height: 84,
+    depth: 12,
+    z: 0,
+    counter: false,
+    toe: true,
+    most: 36,
+  },
+  /** Under a window, with a cushion on top. */
+  seat: { name: "Window seat", height: 16, depth: 20, z: 0, counter: false, toe: true, most: 36 },
+  closet: {
+    name: "Closet shelves",
+    height: 84,
+    depth: 16,
+    z: 0,
+    counter: false,
+    toe: false,
+    most: 36,
+  },
   vanity: { name: "Vanity", height: 34, depth: 21, z: 0, counter: true, toe: true, most: 36 },
 };
 
@@ -126,12 +146,65 @@ export const FRONTS: {
   },
 ];
 
+const rod: FrontNode = { fill: "rod" };
+const shelves: FrontNode = { fill: "shelves" };
+FRONTS.push(
+  { id: "books", name: "Shelves", kinds: ["bookcase"], front: shelves },
+  {
+    id: "booksDoors",
+    name: "Shelves over doors",
+    kinds: ["bookcase", "tall"],
+    front: rows([shelves], [door, 26]),
+  },
+  {
+    id: "booksDrawers",
+    name: "Shelves over two drawers",
+    kinds: ["bookcase", "tall"],
+    front: rows([shelves], [drawer, 10], [drawer, 10]),
+  },
+  {
+    id: "booksGlass",
+    name: "Glass doors over doors",
+    kinds: ["bookcase", "tall"],
+    front: rows([{ fill: "glass" }], [door, 26]),
+  },
+  { id: "seatDrawer", name: "Drawer", kinds: ["seat"], front: drawer },
+  { id: "seatDoors", name: "Doors", kinds: ["seat"], front: door },
+  { id: "seatPanel", name: "Panel, with a lid", kinds: ["seat"], front: { fill: "panel" } },
+  { id: "seatOpen", name: "Open", kinds: ["seat"], front: { fill: "open" } },
+  {
+    id: "twoRods",
+    name: "Two rods",
+    kinds: ["closet"],
+    front: rows([{ fill: "open" }, 10], [rod], [rod]),
+  },
+  {
+    id: "longRod",
+    name: "One rod, for long clothes",
+    kinds: ["closet"],
+    front: rows([{ fill: "open" }, 10], [rod]),
+  },
+  { id: "closetShelves", name: "Shelves", kinds: ["closet"], front: shelves },
+  {
+    id: "closetDrawers",
+    name: "A rod over drawers",
+    kinds: ["closet"],
+    front: rows([{ fill: "open" }, 10], [rod], [drawer, 9], [drawer, 9], [drawer, 9]),
+  },
+);
+const USUAL_FRONTS: Partial<Record<CabinetKind, string>> = {
+  wall: "doors",
+  tall: "pantry",
+  bookcase: "books",
+  seat: "seatDrawer",
+  closet: "twoRods",
+};
+/** Of a window seat. */
+export const CUSHION = 3;
+
 export const usualFront = (kind: CabinetKind): FrontNode =>
-  (
-    FRONTS.find(
-      (f) => f.id === (kind === "wall" ? "doors" : kind === "tall" ? "pantry" : "drawerDoor"),
-    ) as (typeof FRONTS)[number]
-  ).front;
+  (FRONTS.find((f) => f.id === (USUAL_FRONTS[kind] ?? "drawerDoor")) as (typeof FRONTS)[number])
+    .front;
 /** Under a sink the drawer is only a front. */
 export const SINK_FRONT: FrontNode = rows([{ fill: "panel" }, 6], [door]);
 
@@ -195,7 +268,7 @@ export const FRONT_NAMES: Record<CabinetStyle["front"], string> = {
   overlay: "Overlay",
   inset: "Inset",
 };
-export const takesCrown = (k: CabinetKind) => k === "wall" || k === "tall";
+export const takesCrown = (k: CabinetKind) => k === "wall" || k === "tall" || k === "bookcase";
 /** Of the crown on cabinets, and how far it reaches down on them. */
 export const CROWN = 3;
 export const CROWN_LAP = 0.5;
@@ -205,5 +278,6 @@ export const FILL_NAMES: Record<FrontFill, string> = {
   drawer: "Drawer",
   shelves: "Shelves",
   open: "Open",
+  rod: "Clothes rod",
   panel: "Panel",
 };

@@ -155,7 +155,7 @@ export function copyItems(
     for (const [n, x] of Object.entries(level.items))
       if (!ids.items?.includes(n) && inArea([x.x, x.y], area)) clip.items.push(x);
   }
-  const runs = clip.items.flatMap((i) => (i.type === "cabinets" ? [i] : []));
+  const runs = clip.items.flatMap((i) => (i.type === "size" ? [] : [i]));
   const painted = [...clip.walls, ...clip.openings.map((o) => o.item), ...clip.rooms, ...runs];
   const used = painted.flatMap((x) => Object.values(x.finishes ?? {}));
   clip.colors = Object.values(colors).filter((c) =>

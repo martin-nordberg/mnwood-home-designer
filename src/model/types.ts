@@ -75,6 +75,7 @@ export const INTERIOR_ROLES = [
   "beam",
   "hardware",
   "appliance",
+  "fireplace",
 ] as const;
 export const EXTERIOR_ROLES = [
   "siding",
@@ -397,7 +398,16 @@ export interface SizeItem extends Placed {
   color: ItemColor;
 }
 
-export const CABINET_KINDS = ["base", "wall", "tall", "island", "vanity"] as const;
+export const CABINET_KINDS = [
+  "base",
+  "wall",
+  "tall",
+  "island",
+  "vanity",
+  "bookcase",
+  "seat",
+  "closet",
+] as const;
 export type CabinetKind = (typeof CABINET_KINDS)[number];
 export const APPLIANCE_TYPES = [
   "range",
@@ -415,7 +425,7 @@ export type ApplianceType = (typeof APPLIANCE_TYPES)[number];
 export const SINK_TYPES = ["single", "double", "farmhouse", "bar", "basin", "basins"] as const;
 export type SinkType = (typeof SINK_TYPES)[number];
 
-export const FRONT_FILLS = ["door", "glass", "drawer", "shelves", "open", "panel"] as const;
+export const FRONT_FILLS = ["door", "glass", "drawer", "shelves", "open", "rod", "panel"] as const;
 export type FrontFill = (typeof FRONT_FILLS)[number];
 /** A cabinet's front, divided freely [FIX-13]. Rows go down, columns to the right. */
 export type FrontNode =
@@ -472,6 +482,8 @@ export interface CabinetRun extends Placed {
   /** Over the floor. */
   z: number;
   units: CabinetUnit[];
+  /** The counter of an island goes out over seats behind it. */
+  seats?: true;
   style?: CabinetStyle;
   finishes?: Record<string, Finish>;
 }
@@ -488,7 +500,19 @@ export interface SavedCabinet {
   unit: Omit<CabinetUnit, "id" | "pinned">;
 }
 
-export type Item = SizeItem | CabinetRun;
+export const FIXTURE_KINDS = ["fireplace", "mantel", "woodStove"] as const;
+export type FixtureKind = (typeof FIXTURE_KINDS)[number];
+
+/** What stands in a room and stays with the house [FIX-03, FIX-06, FIX-09]. */
+export interface Fixture extends Placed {
+  type: "fixture";
+  kind: FixtureKind;
+  height: number;
+  z: number;
+  finishes?: Record<string, Finish>;
+}
+
+export type Item = SizeItem | CabinetRun | Fixture;
 
 /** A picture under the plan, to draw over [FILE-07]. */
 export interface TracingImage {

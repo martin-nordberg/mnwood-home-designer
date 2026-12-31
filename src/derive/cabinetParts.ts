@@ -156,6 +156,9 @@ function face(
   }
 }
 
+/** What one can look into. */
+const OPEN: readonly string[] = ["shelves", "open", "rod", "glass"];
+
 const HANDLE = 4.5;
 function pull(box: Box, x: number, z: number, along: "up" | "across"): void {
   const half = HANDLE / 2;
@@ -213,8 +216,7 @@ export function cabinetLook(b: UnitBox, node: FrontNode, sink = false): UnitLook
   const seen = (n: FrontNode): boolean =>
     "split" in n
       ? n.parts.some(seen)
-      : ["shelves", "open", "glass"].includes(n.fill) ||
-        (b.style.door === "glass" && n.fill === "door");
+      : OPEN.includes(n.fill) || (b.style.door === "glass" && n.fill === "door");
   const hollowed = seen(node);
   // The counter hides a sink's bowl, so its box ends below it.
   const top = sink ? height - 10 : height;
@@ -300,7 +302,7 @@ function front(
       ? { ...l, node: { ...l.node, fill: "glass" as const } }
       : l,
   );
-  const open = (l: Leaf) => ["shelves", "open", "glass"].includes(l.node.fill);
+  const open = (l: Leaf) => OPEN.includes(l.node.fill);
   const u = wayOf(side);
   /** How high the cabinet is there. */
   const most = (x: number) =>
@@ -309,7 +311,7 @@ function front(
     const { x, z } = l;
     const { fill, hinge } = l.node;
     if (hollows) {
-      if (open(l)) hollow(box, l, depth, fill !== "open");
+      if (open(l)) hollow(box, l, depth, fill === "shelves" || fill === "glass");
       else box(x, [0, depth], z, CAB, { plain: true });
     }
     if (inset)
@@ -326,7 +328,11 @@ function front(
         ],
       ] as [Span, Span][])
         box(fx, [-THICK, 0], fz, CAB, { plain: true });
-    if (fill === "shelves" || fill === "open") continue;
+    if (fill === "rod") {
+      const at = z[1] - 3;
+      box([x[0] + 0.75, x[1] - 0.75], [depth * 0.5, depth * 0.5 + 1.25], [at - 1.25, at], PULL);
+    }
+    if (fill === "shelves" || fill === "open" || fill === "rod") continue;
     const edge = inset ? FRAME + GAP : GAP;
     const area: Rect = { x: [x[0] + edge, x[1] - edge], z: [z[0] + edge, z[1] - edge] };
     const [ax, az] = [area.x, area.z];

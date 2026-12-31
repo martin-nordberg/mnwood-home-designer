@@ -1,6 +1,14 @@
 /** What runs along cabinets: their countertop and crown (design §9.5) [FIX-01, FIX-02]. */
 
-import { COUNTER, CROWN, CROWN_LAP, OVERHANG, SINKS, underCounter } from "../data/cabinets.ts";
+import {
+  COUNTER,
+  CROWN,
+  CROWN_LAP,
+  OVERHANG,
+  SEATING,
+  SINKS,
+  underCounter,
+} from "../data/cabinets.ts";
 import { CROWNS } from "../data/profiles.ts";
 import type { Board } from "../geometry/boards.ts";
 import type { Vec2 } from "../geometry/kernel/interface.ts";
@@ -125,7 +133,7 @@ export function counter(level: Level, id: string, r: CabinetRun, units: readonly
   const cover = blocked(level.items, id);
   const island = r.kind === "island";
   const front = -0.75 - OVERHANG;
-  const back = island ? r.depth + 1 : r.depth;
+  const back = r.seats ? r.depth + SEATING : island ? r.depth + 1 : r.depth;
   const parts: PlacedUnit[][] = [[]];
   for (const u of units) {
     if (breaks(u)) parts.push([]);

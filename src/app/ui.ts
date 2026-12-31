@@ -12,6 +12,7 @@ import type { RoofStyle } from "../geometry/roofs/roof.ts";
 import type {
   BuildingId,
   DoorType,
+  FixtureKind,
   LevelId,
   Opening,
   SavedView,
@@ -33,6 +34,7 @@ export type ToolId =
   | "opening"
   | "stairs"
   | "cabinet"
+  | "fixture"
   | "roof"
   | "paint"
   | "dimension"
@@ -63,6 +65,7 @@ export interface Drawing {
   size: string;
   /** What the cabinet tool puts down. */
   cabinet: Choice;
+  fixture: FixtureKind;
   /** The next stairs. */
   stair: StairShape | "outdoor";
   turn: "left" | "right";
@@ -248,6 +251,7 @@ export function createUiState(): UiState {
     window: "doubleHung",
     size: "king-bed",
     cabinet: "base",
+    fixture: "fireplace",
     stair: "straight",
     turn: "left",
     roof: "gable",

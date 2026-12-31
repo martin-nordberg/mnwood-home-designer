@@ -53,6 +53,7 @@ import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { CabinetProperties } from "./CabinetProperties.tsx";
 import { CabinetStyleFields } from "./CabinetStyleFields.tsx";
 import { RoomColors, WallSides } from "./FinishField.tsx";
+import { FixtureProperties } from "./FixtureProperties.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
 import { SizeOptions } from "./SizeOptions.tsx";
@@ -774,15 +775,24 @@ export function ItemProperties(props: { item: Of<"item"> }) {
     const i = item();
     return i?.type === "cabinets" ? i : undefined;
   };
+  const fixture = () => {
+    const i = item();
+    return i?.type === "fixture" ? i : undefined;
+  };
   const change = (c: Partial<SizeItem>) =>
     edit.run(updateItem, { ...at(), id: props.item.id, change: c });
   return (
     <Show
       when={size()}
       fallback={
-        <Show when={run()}>
-          {(r) => <CabinetProperties at={{ ...at(), id: props.item.id }} run={r()} />}
-        </Show>
+        <>
+          <Show when={run()}>
+            {(r) => <CabinetProperties at={{ ...at(), id: props.item.id }} run={r()} />}
+          </Show>
+          <Show when={fixture()}>
+            {(f) => <FixtureProperties at={{ ...at(), id: props.item.id }} item={f()} />}
+          </Show>
+        </>
       }
     >
       {(i) => (

@@ -209,7 +209,7 @@ export function obstaclesOf(level: Level, beside: Beside): Obstacle[] {
     ...wells.flatMap((s) => s.well.map((outline) => ({ outline, z: [-1, 1] as const }))),
     ...chimneys.map((c) => ({ outline: c.outline, z: [0, 1000] as const })),
     ...Object.values(level.items).flatMap((i) =>
-      i.type === "cabinets"
+      i.type !== "size"
         ? runAreas(i).map((outline) => ({ outline, z: [i.z, i.z + i.height] as const }))
         : [],
     ),

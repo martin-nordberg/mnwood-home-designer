@@ -95,9 +95,9 @@ describe("plans on paper [OUT-01, OUT-06]", () => {
     } satisfies Level;
     const ids = (s: Partial<PlanSheet>) =>
       layoutSheet(sheet({ level: withBed, ...s })).prims.map((p: Prim) => p.id.split(":")[0]);
-    expect(ids({})).toContain("item");
+    expect(ids({})).toContain("size");
     expect(ids({})).toContain("dim");
-    expect(ids({ furniture: false })).not.toContain("item");
+    expect(ids({ furniture: false })).not.toContain("size");
     expect(ids({ dims: false })).not.toContain("dim");
   });
 

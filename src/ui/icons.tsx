@@ -11,6 +11,7 @@ const paths: Record<string, () => JSX.Element> = {
   window: () => <path d="M2 8h16v4H2zM2 10h16M6 8v4M14 8v4" />,
   opening: () => <path d="M2 8h4v4H2zM14 8h4v4h-4z" />,
   stairs: () => <path d="M3 5h14v10H3zM6 5v10M9 5v10M12 5v10M15 5v10" />,
+  fixture: () => <path d="M4 4h12v3H4zM5 7c0 6 2 9 5 9s5-3 5-9" />,
   cabinet: () => <path d="M3 4h14v13H3zM10 4v13M8 9v2M12 9v2" />,
   roofOff: () => <path d="M3 6l7-4 7 4M5 11h10v6H5zM10 7.5v2" />,
   dollhouse: () => <path d="M3 8v9h14V8M3 12.5h14M10 8v4.5M6 5.5l4-3.5 4 3.5" />,

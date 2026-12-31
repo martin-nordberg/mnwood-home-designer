@@ -250,6 +250,7 @@ function Caret(props: { name: string; open: boolean; onToggle: () => void }) {
 
 const ITEM_FOLDERS: [Item["type"], string, string][] = [
   ["cabinets", "Cabinets", "Cabinets"],
+  ["fixture", "Fixtures", "Fixture"],
   ["size", "Size rectangles", "Size rectangle"],
 ];
 
