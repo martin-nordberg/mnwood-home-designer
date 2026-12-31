@@ -1,7 +1,15 @@
 /** Where the parts of cabinet runs are, and how runs meet (design §9.5) [FIX-01, FIX-12]. */
 
 import { CABINETS, CORNER_FILLER } from "../data/cabinets.ts";
-import type { CabinetRun, CabinetUnit, FrontNode, Item, ItemId, Level } from "../model/types.ts";
+import type {
+  CabinetRun,
+  CabinetUnit,
+  CustomShape,
+  FrontNode,
+  Item,
+  ItemId,
+  Level,
+} from "../model/types.ts";
 import { refill } from "./cabinetFill.ts";
 import { itemAxes, itemCorners } from "./items.ts";
 import { inArea, roomAreas } from "./levelGraph.ts";
@@ -134,13 +142,13 @@ export const boxHeight = (r: CabinetRun) => r.height - (CABINETS[r.kind].counter
 /** Left and right changed over. */
 export const mirroredRun = (r: CabinetRun): CabinetRun => ({
   ...r,
-  units: r.units
-    .toReversed()
-    .map((u) =>
-      u.content.kind === "cabinet" && u.content.front
-        ? { ...u, content: { ...u.content, front: mirroredFront(u.content.front) } }
-        : u,
-    ),
+  units: r.units.toReversed().map((u) => ({
+    ...u,
+    ...(u.content.kind === "cabinet" && u.content.front
+      ? { content: { ...u.content, front: mirroredFront(u.content.front) } }
+      : {}),
+    ...(u.shape ? { shape: mirroredShape(u.shape) } : {}),
+  })),
 });
 
 function mirroredFront(n: FrontNode): FrontNode {
@@ -152,4 +160,21 @@ function mirroredFront(n: FrontNode): FrontNode {
   }
   if (n.fill !== "door" && n.fill !== "glass") return n;
   return { ...n, hinge: n.hinge === "right" ? "left" : "right" };
+}
+
+function mirroredShape(s: CustomShape): CustomShape {
+  const { top: t, ends, corner } = s;
+  return {
+    ...s,
+    ...(t ? { top: { left: t.right, right: t.left, back: t.back + t.right - t.left } } : {}),
+    ...(ends
+      ? {
+          ends: {
+            ...(ends.right ? { left: ends.right } : {}),
+            ...(ends.left ? { right: ends.left } : {}),
+          },
+        }
+      : {}),
+    ...(corner ? { corner: { ...corner, side: corner.side === "left" ? "right" : "left" } } : {}),
+  };
 }

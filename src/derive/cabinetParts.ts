@@ -5,14 +5,16 @@
  */
 
 import { APPLIANCES, PAIR, SINK_FRONT, TOE, TOE_BACK, usualFront } from "../data/cabinets.ts";
-import type { Board } from "../geometry/boards.ts";
+import type { Board, Cut } from "../geometry/boards.ts";
 import type {
   ApplianceType,
   CabinetKind,
   CabinetStyle,
   CabinetUnit,
+  CustomShape,
   FrontNode,
 } from "../model/types.ts";
+import { lengthOf, planCuts, type Side, sidesOf, topAt, topCut, wayOf } from "./cabinetShape.ts";
 import { r3 } from "./pieces.ts";
 
 export const UNIT_SURFACES = { cabinet: 0, hardware: 1, steel: 2, dark: 3 } as const;
@@ -39,6 +41,7 @@ export interface UnitBox {
   z: number;
   style: CabinetStyle;
   toe: boolean;
+  shape?: CustomShape;
 }
 
 export const frontOf = (u: CabinetUnit, kind: CabinetKind): FrontNode =>
@@ -78,24 +81,41 @@ const THICK = 0.75;
 /** Of the frame that inset fronts lie in, on each side of a part. */
 const FRAME = 1;
 
+/** The axes that boards are placed in, and what cuts them all. */
+interface Frame {
+  at: readonly [number, number];
+  u: readonly [number, number];
+  cuts?: readonly Cut[];
+}
+const PLAIN: Frame = { at: [0, 0], u: [1, 0] };
+
 const makeBox =
-  (to: Board[]) =>
+  (to: Board[], { at, u, cuts = [] }: Frame = PLAIN) =>
   (x: Span, y: Span, z: Span, slot: number = CAB, more: Partial<Board> = {}) => {
     if (x[1] - x[0] < 0.02 || y[1] - y[0] < 0.02 || z[1] - z[0] < 0.02) return;
+    const all = [...cuts, ...(more.cuts ?? [])];
     to.push({
-      at: [0, 0],
-      u: [1, 0],
+      at: [r3(at[0]), r3(at[1])],
+      u: [u[0], u[1]],
       x: [r3(x[0]), r3(x[1])],
       y: [r3(y[0]), r3(y[1])],
       z: [r3(z[0]), r3(z[1])],
       slot,
       ...more,
+      ...(all.length ? { cuts: all } : {}),
     });
   };
 type Box = ReturnType<typeof makeBox>;
 
 /** One door or drawer front, in its style. */
-function face(box: Box, { x, z }: Rect, look: CabinetStyle["door"], glass?: Box): void {
+function face(
+  box: Box,
+  { x, z }: Rect,
+  look: CabinetStyle["door"],
+  glass?: Box,
+  /** A sloped top cuts it here; the second one is a rail's width lower. */
+  slope?: (rail: number) => Cut[],
+): void {
   const y: Span = [-THICK, 0];
   const [w, h] = [x[1] - x[0], z[1] - z[0]];
   // Low drawers are plain in every style.
@@ -109,6 +129,8 @@ function face(box: Box, { x, z }: Rect, look: CabinetStyle["door"], glass?: Box)
   const inner: Rect = { x: [x[0] + rail, x[1] - rail], z: [z[0] + rail, z[1] - rail] };
   box(inner.x, y, [z[0], inner.z[0]]);
   box(inner.x, y, [inner.z[1], z[1]]);
+  // Along a sloped top it has a rail too.
+  if (slope) box(inner.x, y, inner.z, CAB, { cuts: slope(rail) });
   if (glass) {
     glass(inner.x, [-0.45, -0.3], inner.z, 0);
     return;
@@ -170,35 +192,123 @@ function hollow(box: Box, { x, z }: Rect, depth: number, shelves: boolean): void
 export function cabinetLook(b: UnitBox, node: FrontNode, sink = false): UnitLook {
   const boards: Board[] = [];
   const panes: Board[] = [];
-  const [box, glass] = [makeBox(boards), makeBox(panes)];
-  const { width: w, depth, height } = b;
+  const { width: w, depth, height, shape } = b;
   const low = b.toe ? TOE : 0;
-  if (b.toe) box([0, w], [TOE_BACK, depth], [0, low], CAB, { plain: true });
+  const sides = sidesOf(shape, w, depth);
+  const slope = topCut(shape, w, depth);
+  const cuts = [...planCuts(sides), ...(slope ? [slope] : [])];
+  const body = makeBox(boards, { ...PLAIN, cuts });
+  // In front of the corner it's part of, too.
+  const y0 = Math.min(0, ...sides.flatMap((s) => [s.a[1], s.b[1]]));
+  if (b.toe) {
+    const back = planCuts(sides, TOE_BACK);
+    makeBox(boards, { ...PLAIN, cuts: back })(
+      [0, w],
+      [back.length && y0 < 0 ? y0 : TOE_BACK, depth],
+      [0, low],
+      CAB,
+      { plain: true },
+    );
+  }
+  const seen = (n: FrontNode): boolean =>
+    "split" in n
+      ? n.parts.some(seen)
+      : ["shelves", "open", "glass"].includes(n.fill) ||
+        (b.style.door === "glass" && n.fill === "door");
+  const hollowed = seen(node);
+  // The counter hides a sink's bowl, so its box ends below it.
+  const top = sink ? height - 10 : height;
+  if (!hollowed) {
+    if (sink) {
+      for (const x of [
+        [0, 0.75],
+        [w - 0.75, w],
+      ] as Span[])
+        body(x, [0, depth], [low, height]);
+      body([0.75, w - 0.75], [0, 0.75], [top, height], CAB, { plain: true });
+    }
+    body([0, w], [y0, depth], [low, top], CAB);
+  } else if (cuts.length) {
+    shell(body, w, [y0, depth], [low, height], sides);
+    const lid = sloped(slope)?.(0.75);
+    if (lid) body([0, w], [y0, depth], [low, height], CAB, { cuts: lid });
+  }
+  for (const s of sides) {
+    const frame: Frame = { at: s.a, u: wayOf(s), ...(slope ? { cuts: [slope] } : {}) };
+    const [box, glass] = [makeBox(boards, frame), makeBox(panes, frame)];
+    const wide = lengthOf(s);
+    if (!s.main) {
+      const area: Rect = { x: [GAP, wide - GAP], z: [low + GAP, height - GAP] };
+      if (hollowed) box([0, wide], [0, 0.75], [low, height]);
+      face(box, area, b.style.door === "glass" ? "shaker" : b.style.door, undefined, sloped(slope));
+      continue;
+    }
+    front(box, glass, b, node, [0, wide], hollowed && !cuts.length, slope, s);
+  }
+  return { boards, glass: panes };
+}
+
+const sloped = (slope: Cut | undefined) =>
+  slope &&
+  ((rail: number): Cut[] => {
+    const [x, y, z, d] = slope;
+    const l = Math.hypot(x, y, z);
+    // What's above a lower plane: the same one, looking down.
+    return [[-x, -y, -z, -(d - rail * l)]];
+  });
+
+/** A cabinet one can look into that isn't a plain box. */
+function shell(box: Box, w: number, y: Span, z: Span, sides: readonly Side[]): void {
+  const t = 0.75;
+  const depth = y[1];
+  box([0, w], [depth - 0.25, depth], z, CAB, { plain: true });
+  const ends = [sides[0]?.a, sides.at(-1)?.b] as const;
+  // The ends reach the front, or the wall around the corner.
+  const around = y[0] < 0;
+  const right = around && (ends[1]?.[1] ?? 0) < 0;
+  const left = around && (ends[0]?.[1] ?? 0) < 0;
+  box([0, right ? t : 0.25], left ? y : [0, depth], z, CAB);
+  box([w - (left ? t : 0.25), w], right ? y : [0, depth], z, CAB);
+  if (right) box([(ends[1]?.[0] ?? 0) - 1, w], [y[0], y[0] + t], z);
+  if (left) box([0, (ends[0]?.[0] ?? 0) + 1], [y[0], y[0] + t], z);
+  const n = Math.max(1, Math.round((z[1] - z[0]) / 12));
+  const inside = planCuts(sides, 0.8);
+  for (let i = 0; i <= n; i++) {
+    const at = Math.min(z[1] - t, z[0] + ((z[1] - z[0]) * i) / n);
+    box([0.3, w - 0.3], [y[0] + 0.3, depth - 0.25], [at, at + t], CAB, { cuts: inside });
+  }
+}
+
+/** The doors, drawers and shelves on one side. */
+function front(
+  box: Box,
+  glass: Box,
+  b: UnitBox,
+  node: FrontNode,
+  span: Span,
+  hollows: boolean,
+  slope: Cut | undefined,
+  side: Side,
+): void {
+  const { depth, height } = b;
+  const low = b.toe ? TOE : 0;
+  const w = span[1] - span[0];
   const inset = b.style.front === "inset";
-  const leaves = layout(node, { x: [0, w], z: [low, height] }).map((l) =>
+  const leaves = layout(node, { x: span, z: [low, height] }).map((l) =>
     // Glass doors all over, but not on drawers.
     b.style.door === "glass" && l.node.fill === "door"
       ? { ...l, node: { ...l.node, fill: "glass" as const } }
       : l,
   );
   const open = (l: Leaf) => ["shelves", "open", "glass"].includes(l.node.fill);
-  // The counter hides a sink's bowl, so its box ends below it.
-  const top = sink ? height - 10 : height;
-  if (!leaves.some(open)) {
-    if (sink) {
-      for (const x of [
-        [0, 0.75],
-        [w - 0.75, w],
-      ] as Span[])
-        box(x, [0, depth], [low, height]);
-      box([0.75, w - 0.75], [0, 0.75], [top, height], CAB, { plain: true });
-    }
-    box([0, w], [0, depth], [low, top], CAB);
-  }
+  const u = wayOf(side);
+  /** How high the cabinet is there. */
+  const most = (x: number) =>
+    slope ? topAt(slope, side.a[0] + u[0] * x, side.a[1] + u[1] * x) : Number.POSITIVE_INFINITY;
   for (const l of leaves) {
     const { x, z } = l;
     const { fill, hinge } = l.node;
-    if (leaves.some(open)) {
+    if (hollows) {
       if (open(l)) hollow(box, l, depth, fill !== "open");
       else box(x, [0, depth], z, CAB, { plain: true });
     }
@@ -221,12 +331,14 @@ export function cabinetLook(b: UnitBox, node: FrontNode, sink = false): UnitLook
     const area: Rect = { x: [x[0] + edge, x[1] - edge], z: [z[0] + edge, z[1] - edge] };
     const [ax, az] = [area.x, area.z];
     if (ax[1] - ax[0] < 1 || az[1] - az[0] < 1) continue;
+    const cut = (s: Span) => (Math.min(most(s[0]), most(s[1])) < az[1] ? sloped(slope) : undefined);
     if (fill === "drawer" || fill === "panel") {
-      face(box, area, b.style.door);
+      const solid = b.style.door === "glass" ? "shaker" : b.style.door;
+      face(box, area, solid, undefined, cut(ax));
       const middle = (ax[0] + ax[1]) / 2;
-      const high = az[1] - az[0];
-      if (fill === "drawer") {
-        const at = high > 9 ? az[1] - 2.5 : (az[0] + az[1]) / 2;
+      const high = Math.min(az[1], most(middle)) - az[0];
+      if (fill === "drawer" && high > 2) {
+        const at = high > 9 ? az[0] + high - 2.5 : az[0] + high / 2;
         if (ax[1] - ax[0] > 32)
           for (const k of [-0.27, 0.27]) pull(box, middle + (ax[1] - ax[0]) * k, at, "across");
         else pull(box, middle, at, "across");
@@ -243,13 +355,16 @@ export function cabinetLook(b: UnitBox, node: FrontNode, sink = false): UnitLook
       : [[ax, hinge ?? "left"]];
     // Within reach: near the top of a low door, and the foot of a high one.
     const [from, to] = [b.z + az[0], b.z + az[1]];
-    const at = to < 44 ? az[1] - 4.5 : from > 44 ? az[0] + 4.5 : Math.max(az[0] + 4, 38 - b.z);
-    for (const [dx, side] of doors) {
-      face(box, { x: dx, z: az }, b.style.door, fill === "glass" ? glass : undefined);
-      pull(box, side === "left" ? dx[1] - 1.25 : dx[0] + 1.25, at, "up");
+    const reach = to < 44 ? az[1] - 4.5 : from > 44 ? az[0] + 4.5 : Math.max(az[0] + 4, 38 - b.z);
+    for (const [dx, hinges] of doors) {
+      const glazed = fill === "glass" ? glass : undefined;
+      const look = b.style.door === "glass" ? "shaker" : b.style.door;
+      face(box, { x: dx, z: az }, look, glazed, cut(dx));
+      const px = hinges === "left" ? dx[1] - 1.25 : dx[0] + 1.25;
+      const at = Math.min(reach, most(px) - 5);
+      if (at > az[0] + 2.5) pull(box, px, at, "up");
     }
   }
-  return { boards, glass: panes };
 }
 
 /** An appliance as a simple shape that one knows it by [FIX-04, FIX-05]. */

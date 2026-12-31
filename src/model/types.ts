@@ -434,6 +434,18 @@ export interface CabinetStyle {
   crown?: true;
 }
 
+/** What makes a cabinet fit its spot [FIX-13]. What's left out is as the run has it. */
+export interface CustomShape {
+  height?: number;
+  depth?: number;
+  /** A sloped top: its heights at the front left, the front right and the back left. */
+  top?: { left: number; right: number; back: number };
+  /** Front corners cut off: so far along the front, and so deep on the side. */
+  ends?: { left?: { along: number; back: number }; right?: { along: number; back: number } };
+  /** It goes around the corner at this end, so far along the other wall, with a front across it. */
+  corner?: { side: "left" | "right"; leg: number };
+}
+
 export interface CabinetUnit {
   id: UnitId;
   width: number;
@@ -448,6 +460,7 @@ export interface CabinetUnit {
     /** Nothing, but the counter goes on. */
     | { kind: "gap" };
   style?: CabinetStyle;
+  shape?: CustomShape;
 }
 
 /** Cabinets side by side, from the left as one faces them [FIX-01, FIX-12]. */
@@ -461,6 +474,18 @@ export interface CabinetRun extends Placed {
   units: CabinetUnit[];
   style?: CabinetStyle;
   finishes?: Record<string, Finish>;
+}
+
+/** A cabinet kept in the browser, for every design [FIX-13]. */
+export interface SavedCabinet {
+  id: string;
+  name: string;
+  kind: CabinetKind;
+  /** Of the run it stood in, for one that's put down by itself. */
+  height: number;
+  depth: number;
+  z: number;
+  unit: Omit<CabinetUnit, "id" | "pinned">;
 }
 
 export type Item = SizeItem | CabinetRun;

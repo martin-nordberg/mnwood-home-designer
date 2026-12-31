@@ -3,11 +3,13 @@
 import type { Draft } from "immer";
 import { APPLIANCES, LEAST, SINKS } from "../data/cabinets.ts";
 import { dropIn, fillGap, refill, resizeUnit, totalWidth } from "../derive/cabinetFill.ts";
+import { onRun, toRun } from "../derive/cabinetRuns.ts";
 import type {
   BuildingId,
   CabinetRun,
   CabinetStyle,
   CabinetUnit,
+  CustomShape,
   Design,
   ItemId,
   LevelId,
@@ -45,9 +47,32 @@ export const contentName = (c: CabinetUnit["content"]): string =>
         : "Cabinet"
       : { corner: "Corner", filler: "Filler", gap: "Open space" }[c.kind];
 
+const wrongShape = (s: CustomShape): string | undefined => {
+  if (s.depth !== undefined && (s.depth < 4 || s.depth > 60)) return "Depth: from 4 to 60 inches.";
+  if (s.height !== undefined && (s.height < 6 || s.height > 240))
+    return "Height: from 6 inches to 20 feet.";
+  if (s.top && Math.min(s.top.left, s.top.right, s.top.back) < 4)
+    return "The top is lower than 4 inches somewhere.";
+  return undefined;
+};
+
+/** Without the parts that say nothing. */
+function tidyShape(s: CustomShape): CustomShape {
+  const { ends, ...rest } = s;
+  const some = Object.fromEntries(Object.entries(ends ?? {}).filter(([, e]) => e && e.along > 0));
+  const out = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+  return { ...out, ...(Object.keys(some).length ? { ends: some } : {}) } as CustomShape;
+}
+
 /** Puts an appliance, a sink or a cabinet in at a place; the others make room. */
 export const dropInUnit = defineCommand<
-  Of & { x: number; content: CabinetUnit["content"]; width: number }
+  Of & {
+    x: number;
+    content: CabinetUnit["content"];
+    width: number;
+    style?: CabinetStyle;
+    shape?: CustomShape;
+  }
 >({
   id: "cabinet.drop",
   label: (a) => `Add ${contentName(a.content).toLowerCase()}`,
@@ -56,7 +81,13 @@ export const dropInUnit = defineCommand<
       dropIn(
         r.units,
         a.x,
-        { id: ctx.newId(), width: a.width, content: a.content },
+        {
+          id: ctx.newId(),
+          width: a.width,
+          content: a.content,
+          ...(a.style ? { style: a.style } : {}),
+          ...(a.shape ? { shape: a.shape } : {}),
+        },
         r.kind,
         ctx.newId,
       ),
@@ -71,6 +102,8 @@ export const changeUnit = defineCommand<
     pinned?: boolean;
     /** Null goes back to the run's. */
     style?: CabinetStyle | null;
+    /** Null makes it a plain box again. */
+    shape?: CustomShape | null;
     label?: string;
   }
 >({
@@ -85,6 +118,13 @@ export const changeUnit = defineCommand<
       if (a.content) u.content = a.content;
       if (a.style) u.style = a.style;
       if (a.style === null) delete u.style;
+      if (a.shape === null) delete u.shape;
+      if (a.shape) {
+        const wrong = wrongShape(a.shape);
+        if (wrong) return { error: wrong };
+        u.shape = tidyShape(a.shape);
+        u.pinned = true;
+      }
       if (a.pinned === true || (a.content && a.content.kind === "appliance")) u.pinned = true;
       if (a.pinned === false) delete u.pinned;
       const units = r.units.with(at, u);
@@ -217,6 +257,60 @@ export const setCabinetStyle = defineCommand<{
     const to = on as { style?: CabinetStyle; cabinets?: CabinetStyle };
     if (style) to[key] = { ...style };
     else delete to[key];
+    return undefined;
+  },
+});
+
+/**
+ * A cabinet across the corner, with its front between the two walls [FIX-13]. The run on the other
+ * wall makes room for it.
+ */
+export const cornerCabinet = defineCommand<Of & { side: "left" | "right" }>({
+  id: "cabinet.corner",
+  label: () => "Add corner cabinet",
+  apply(draft, { id, side, ...a }, ctx) {
+    const level = levelIn(draft, a, ctx);
+    const r = level?.items[id];
+    if (!level || r?.type !== "cabinets") return GONE;
+    const run = plain(r) as CabinetRun;
+    const leg = run.depth + 12;
+    const [x, k] = side === "left" ? [0, -1] : [run.width, 1];
+    const end = onRun(run, x, 0);
+    // Which run begins right in front of this end, on the other wall?
+    const beside = Object.entries(level.items).find(([other, o]) => {
+      if (other === id || o.type !== "cabinets" || o.z >= run.z + run.height) return false;
+      if (o.z + o.height <= run.z) return false;
+      const c = plain(o) as CabinetRun;
+      return [0, c.width].some((e) => {
+        const p = toRun(run, onRun(c, e, c.depth));
+        return Math.abs(p[0] - x) < 2 && p[1] < 1 && p[1] > -3;
+      });
+    });
+    const near = beside?.[1];
+    if (near?.type === "cabinets") {
+      const c = plain(near) as CabinetRun;
+      const by = leg - run.depth;
+      const [p] = toRun(c, end);
+      const atLeft = Math.abs(p) < Math.abs(p - c.width);
+      if (c.width - by < LEAST) return FULL;
+      const [cx, cy] = onRun(c, (c.width + (atLeft ? by : -by)) / 2, c.depth / 2);
+      const units = refill(c.units, c.width - by, c.kind, ctx.newId, atLeft ? "left" : "right");
+      if (!units) return FULL;
+      Object.assign(near, { x: cx, y: cy, width: c.width - by, units });
+    }
+    const rest = run.units.filter(
+      (u, i) => !(u.content.kind === "corner" && i === (k < 0 ? 0 : run.units.length - 1)),
+    );
+    const others = refill(rest, run.width - leg, run.kind, ctx.newId, side);
+    if (!others) return FULL;
+    const unit: CabinetUnit = {
+      id: ctx.newId(),
+      width: leg,
+      pinned: true,
+      content: { kind: "cabinet", front: { fill: "door" } },
+      shape: { corner: { side, leg } },
+    };
+    r.units = side === "left" ? [unit, ...others] : [...others, unit];
     return undefined;
   },
 });

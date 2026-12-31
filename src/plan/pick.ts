@@ -3,6 +3,7 @@
  * tolerance makes thin things easy to hit with a pen.
  */
 
+import { runAreas } from "../derive/cabinetShape.ts";
 import { type ChimneyPlan, inChimney } from "../derive/chimneys.ts";
 import type { Dim } from "../derive/dimensions.ts";
 import { itemCorners } from "../derive/items.ts";
@@ -170,7 +171,9 @@ export function pickPlan(
     return id === roof ? eave : { ...eave, kind: "roof", id };
   }
   // The last one drawn is on top, and what hangs on the wall is over the rest.
-  const under = Object.entries(level.items).filter(([, i]) => inPolygon(p, itemCorners(i)));
+  const under = Object.entries(level.items).filter(([, i]) =>
+    runAreas(i).some((o) => inPolygon(p, o)),
+  );
   const item =
     under.findLast(([, i]) => i.type === "cabinets" && i.kind === "wall") ?? under.at(-1);
   if (item) return { kind: "item", id: item[0] };
@@ -207,7 +210,7 @@ export function itemPath(
   }
   if (item.kind === "item") {
     const i = level.items[item.id];
-    return i ? pathData(polygonOps(itemCorners(i))) : "";
+    return i ? pathData(runAreas(i).flatMap(polygonOps)) : "";
   }
   if (item.kind === "manual") {
     const d = level.dims.manual[item.id];

@@ -3,6 +3,7 @@
 import { APPLIANCES, SINKS } from "../data/cabinets.ts";
 import { burners } from "../derive/cabinetParts.ts";
 import { onRun, type PlacedUnit, placedUnits, runAxes } from "../derive/cabinetRuns.ts";
+import { runAreas } from "../derive/cabinetShape.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { CabinetRun } from "../model/types.ts";
 import { type PathOp, type Prim, pathData, polygonOps } from "./primitives.ts";
@@ -30,8 +31,11 @@ export function* cabinetPrims(id: string, r: CabinetRun, text: number): Generato
     d: pathData(ops),
   });
   const units = placedUnits(r);
-  yield path("", rect(0, r.width, 0, r.depth), high ? "high" : "cabinet");
-  const cuts = units.slice(1).flatMap(({ x }) => line([x, 0], [x, r.depth]));
+  const areas = runAreas(r);
+  yield path("", areas.flatMap(polygonOps), high ? "high" : "cabinet");
+  const cuts = (areas.length > 1 ? [] : units.slice(1)).flatMap(({ x }) =>
+    line([x, 0], [x, r.depth]),
+  );
   if (cuts.length) yield path(":cuts", cuts, high ? "high" : "faint");
   const symbols: PathOp[] = [];
   const labels: { u: PlacedUnit; text: string }[] = [];

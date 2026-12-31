@@ -2,17 +2,22 @@
 
 import { describe, expect, test } from "bun:test";
 import { planProblems } from "../../src/app/planProblems.ts";
+import { changeUnit } from "../../src/commands/cabinets.ts";
 import { addLevel, duplicateLevel, moveLevel } from "../../src/commands/levels.ts";
 import { deleteRoof, styleRoof } from "../../src/commands/roofs.ts";
 import { updateLevel } from "../../src/commands/structure.ts";
 import { besideLevel } from "../../src/derive/beside.ts";
+import { onRun } from "../../src/derive/cabinetRuns.ts";
+import { topAt, topCut } from "../../src/derive/cabinetShape.ts";
+import { ceilingAt, topUnder } from "../../src/derive/ceilingAt.ts";
 import { headroom } from "../../src/derive/headroom.ts";
 import { levelPieces, type Piece } from "../../src/derive/pieces.ts";
 import { roofPlans, roofsAt } from "../../src/derive/roofs.ts";
+import type { Cut } from "../../src/geometry/boards.ts";
 import { createManifoldKernel } from "../../src/geometry/kernel/manifold.ts";
 import { buildSolid } from "../../src/geometry/solids.ts";
 import { floorHeights } from "../../src/model/levels.ts";
-import type { Building, Level, Variant } from "../../src/model/types.ts";
+import type { Building, CabinetRun, Level, Variant } from "../../src/model/types.ts";
 import { levelPrimitives } from "../../src/plan/primitives.ts";
 import { drive } from "./drive.ts";
 
@@ -141,4 +146,35 @@ describe("an attic", () => {
     h.store.dispatch(deleteRoof, { building: h.building, id: h.roof });
     expect(h.problems()).toEqual(["Attic: no roof over it. Add one with the roof tool"]);
   });
+});
+
+test("a cabinet in an attic goes up to the slope [FIX-13]", () => {
+  const h = house();
+  h.d.use("cabinet");
+  h.d.session.ui.setDrawing({ cabinet: "tall" });
+  h.d.hover([1, 10]);
+  // Against the west gable wall, under the slope from the front eave.
+  h.d.click([1, 6]);
+  const attic = () => h.b().levels.attic as Level;
+  const [id, r] = Object.entries(attic().items)[0] as [string, CabinetRun];
+  expect(r.angle).toBe(90);
+  const unit = r.units[0]?.id as string;
+  const fit = topUnder(h.b(), "attic", id, unit);
+  // 12:12 across its width, and level from front to back.
+  const { left, right, back } = fit?.top ?? { left: 0, right: 0, back: 0 };
+  expect(Math.abs(left - right)).toBeCloseTo(r.width, 0);
+  expect(back).toBeCloseTo(left, 0);
+  const at = { building: h.building, level: "attic" };
+  const done = h.store.dispatch(changeUnit, { ...at, id, unit, shape: { ...fit } });
+  expect(done.ok).toBe(true);
+  // Just under the ceiling, wherever one measures.
+  const [now] = Object.values(attic().items) as [CabinetRun];
+  const cut = topCut(now.units[0]?.shape, r.width, r.depth);
+  for (const x of [1, r.width / 2, r.width - 1])
+    for (const y of [1, r.depth - 1]) {
+      const room = ceilingAt(h.b(), "attic", onRun(now, x, y)) ?? 0;
+      const gap = room - topAt(cut as Cut, x, y);
+      expect(gap).toBeGreaterThan(-0.01);
+      expect(gap).toBeLessThan(1);
+    }
 });

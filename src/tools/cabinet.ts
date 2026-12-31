@@ -24,6 +24,7 @@ import {
   wallsNear,
 } from "../derive/cabinetPlaces.ts";
 import { isRun, onRun, placedUnits, toRun } from "../derive/cabinetRuns.ts";
+import { runAreas } from "../derive/cabinetShape.ts";
 import { itemCorners } from "../derive/items.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import { formatLength } from "../model/format.ts";
@@ -73,8 +74,14 @@ export function cabinetTool(session: Session): Tool {
   };
   const reachOf = (p: ToolPointer) => Math.max(14, (p.type === "pen" ? 16 : 12) * p.perPx);
   const choice = () => session.ui.drawing().cabinet;
-  const insert = () => insertOf(choice());
-  const kind = () => insert()?.kinds[0] ?? (choice() as CabinetKind);
+  const insert = () => insertOf(choice(), session.cabinets.list());
+  /** One of one's own that's been deleted makes ordinary ones. */
+  const kind = () =>
+    insert()?.kinds[0] ?? (choice().includes(":") ? "base" : (choice() as CabinetKind));
+  const extra = (i: Insert) => ({
+    ...(i.shape ? { shape: i.shape } : {}),
+    ...(i.style ? { style: i.style } : {}),
+  });
 
   /** The wall there, and what's free of it. */
   const startAt = (level: Level, p: ToolPointer): Start => {
@@ -101,13 +108,13 @@ export function cabinetTool(session: Session): Tool {
       const over = Object.entries(level.items)
         .flatMap(([id, r]) => (isRun(r) && i.kinds.includes(r.kind) ? [{ id, r }] : []))
         .sort((a, b) => b.r.z - a.r.z)
-        .find(({ r }) => inPolygon(p.p, itemCorners(r)));
+        .find(({ r }) => runAreas(r).some((o) => inPolygon(p.p, o)));
       if (over) {
         const x = lineUp(level, over.r, i, toRun(over.r, p.p)[0]);
         const units = dropIn(
           over.r.units,
           x,
-          { id: "new", width: i.width, content: i.content },
+          { id: "new", width: i.width, content: i.content, ...extra(i) },
           over.r.kind,
           newId,
         );
@@ -115,14 +122,16 @@ export function cabinetTool(session: Session): Tool {
       }
     }
     const s = startAt(level, p);
-    const depth = CABINETS[kind()].depth;
+    const depth = i?.size?.depth ?? CABINETS[kind()].depth;
     const width = i?.width ?? SINGLE[kind()];
-    const units = i && [{ id: newId(), width, pinned: true as const, content: i.content }];
+    const units = i && [
+      { id: newId(), width, pinned: true as const, content: i.content, ...extra(i) },
+    ];
     const [wall] = s.walls;
     if (!wall) {
       const step = session.store.current().settings.adjustSnap;
       const r = free(roundTo(p.p[0], step), roundTo(p.p[1], step), width, depth, 0);
-      return { kind: "run", run: units ? { ...r, units } : r };
+      return { kind: "run", run: units ? { ...r, ...i?.size, units } : r };
     }
     const { line, x, free: open } = wall;
     const w = i ? width : wall.size ? open[1] - open[0] : Math.min(width, open[1] - open[0]);
@@ -134,7 +143,11 @@ export function cabinetTool(session: Session): Tool {
       kind: "run",
       run: newRun(
         kind(),
-        { ...alongWall(line, from, from + w, wall.size?.depth ?? depth), ...wall.size },
+        {
+          ...alongWall(line, from, from + w, wall.size?.depth ?? depth),
+          ...i?.size,
+          ...wall.size,
+        },
         newId,
         units || undefined,
       ),
@@ -188,7 +201,16 @@ export function cabinetTool(session: Session): Tool {
     if (!h || !now) return;
     if (now.kind === "drop") {
       const { id, x, insert: i } = now;
-      if (run(session, dropInUnit, { ...h.at, id, x, content: i.content, width: i.width }))
+      if (
+        run(session, dropInUnit, {
+          ...h.at,
+          id,
+          x,
+          content: i.content,
+          width: i.width,
+          ...extra(i),
+        })
+      )
         session.selection.set([{ kind: "item", ...h.at, id }]);
       return;
     }

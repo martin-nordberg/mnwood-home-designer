@@ -155,7 +155,15 @@ const front: v.GenericSchema<FrontNode> = v.union([
     hinge: v.optional(v.picklist(["left", "right"])),
   }),
 ]) as v.GenericSchema<FrontNode>;
-const unit = v.object({
+const cutEnd = v.optional(v.object({ along: positive, back: nonNeg }));
+export const cabinetShape = v.object({
+  height: v.optional(positive),
+  depth: v.optional(positive),
+  top: v.optional(v.object({ left: positive, right: positive, back: positive })),
+  ends: v.optional(v.object({ left: cutEnd, right: cutEnd })),
+  corner: v.optional(v.object({ side: v.picklist(["left", "right"]), leg: positive })),
+});
+export const unit = v.object({
   id,
   width: positive,
   pinned: v.optional(v.literal(true)),
@@ -171,6 +179,7 @@ const unit = v.object({
     v.object({ kind: v.literal("gap") }),
   ]),
   style: v.optional(cabinetStyle),
+  shape: v.optional(cabinetShape),
 });
 
 export const item = v.variant("type", [
@@ -477,3 +486,14 @@ export function validateFile(
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Plain = v.InferOutput<typeof fileSchema>;
 export const schemaMatchesTypes: Same<Plain["design"], MnhdFile["design"]> = true;
+
+/** One of the cabinets kept in the browser [FIX-13]. */
+export const savedCabinet = v.object({
+  id,
+  name: v.string(),
+  kind: v.picklist(CABINET_KINDS),
+  height: positive,
+  depth: positive,
+  z: num,
+  unit: v.omit(unit, ["id", "pinned"]),
+});

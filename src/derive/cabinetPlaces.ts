@@ -5,13 +5,17 @@ import type {
   ApplianceType,
   CabinetKind,
   CabinetRun,
+  CabinetStyle,
   CabinetUnit,
+  CustomShape,
   Level,
+  SavedCabinet,
   SinkType,
 } from "../model/types.ts";
 import { fillGap } from "./cabinetFill.ts";
 import { isRun, onRun, placedUnits } from "./cabinetRuns.ts";
-import { type Face, facesOf, itemCorners } from "./items.ts";
+import { runAreas } from "./cabinetShape.ts";
+import { type Face, facesOf } from "./items.ts";
 import { onWall, openingAxes } from "./openings.ts";
 import type { P2 } from "./wallGraph.ts";
 
@@ -100,11 +104,13 @@ export function freeStretch(
       taken.push(...tallUnits(line, i, z).filter(() => i.z < z));
       continue;
     }
-    const c = itemCorners(i).map((p) => onLine(line, p));
-    const ys = c.map((p) => p[1]);
-    if (Math.min(...ys) > -0.5 || Math.max(...ys) < -depth + 0.5) continue;
-    const xs = c.map((p) => p[0]);
-    taken.push([Math.min(...xs), Math.max(...xs)]);
+    for (const area of runAreas(i)) {
+      const c = area.map((p) => onLine(line, p));
+      const ys = c.map((p) => p[1]);
+      if (Math.min(...ys) > -0.5 || Math.max(...ys) < -depth + 0.5) continue;
+      const xs = c.map((p) => p[0]);
+      taken.push([Math.min(...xs), Math.max(...xs)]);
+    }
   }
   let [lo, hi] = [0, line.length];
   for (const [a, b] of taken) {
@@ -142,16 +148,35 @@ export function overTall(level: Level, line: WallLine, x: number) {
 }
 
 /** What the cabinet tool puts down: cabinets, or one thing among them. */
-export type Choice = CabinetKind | `sink:${SinkType}` | `appliance:${ApplianceType}`;
+export type Choice =
+  | CabinetKind
+  | `sink:${SinkType}`
+  | `appliance:${ApplianceType}`
+  /** One of the user's own. */
+  | `own:${string}`;
 export interface Insert {
   content: CabinetUnit["content"];
   width: number;
   /** The runs it goes in; the first is the one it makes by itself. */
   kinds: readonly CabinetKind[];
   name: string;
+  shape?: CustomShape;
+  style?: CabinetStyle;
+  /** Of a run that it makes by itself. */
+  size?: { height: number; depth: number; z: number };
 }
-export function insertOf(c: Choice): Insert | undefined {
+export function insertOf(c: Choice, own: readonly SavedCabinet[] = []): Insert | undefined {
   const [what, type] = c.split(":");
+  if (what === "own") {
+    const saved = own.find((s) => s.id === type);
+    if (!saved) return undefined;
+    const { name, kind, unit, height, depth, z } = saved;
+    const { counter } = CABINETS[kind];
+    const alike = (Object.keys(CABINETS) as CabinetKind[]).filter(
+      (k) => k !== kind && counter && CABINETS[k].counter,
+    );
+    return { name, ...unit, kinds: [kind, ...alike], size: { height, depth, z } };
+  }
   if (what === "sink") {
     const sink = type as SinkType;
     const { name, width } = SINKS[sink];

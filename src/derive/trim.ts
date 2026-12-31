@@ -6,9 +6,9 @@ import { BASES, CROWNS, type Outline, TRIM_DEFAULT } from "../data/profiles.ts";
 import type { Sweep } from "../geometry/sweep.ts";
 import type { Level, Room, TrimChoice, TrimPart, Wall, WallId } from "../model/types.ts";
 import type { Beside } from "./beside.ts";
+import { runAreas } from "./cabinetShape.ts";
 import { wallTop } from "./ceilingWork.ts";
 import { surface } from "./finishes.ts";
-import { itemCorners } from "./items.ts";
 import { levelGraph } from "./levelGraph.ts";
 import { type Piece, piece, r3, roomOf } from "./pieces.ts";
 import type { P2, RoomArea } from "./wallGraph.ts";
@@ -209,7 +209,9 @@ export function obstaclesOf(level: Level, beside: Beside): Obstacle[] {
     ...wells.flatMap((s) => s.well.map((outline) => ({ outline, z: [-1, 1] as const }))),
     ...chimneys.map((c) => ({ outline: c.outline, z: [0, 1000] as const })),
     ...Object.values(level.items).flatMap((i) =>
-      i.type === "cabinets" ? [{ outline: itemCorners(i), z: [i.z, i.z + i.height] as const }] : [],
+      i.type === "cabinets"
+        ? runAreas(i).map((outline) => ({ outline, z: [i.z, i.z + i.height] as const }))
+        : [],
     ),
   ];
 }

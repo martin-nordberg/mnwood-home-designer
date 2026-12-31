@@ -190,7 +190,7 @@ const CABINET_CHOICES: [string, [Choice, string][]][] = [
 
 /** Cabinets, or what goes among them [FIX-01, FIX-12]. */
 function CabinetOptions() {
-  const { ui } = useContext(SessionContext);
+  const { ui, cabinets } = useContext(SessionContext);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
     <div class="tool-options" role="group" aria-label="Tool options">
@@ -213,8 +213,36 @@ function CabinetOptions() {
               </optgroup>
             )}
           </For>
+          <Show when={cabinets.list().length}>
+            <optgroup label="My cabinets">
+              <For each={cabinets.list()}>
+                {(c) => (
+                  <option value={`own:${c.id}`} selected={`own:${c.id}` === ui.drawing().cabinet}>
+                    {c.name}
+                  </option>
+                )}
+              </For>
+            </optgroup>
+          </Show>
         </select>
       </label>
+      <Show when={cabinets.list().find((c) => `own:${c.id}` === ui.drawing().cabinet)}>
+        {(c) => (
+          <button
+            type="button"
+            class="side-button"
+            title={`Take “${c().name}” out of my cabinets`}
+            aria-label={`Take ${c().name} out of my cabinets`}
+            onClick={() => {
+              const { id, kind } = c();
+              ui.setDrawing({ cabinet: kind });
+              cabinets.remove(id);
+            }}
+          >
+            ×
+          </button>
+        )}
+      </Show>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import type {
   CabinetKind,
   CabinetStyle,
   DoorLook,
+  FrontFill,
   FrontNode,
   SinkType,
 } from "../model/types.ts";
@@ -198,3 +199,11 @@ export const takesCrown = (k: CabinetKind) => k === "wall" || k === "tall";
 /** Of the crown on cabinets, and how far it reaches down on them. */
 export const CROWN = 3;
 export const CROWN_LAP = 0.5;
+export const FILL_NAMES: Record<FrontFill, string> = {
+  door: "Door",
+  glass: "Glass door",
+  drawer: "Drawer",
+  shelves: "Shelves",
+  open: "Open",
+  panel: "Panel",
+};

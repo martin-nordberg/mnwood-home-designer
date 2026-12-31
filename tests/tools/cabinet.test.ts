@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createActions } from "../../src/app/actions.ts";
 import {
   changeUnit,
+  cornerCabinet,
   divideUnit,
   removeUnit,
   setCabinetStyle,
@@ -265,5 +266,68 @@ describe("the style of cabinets [FIX-02]", () => {
       [108, -0.75],
       [0, -0.75],
     ]);
+  });
+});
+
+describe("custom cabinets [FIX-13]", () => {
+  test("a corner cabinet goes around the corner, and the other run makes room", () => {
+    const d = room();
+    d.drag([0.2, 9.5], [13.9, 9.5]);
+    d.drag([13.5, 7.9], [13.5, 3]);
+    const [a, b] = d.ids() as [string, string];
+    const was = d.runs()[1]?.width as number;
+    const { store } = d.session;
+    const r = store.dispatch(cornerCabinet, { ...d.at(), id: a, side: "right" });
+    expect(r.ok).toBe(true);
+    const [first, second] = d.runs() as [CabinetRun, CabinetRun];
+    expect(first.units.at(-1)).toMatchObject({
+      width: 36,
+      shape: { corner: { side: "right", leg: 36 } },
+    });
+    expect(kinds(first)).not.toContain("corner");
+    expect(totalWidth(first.units)).toBeCloseTo(168);
+    expect(second.width).toBeCloseTo(was - 12);
+    expect(totalWidth(second.units)).toBeCloseTo(second.width);
+    // Its far end is where it was.
+    expect(box(second)[1]).toBeCloseTo(36);
+    expect(box(second)[3]).toBeCloseTo(84);
+    // One can point at the part around the corner.
+    d.use("select");
+    d.click([13.5, 7.5]);
+    expect(d.session.selection.one()).toMatchObject({ id: a });
+    expect(b).not.toBe(a);
+    // The counters cover both, and don't lie in each other.
+    const counters = levelPieces(d.level()).filter((p) => p.id.endsWith(":counter"));
+    expect(counters).toHaveLength(2);
+    expect(counters[0]?.spec.prisms[0]?.outline[0]?.length).toBeGreaterThan(5);
+  });
+
+  test("one that's saved goes into another run, shape and all", () => {
+    const d = room();
+    d.session.cabinets.save({
+      name: "Mail slot",
+      kind: "base",
+      height: 36,
+      depth: 24,
+      z: 0,
+      unit: {
+        width: 17,
+        content: { kind: "cabinet", front: { fill: "shelves" } },
+        shape: { depth: 18 },
+      },
+    });
+    d.hover([1, 1]);
+    const [saved] = d.session.cabinets.list();
+    d.drag([0.2, 9.5], [9, 9.5]);
+    d.session.ui.setDrawing({ cabinet: `own:${saved?.id}` });
+    d.hover([5, 9.4]);
+    d.click([5, 9.5]);
+    const [r] = d.runs() as [CabinetRun];
+    expect(d.runs()).toHaveLength(1);
+    expect(r.units.find((u) => u.width === 17)).toMatchObject({
+      pinned: true,
+      shape: { depth: 18 },
+    });
+    expect(totalWidth(r.units)).toBeCloseTo(108);
   });
 });

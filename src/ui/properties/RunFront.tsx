@@ -6,6 +6,7 @@ import { contentName } from "../../commands/cabinets.ts";
 import { CABINETS, COUNTER } from "../../data/cabinets.ts";
 import { unitLook } from "../../derive/cabinetParts.ts";
 import { boxHeight, placedUnits } from "../../derive/cabinetRuns.ts";
+import { silhouette } from "../../geometry/boards.ts";
 import type { CabinetRun, CabinetStyle } from "../../model/types.ts";
 
 const SHADES = ["front-wood", "front-pull", "front-steel", "front-dark"];
@@ -18,22 +19,26 @@ export function RunFront(props: { run: CabinetRun; style: CabinetStyle }) {
       const look = unitLook(unit, {
         kind: run.kind,
         width: unit.width,
-        height: boxHeight(run),
-        depth: run.depth,
+        height: unit.shape?.height ?? boxHeight(run),
+        depth: unit.shape?.depth ?? run.depth,
+        ...(unit.shape ? { shape: unit.shape } : {}),
         z: run.z,
         style: unit.style ?? style,
         toe: CABINETS[run.kind].toe,
       });
       // From the back to the front.
       const boards = [
-        ...look.boards.map((b) => ({ b, shade: SHADES[b.slot] ?? "" })),
-        ...look.glass.map((b) => ({ b, shade: "front-glass" })),
-      ].sort((p, q) => q.b.y[0] - p.b.y[0]);
+        ...look.boards.map((b) => ({ ...silhouette(b), shade: SHADES[b.slot] ?? "" })),
+        ...look.glass.map((b) => ({ ...silhouette(b), shade: "front-glass" })),
+      ].sort((p, q) => q.y - p.y);
       return { unit, x, boards };
     });
   });
   const top = () =>
-    Math.max(props.run.height, ...units().flatMap((u) => u.boards.map((p) => p.b.z[1])));
+    Math.max(
+      props.run.height,
+      ...units().flatMap((u) => u.boards.flatMap((p) => p.points.map((q) => q[1]))),
+    );
   return (
     // biome-ignore lint/a11y/useSemanticElements: a drawing can't be a fieldset
     <svg
@@ -61,14 +66,8 @@ export function RunFront(props: { run: CabinetRun; style: CabinetStyle }) {
           >
             <rect class="unit-back" x="0" y={-top()} width={u().unit.width} height={top()} />
             <For each={u().boards}>
-              {({ b, shade }) => (
-                <rect
-                  class={shade}
-                  x={b.x[0]}
-                  y={-b.z[1]}
-                  width={b.x[1] - b.x[0]}
-                  height={b.z[1] - b.z[0]}
-                />
+              {({ points, shade }) => (
+                <polygon class={shade} points={points.map(([px, z]) => `${px},${-z}`).join(" ")} />
               )}
             </For>
             <rect class="unit-frame" x="0" y={-top()} width={u().unit.width} height={top()} />

@@ -19,6 +19,7 @@ import type {
 } from "../model/types.ts";
 import type { Lines } from "../outputs/hiddenLines.ts";
 import { createToolHost, type ToolHost } from "../tools/host.ts";
+import { type CabinetLibrary, createCabinetLibrary } from "./cabinetLibrary.ts";
 import { type Clipboard, createClipboard } from "./clipboard.ts";
 import { createDialogs, type Dialogs } from "./dialogs.ts";
 import { createFileOps, type FileOps } from "./files.ts";
@@ -54,6 +55,8 @@ export interface Session {
   walker: Walker;
   clipboard: Clipboard;
   palettes: PaletteStore;
+  /** The user's own cabinets [FIX-13]. */
+  cabinets: CabinetLibrary;
   painter: Painter;
   /** The lines of one side of a building, while there's a 3-D view to take them from [OUT-01]. */
   drawElevation?: ((building: BuildingId, side: Side) => Promise<Lines>) | undefined;
@@ -89,6 +92,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
     problems: createProblems(),
     dialogs: createDialogs(),
     palettes: createPaletteStore(typeof indexedDB !== "undefined"),
+    cabinets: createCabinetLibrary(typeof indexedDB !== "undefined"),
     place,
   };
   // These use the rest of the session, and the tools are part of it.

@@ -4,9 +4,9 @@
  * way. Sheets are linked where stairs and outside doors join them.
  */
 
+import { runAreas } from "../derive/cabinetShape.ts";
 import { levelChimneys } from "../derive/chimneys.ts";
 import { standingRoom } from "../derive/headroom.ts";
-import { itemCorners } from "../derive/items.ts";
 import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { onWall, openingAxes, openingOutline, outward } from "../derive/openings.ts";
 import { chimneysOn } from "../derive/roofs.ts";
@@ -285,7 +285,8 @@ function levelSheet(
   }
   // One walks under what hangs on the wall.
   for (const i of Object.values(level.items))
-    if (i.type !== "cabinets" || i.z < 40) fill(s, [itemCorners(i)], Number.NaN);
+    if (i.type !== "cabinets" || i.z < 40)
+      for (const area of runAreas(i)) fill(s, [area], Number.NaN);
   for (const c of closed) fill(s, [c], Number.NaN);
   measure(s);
   for (const [, o] of ways) squeeze(s, level, o);

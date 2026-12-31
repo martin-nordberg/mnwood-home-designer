@@ -351,6 +351,7 @@ textarea.prop-text {
   touch-action: manipulation;
 }
 .run-front rect,
+.run-front polygon,
 .run-front line {
   vector-effect: non-scaling-stroke;
 }
@@ -358,7 +359,8 @@ textarea.prop-text {
   cursor: pointer;
   outline: none;
 }
-.run-unit rect {
+.run-unit rect,
+.run-unit polygon {
   stroke: #6d665a;
   stroke-width: 0.6px;
 }
@@ -412,4 +414,33 @@ textarea.prop-text {
   flex-wrap: wrap;
   gap: 0.3rem;
   margin: 0.4rem 0;
+}
+
+/* The parts of a cabinet's front [FIX-13]. */
+.front-editor {
+  width: 100%;
+  max-height: 12rem;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.front-part {
+  cursor: pointer;
+  outline: none;
+}
+.front-part rect {
+  fill: #efe9dc;
+  stroke: #6d665a;
+  stroke-width: 0.8px;
+  vector-effect: non-scaling-stroke;
+}
+.front-part text {
+  fill: #3b3f43;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.front-part.chosen rect,
+.front-part:focus-visible rect {
+  stroke: var(--accent);
+  stroke-width: 3px;
 }

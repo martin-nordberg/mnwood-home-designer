@@ -19,11 +19,12 @@ import {
   FRONTS,
   SINK_FRONT,
   SINKS,
+  TOE,
   usualFront,
 } from "../../data/cabinets.ts";
 import { ROLES } from "../../data/looks.ts";
 import { styleOf } from "../../derive/cabinetPieces.ts";
-import { onRun, roomUnder } from "../../derive/cabinetRuns.ts";
+import { boxHeight, onRun, roomUnder } from "../../derive/cabinetRuns.ts";
 import type {
   ApplianceType,
   CabinetRun,
@@ -36,8 +37,10 @@ import type {
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { CabinetStyleFields } from "./CabinetStyleFields.tsx";
 import { FinishField } from "./FinishField.tsx";
+import { FrontEditor } from "./FrontEditor.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { RunFront } from "./RunFront.tsx";
+import { ShapeFields } from "./ShapeFields.tsx";
 
 export interface ItemAt {
   building: string;
@@ -194,7 +197,7 @@ function UnitProperties(props: {
   style: CabinetStyle;
 }) {
   const edit = useEdit();
-  const { ui } = useContext(SessionContext);
+  const { ui, dialogs, cabinets } = useContext(SessionContext);
   const unit = () => props.unit;
   const at = () => ({ ...props.at, unit: unit().id });
   const kind = () => props.run.kind;
@@ -230,6 +233,21 @@ function UnitProperties(props: {
           ? Math.max(unit().width, SINKS[type as SinkType].width)
           : undefined;
     edit.run(changeUnit, { ...at(), content, ...(width ? { width } : {}) });
+  };
+  const save = async () => {
+    const { askText } = await import("../dialogs/prompt.tsx");
+    const name = await askText(dialogs, {
+      title: "Save to my cabinets",
+      label: "Name",
+      value: "Custom cabinet",
+      ok: "Save",
+      message: "One with the same name is replaced.",
+    });
+    if (!name) return;
+    const { id: _, pinned: _pinned, ...own } = unit();
+    const { height, depth, z } = props.run;
+    cabinets.save({ name, kind: kind(), height, depth, z, unit: own });
+    ui.notify(`“${name}” is in the cabinet tool now, under My cabinets.`);
   };
   const options = () => [
     { value: "cabinet", label: "Cabinet" },
@@ -304,13 +322,44 @@ function UnitProperties(props: {
             }
           />
         </Show>
+        <Show when={cabinet()}>
+          {(c) => (
+            <>
+              <FrontEditor
+                front={front()}
+                width={unit().width}
+                height={
+                  (unit().shape?.height ?? boxHeight(props.run)) - (CABINETS[kind()].toe ? TOE : 0)
+                }
+                onChange={(f) =>
+                  edit.run(changeUnit, {
+                    ...at(),
+                    content: { ...c(), front: f },
+                    label: "Change cabinet front",
+                  })
+                }
+              />
+              <ShapeFields at={props.at} run={props.run} unit={unit()} />
+              <div class="prop-buttons">
+                <button
+                  type="button"
+                  class="prop-button"
+                  title="For this design and others: it's in the cabinet tool, under My cabinets"
+                  onClick={() => void save()}
+                >
+                  Save to my cabinets…
+                </button>
+              </div>
+            </>
+          )}
+        </Show>
         <div class="prop-buttons">
           <For
             each={
               [
                 ["◂", "Move left", () => edit.run(swapUnit, { ...at(), by: -1 })],
                 ["▸", "Move right", () => edit.run(swapUnit, { ...at(), by: 1 })],
-                ["Divide", "Two of half its width", () => edit.run(divideUnit, at())],
+                ["Make two", "Two of half its width", () => edit.run(divideUnit, at())],
                 [
                   "Remove",
                   "The others fill its place",
