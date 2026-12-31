@@ -14,10 +14,18 @@ import { updateChimney } from "../commands/roofParts.ts";
 import { setDim } from "../commands/setDim.ts";
 import { updateStair } from "../commands/stairs.ts";
 import { type At, against, wallEnds } from "../commands/walls.ts";
-import { isRun, onRun, type PlacedUnit, placedUnits, unitAt } from "../derive/cabinetRuns.ts";
+import {
+  isRun,
+  onRun,
+  type PlacedUnit,
+  placedUnits,
+  roomUnder,
+  unitAt,
+} from "../derive/cabinetRuns.ts";
 import { levelGraph, wallFaces } from "../derive/levelGraph.ts";
 import { acrossRoom } from "../derive/roomSides.ts";
 import { resolveStair } from "../derive/stairs.ts";
+import { kitchenTriangle } from "../derive/triangle.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { CabinetRun, Item, Level, Wall, WallId } from "../model/types.ts";
 import { labelAt, type PlanItem } from "../plan/pick.ts";
@@ -138,6 +146,25 @@ export function selectTool(session: Session): Tool {
         ? h.level.openings[s.id]
         : undefined;
     return h && s?.kind === "opening" && o ? { ...h, id: s.id, o } : undefined;
+  };
+  /** Between sink, range and refrigerator, while their kitchen or a cabinet in it is selected. */
+  const triangleShapes = (): Shape[] => {
+    const h = here(session);
+    const s = selection.one();
+    if (!h || !s || !("level" in s) || s.level !== h.at.level || s.building !== h.at.building)
+      return [];
+    const i = s.kind === "item" ? h.level.items[s.id] : undefined;
+    const id =
+      s.kind === "room"
+        ? s.id
+        : isRun(i)
+          ? roomUnder(h.level, onRun(i, i.width / 2, i.depth / 2))?.id
+          : undefined;
+    if (!id) return [];
+    return kitchenTriangle(h.level, id).legs.flatMap(({ a, b }): Shape[] => [
+      { kind: "path", d: segment(a, b), style: "measure" },
+      lengthLabel(a, b),
+    ]);
   };
   /** The only thing selected, if it's a size rectangle on this level. */
   const chosenItem = () => {
@@ -408,8 +435,10 @@ export function selectTool(session: Session): Tool {
         const unit = isRun(i.i) ? placedUnits(i.i).find((u) => u.unit.id === session.ui.unit()) : 0;
         const around = unit && isRun(i.i) ? unitShape(i.i, unit) : [];
         const clear = i.i.type === "fixture" ? clearSpace(i.i) : [];
-        return [...clear, ...handlesOf(i.i), ...around];
+        return [...triangleShapes(), ...clear, ...handlesOf(i.i), ...around];
       }
+      const triangle = dragging() ? [] : triangleShapes();
+      if (triangle.length) return triangle;
       const d = dragging() ? drag : undefined;
       const level = d ? here(session)?.level : undefined;
       if (!d || !level?.walls[d.id]) return [];

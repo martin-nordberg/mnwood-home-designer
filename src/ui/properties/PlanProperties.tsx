@@ -36,6 +36,7 @@ import { headroom } from "../../derive/headroom.ts";
 import { inArea, levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
 import { suiteOf } from "../../derive/suites.ts";
+import { kitchenTriangle } from "../../derive/triangle.ts";
 import { formatAbout, formatArea } from "../../model/format.ts";
 import {
   DOOR_TYPES,
@@ -105,6 +106,10 @@ export function RoomProperties(props: { item: Of<"room"> }) {
   const floor = () => {
     const l = level();
     return l && roomFloor(l, props.item.id);
+  };
+  const triangle = () => {
+    const l = level();
+    return l && kitchenTriangle(l, props.item.id);
   };
   const homeStyle = () =>
     session.place().variant.buildings[props.item.building]?.cabinets ?? USUAL_STYLE;
@@ -191,6 +196,30 @@ export function RoomProperties(props: { item: Of<"room"> }) {
                   )}
                 </Show>
               </>
+            )}
+          </Show>
+          <Show when={room()?.use === "kitchen" && triangle()}>
+            {(t) => (
+              <Row
+                label="Triangle"
+                hint="Straight from front to front. A good kitchen has 4 to 9 ft on each side, and 13 to 26 ft in all"
+              >
+                <span class="prop-readonly kitchen-triangle">
+                  <For each={t().legs}>
+                    {(l) => (
+                      <span>
+                        {l.from} to {l.to}: {formatAbout(Math.round(l.length))}
+                      </span>
+                    )}
+                  </For>
+                  <Show when={t().total}>
+                    {(all) => <strong>In all: {formatAbout(Math.round(all()))}</strong>}
+                  </Show>
+                  <Show when={t().missing.length}>
+                    <span>No {t().missing.join(" or ")} yet</span>
+                  </Show>
+                </span>
+              </Row>
             )}
           </Show>
           <Row label="Ceiling" hint="Above this level's floor. Usually the same as the level's">

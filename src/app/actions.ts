@@ -115,6 +115,11 @@ const DEFS: Def[] = [
   { id: "file.save", label: "Save", shortcut: "Ctrl+S" },
   { id: "file.saveAs", label: "Save As…", shortcut: "Ctrl+Shift+S" },
   { id: "file.print", label: "Print or save plans…", shortcut: "Ctrl+P" },
+  {
+    id: "file.rooms",
+    label: "Rooms and colors…",
+    hint: "A list to print, or to save for a spreadsheet",
+  },
   { id: "file.picture", label: "Save view as PNG…" },
   { id: "edit.undo", label: "Undo", shortcut: "Ctrl+Z" },
   { id: "edit.redo", label: "Redo", shortcut: "Ctrl+Y" },
@@ -374,6 +379,9 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   bind("file.new", { run: () => session.files.newWindow() });
   bind("file.open", { run: () => void session.files.open() });
   bind("file.save", { run: () => void session.files.save() });
+  bind("file.rooms", {
+    run: () => void import("../ui/dialogs/roomList.tsx").then((m) => m.openRoomList(session)),
+  });
   bind("file.print", {
     // Loaded on demand: it's UI, and this module also runs in unit tests.
     run: () => void import("../ui/dialogs/print.tsx").then((m) => m.openPrint(session)),

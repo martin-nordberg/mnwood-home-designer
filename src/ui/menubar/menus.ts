@@ -20,6 +20,7 @@ export const MENUS: MenuDef[] = [
       "-",
       "file.print",
       "file.picture",
+      "file.rooms",
     ],
   },
   {

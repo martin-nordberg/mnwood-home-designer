@@ -459,3 +459,64 @@
   border-radius: 3px;
   background: var(--suite);
 }
+
+.kitchen-triangle {
+  display: flex;
+  flex-direction: column;
+}
+
+.kitchen-triangle span::first-letter {
+  text-transform: uppercase;
+}
+
+/* The list of rooms and colors, on screen and on paper [OUT-03]. */
+.list-preview {
+  max-height: 65vh;
+  overflow: auto;
+}
+
+.room-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.room-list th,
+.room-list td {
+  padding: 0.2rem 0.6rem 0.2rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+  text-align: left;
+  vertical-align: top;
+}
+
+.room-list .size {
+  white-space: nowrap;
+}
+
+.room-list th.area,
+.room-list td.area {
+  text-align: right;
+}
+
+.room-list .total {
+  font-weight: 600;
+}
+
+.list-page {
+  padding: 0.5in;
+  color: #000;
+  font-size: 9pt;
+}
+
+.list-page h1 {
+  margin: 0;
+  font-size: 14pt;
+}
+
+.list-page p {
+  margin: 0.05in 0 0.15in;
+}
+
+.list-page .room-list {
+  font-size: 8pt;
+}

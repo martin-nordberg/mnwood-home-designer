@@ -587,7 +587,7 @@ One structure serves routes, walking, tight spots and the traffic map: a **walk 
 - **Traffic map** [FLOW-04]: each routine adds its weight to the cells near its path. The plan shows the total as a tint, with wider bands for busier paths.
 - **Room graph** [FLOW-05]: rooms joined by openings and dividers, from §7.1. It also answers the **suite** and **public/private** questions [SUITE-04, FLOW-06], such as "can the in-law suite reach the laundry without crossing the main bedrooms?" `derive/roomGraph.ts` makes it from doors, dividers and stairs; the outdoors is one of its places. Garage doors are a way too, but windows and railings aren't. **Suites** are named in the variant, and a room is in one, shared, or in none. They're set up in one dialog with all the rooms, or room by room in the properties, and the plan tints them. A suite is hinted at only if there's another: its own entrance can lead through a porch or a garage, and a range makes a room a kitchen as well as its name does. Nothing in the model limits a building to one kitchen, entrance or laundry [SUITE-01], and areas are totaled by suite and shared space [SUITE-03].
 - **Sightlines** [FLOW-07]: the area visible from a point, through doors and cased openings.
-- **Kitchen triangle** [FLOW-08]: straight distances between sink, range and refrigerator, shown when a kitchen is selected.
+- **Kitchen triangle** [FLOW-08]: straight distances between the fronts of sink, range (or cooktop) and refrigerator, on the plan and in the room's properties while a kitchen, or a cabinet in it, is selected. Of two sinks, the one that makes the shortest way counts (`derive/triangle.ts`).
 
 `flow/grid.ts` builds the grid when it's first asked for, and only for changed levels. The sample house and garage take about 20 ms, and a route up the stairs about 50 ms, so it doesn't need the worker.
 
@@ -636,7 +636,7 @@ Things that are actually **broken** (an opening off the end of its wall, a roof 
 - **Pages** are SVG in paper inches, built from the plan primitives, with a small title line, scale bar and north arrow [OUT-01]. Elevation lines join them in the print sets of OUT-05. Scales: 1/8″, 3/16″, 1/4″, 3/8″, 1/2″ and 1″ = 1′, the largest of these that fits (the usual choice), or filling the page. The paper turns by itself if the drawing fits better that way. The tracing image isn't printed.
 - A print window sets the paper with CSS `@page`, and the system's dialog does the rest [OUT-06]. Chrome's own **Save as PDF** should follow the page's size, whereas the Windows PDF printer may offer only its own list of papers. This needs checking with 24″ × 36″ on your machine in Phase 0, because the answer decides which one Help recommends.
 - **PNG of a drawing**: the page SVG drawn onto a canvas at 150 or 300 dpi. Line widths are scaled with it, because the drawing's lines don't grow with their SVG. **PNG of a view**: drawn at about twice its size on screen, on white, without the grid and highlights [OUT-02].
-- **Room list** [OUT-03]: rooms, areas, suites and paint colors, to print or save as CSV.
+- **Room list** [OUT-03]: rooms, sizes, areas, suites and what walls, ceiling, trim and floor are painted, and then each paint color with where it's used, under the active schemes. It's shown first, and then printed on letter paper, sideways, or saved as CSV (`outputs/roomList.ts`).
 
 ---
 
