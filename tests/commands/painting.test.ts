@@ -13,6 +13,7 @@ import {
 } from "../../src/app/painting.ts";
 import { copyItems, pasteClip, placeClip } from "../../src/commands/clip.ts";
 import { paint } from "../../src/commands/finishes.ts";
+import { addScheme, deleteScheme, renameScheme, useScheme } from "../../src/commands/schemes.ts";
 import { besideLevel } from "../../src/derive/beside.ts";
 import { lookOf, type Surface, surfaceColor } from "../../src/derive/finishes.ts";
 import { levelPieces } from "../../src/derive/pieces.ts";
@@ -291,5 +292,73 @@ describe("palettes [COLOR-02]", () => {
     expect(bad.ok || bad.message).toMatch(/isn't JSON/);
     const c = { number: "SW 7008", name: "Alabaster", hex: "#EDEAE0" };
     expect(paintColor("Sherwin-Williams", c).id).toBe("sherwin-williams-sw-7008");
+  });
+});
+
+describe("color schemes [COLOR-09, COLOR-10]", () => {
+  test("switching changes every surface of a role, and rooms keep their own paint", () => {
+    const p = painted();
+    const { store } = p.session;
+    const side = "interior" as const;
+    const kitchen = p.room("Kitchen");
+    p.click(
+      p.find((s) => s.role === "wall" && s.room === kitchen),
+      RED,
+    );
+    store.dispatch(addScheme, { side, id: "two", name: "Two" });
+    store.dispatch(paint, { targets: [{ kind: "role", role: "wall" }], ...paintBrush(BLUE) });
+    flush();
+    const reds = p.count(RED.hex);
+    expect(p.count(BLUE.hex)).toBeGreaterThan(reds);
+    const before = p.surfaces().map((x) => x.piece);
+    store.dispatch(useScheme, { side, id: "first" });
+    flush();
+    expect(p.count(BLUE.hex)).toBe(0);
+    expect(p.count(RED.hex)).toBe(reds);
+    // No piece is made anew for it.
+    expect(p.surfaces().every((x, i) => x.piece === before[i])).toBe(true);
+    // Pointing at a scheme shows it without a change.
+    const tried = lookOf(p.variant(), store.current().colors, { side, id: "two" });
+    expect(tried.finishes.wall).toEqual({ kind: "paint", color: BLUE.id });
+    expect(p.variant().schemes.interior.active).toBe("first");
+  });
+
+  test("an accent wall follows the scheme", () => {
+    const p = painted();
+    const { store, painter, ui } = p.session;
+    ui.setBrush({ finish: { kind: "role", role: "accent" } });
+    flush();
+    painter.click(
+      p.find((s) => s.role === "wall"),
+      "surface",
+    );
+    store.dispatch(paint, { targets: [{ kind: "role", role: "accent" }], ...paintBrush(BLUE) });
+    flush();
+    expect(p.count(BLUE.hex)).toBe(p.surfaces().filter(({ s }) => s.mine).length);
+    expect(p.count(BLUE.hex)).toBeGreaterThan(0);
+  });
+
+  test("new walls take the scheme's colors, and the last scheme can't be deleted", () => {
+    const d = drive();
+    const { store } = d.session;
+    store.dispatch(paint, { targets: [{ kind: "role", role: "siding" }], ...paintBrush(RED) });
+    d.use("room");
+    d.drag([0, 0], [12, 10]);
+    const v = Object.values(store.current().variants)[0] as Variant;
+    const look = lookOf(v, store.current().colors);
+    const siding = levelPieces(d.level()).flatMap((p) =>
+      p.surfaces.filter((s) => s.role === "siding"),
+    );
+    expect(siding.length).toBeGreaterThan(3);
+    for (const s of siding) expect(surfaceColor(s, look)).toBe(RED.hex);
+    const side = "exterior" as const;
+    expect(store.dispatch(deleteScheme, { side, id: "first" }).ok).toBe(false);
+    store.dispatch(addScheme, { side, id: "b", name: "B" });
+    store.dispatch(renameScheme, { side, id: "b", name: " Dark " });
+    expect(store.dispatch(renameScheme, { side, id: "b", name: " " }).ok).toBe(false);
+    store.dispatch(deleteScheme, { side, id: "first" });
+    const left = (Object.values(store.current().variants)[0] as Variant).schemes.exterior;
+    expect(left).toMatchObject({ order: ["b"], active: "b", schemes: { b: { name: "Dark" } } });
+    expect(Object.keys(store.current().colors)).toEqual([RED.id]);
   });
 });

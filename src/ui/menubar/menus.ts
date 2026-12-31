@@ -127,7 +127,14 @@ export const MENUS: MenuDef[] = [
   },
   {
     label: "Tools",
-    items: ["tool.paint", "tools.palettes", "tool.measure", "tool.section", "tool.walk"],
+    items: [
+      "tool.paint",
+      "tools.schemes",
+      "tools.palettes",
+      "tool.measure",
+      "tool.section",
+      "tool.walk",
+    ],
   },
   { label: "Help", items: ["help.shortcuts", "help.expressKeys", "-", "help.about"] },
 ];

@@ -5,7 +5,16 @@
  */
 
 import { ROLES } from "../data/looks.ts";
-import type { ColorId, Finish, Finishes, PaintColor, Role, Room, Variant } from "../model/types.ts";
+import type {
+  ColorId,
+  Finish,
+  Finishes,
+  PaintColor,
+  Role,
+  Room,
+  SchemeSet,
+  Variant,
+} from "../model/types.ts";
 
 /** One thing's own surface: where a finish just for it is kept. */
 export interface Own {
@@ -54,12 +63,20 @@ export interface Look {
   colors: Record<ColorId, PaintColor>;
 }
 
-export function lookOf(v: Variant, colors: Record<ColorId, PaintColor>): Look {
+export interface SchemeTrial {
+  side: keyof Variant["schemes"];
+  id: string;
+}
+
+/** With another scheme than the active one, if it's being tried out. */
+export function lookOf(v: Variant, colors: Record<ColorId, PaintColor>, trial?: SchemeTrial): Look {
   const { interior, exterior } = v.schemes;
+  const from = (side: SchemeTrial["side"], { schemes, active }: SchemeSet) =>
+    schemes[trial?.side === side ? trial.id : active]?.finishes;
   return {
     finishes: {
-      ...interior.schemes[interior.active]?.finishes,
-      ...exterior.schemes[exterior.active]?.finishes,
+      ...from("interior", interior),
+      ...from("exterior", exterior),
     },
     colors,
   };

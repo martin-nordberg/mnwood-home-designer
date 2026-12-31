@@ -319,3 +319,24 @@ textarea.prop-text {
   gap: 0.3rem;
   margin: 0.4rem 0;
 }
+.scheme-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.2rem 0 0.4rem;
+}
+.scheme-list .paint-name {
+  flex: 1;
+}
+.scheme-colors {
+  display: flex;
+}
+.scheme-colors i {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.scheme-buttons {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}

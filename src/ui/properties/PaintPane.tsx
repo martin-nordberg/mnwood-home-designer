@@ -8,6 +8,7 @@ import { colorOf, lookOf } from "../../derive/finishes.ts";
 import type { Finish } from "../../model/types.ts";
 import { Choice, Row, Section } from "./fields.tsx";
 import { PaintPicker } from "./PaintPicker.tsx";
+import { SchemePane } from "./SchemePane.tsx";
 
 const REACH: { value: Reach; label: string }[] = [
   { value: "auto", label: "The room, or all trim" },
@@ -35,55 +36,59 @@ export function PaintPane() {
     return f?.kind === "role" && f.role === "accent";
   };
   return (
-    <Section title="Paint">
-      <Row label="With">
-        <Show when={ui.brush()} fallback={<span class="prop-sub">Choose a color below</span>}>
-          <Show when={finish()}>
-            {(f) => <span class="swatch" style={{ background: colorOf(f(), look()) ?? "" }} />}
+    <>
+      <Section title="Paint">
+        <Row label="With">
+          <Show when={ui.brush()} fallback={<span class="prop-sub">Choose a color below</span>}>
+            <Show when={finish()}>
+              {(f) => <span class="swatch" style={{ background: colorOf(f(), look()) ?? "" }} />}
+            </Show>
+            <span class="paint-name">{finishName(finish(), colors())}</span>
           </Show>
-          <span class="paint-name">{finishName(finish(), colors())}</span>
-        </Show>
-      </Row>
-      <Row
-        label="Paints"
-        hint="Ctrl paints only the surface you click. Shift paints everywhere, or trim only in the room"
-      >
-        <Choice
+        </Row>
+        <Row
           label="Paints"
-          value={ui.reach()}
-          options={REACH}
-          onChange={(r) => ui.setReach(r)}
-        />
-      </Row>
-      <div class="role-list">
-        <button
-          type="button"
-          class={["paint-current", { chosen: isAccent() }]}
-          title="The scheme's accent color: it changes with the scheme"
-          onClick={() => ui.setBrush({ finish: ACCENT })}
+          hint="Ctrl paints only the surface you click. Shift paints everywhere, or trim only in the room"
         >
-          <span class="swatch" style={{ background: colorOf(ACCENT, look()) ?? "" }} />
-          <span class="paint-name">{ROLES.accent.name}</span>
-        </button>
-        <button
-          type="button"
-          class={["paint-current", { chosen: !!ui.brush() && !finish() }]}
-          title="Takes paint off: back to the room's color, or the scheme's"
-          onClick={() => ui.setBrush({})}
-        >
-          <span class="paint-name">Take paint off</span>
-        </button>
-        <button
-          type="button"
-          class={["paint-current", { chosen: ui.sampling() }]}
-          title="Click something in the house to paint with its color"
-          aria-pressed={ui.sampling() ? "true" : "false"}
-          onClick={() => ui.setSampling(!ui.sampling())}
-        >
-          <span class="paint-name">Pick up a color</span>
-        </button>
-      </div>
-      <PaintPicker current={current()} onPick={(c) => ui.setBrush(paintBrush(c))} />
-    </Section>
+          <Choice
+            label="Paints"
+            value={ui.reach()}
+            options={REACH}
+            onChange={(r) => ui.setReach(r)}
+          />
+        </Row>
+        <div class="role-list">
+          <button
+            type="button"
+            class={["paint-current", { chosen: isAccent() }]}
+            title="The scheme's accent color: it changes with the scheme"
+            onClick={() => ui.setBrush({ finish: ACCENT })}
+          >
+            <span class="swatch" style={{ background: colorOf(ACCENT, look()) ?? "" }} />
+            <span class="paint-name">{ROLES.accent.name}</span>
+          </button>
+          <button
+            type="button"
+            class={["paint-current", { chosen: !!ui.brush() && !finish() }]}
+            title="Takes paint off: back to the room's color, or the scheme's"
+            onClick={() => ui.setBrush({})}
+          >
+            <span class="paint-name">Take paint off</span>
+          </button>
+          <button
+            type="button"
+            class={["paint-current", { chosen: ui.sampling() }]}
+            title="Click something in the house to paint with its color"
+            aria-pressed={ui.sampling() ? "true" : "false"}
+            onClick={() => ui.setSampling(!ui.sampling())}
+          >
+            <span class="paint-name">Pick up a color</span>
+          </button>
+        </div>
+        <PaintPicker current={current()} onPick={(c) => ui.setBrush(paintBrush(c))} />
+      </Section>
+      <SchemePane side="interior" />
+      <SchemePane side="exterior" />
+    </>
   );
 }

@@ -73,3 +73,29 @@ test("a room's colors in its properties, and palettes of one's own [COLOR-02, CO
     page.getByRole("dialog", { name: "Paint palettes" }).getByRole("listbox", { name: "Palettes" }),
   ).toContainText("New palette");
 });
+
+test("two schemes to switch between, seen by pointing at them [COLOR-09]", async ({ page }) => {
+  await openPlan(page, "&demo=house");
+  await page.getByRole("menuitem", { name: "Tools" }).click();
+  await page.getByRole("menuitem", { name: "Color schemes…" }).click();
+  await settled(page);
+  const pane = page.getByLabel("Properties", { exact: true });
+  const outside = pane.locator("section", { hasText: "Outdoor colors" });
+  await outside.getByRole("button", { name: "New scheme" }).click();
+  await outside.getByRole("button", { name: "Siding: Usual color" }).click();
+  await outside.getByRole("button", { name: "Barn red" }).click();
+  await expect(outside.getByRole("button", { name: "Siding: Barn red" })).toBeVisible();
+  const siding = () =>
+    // biome-ignore lint/suspicious/noExplicitAny: test hook
+    page.evaluate(() => (window as any).__mnhd.house.look.finishes.siding?.color);
+  await expect.poll(siding).toBe("basic-colors-barn-red");
+  const first = outside.getByRole("button", { name: "Scheme 1" });
+  await first.hover();
+  await expect.poll(siding).toBeUndefined();
+  await page.mouse.move(5, 300);
+  await expect.poll(siding).toBe("basic-colors-barn-red");
+  await first.click();
+  await page.mouse.move(5, 300);
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(siding).toBeUndefined();
+});

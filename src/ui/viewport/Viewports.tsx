@@ -17,6 +17,7 @@ import type { ContextItem } from "../../app/ui.ts";
 import { EYE, type WalkKey } from "../../app/walker.ts";
 import { isWindow } from "../../data/openings.ts";
 import { sideRight } from "../../derive/dimensions.ts";
+import { lookOf } from "../../derive/finishes.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
 import { intoSection } from "../../derive/section.ts";
 import type { P2 } from "../../derive/wallGraph.ts";
@@ -847,6 +848,16 @@ export function Viewports() {
       l?.house.showLevels((b, x) => shown.has(`${b}/${x}`));
       l?.house.sync(at.variant, colors);
       l?.r.setTurn(((at.building?.place.angle ?? 0) * Math.PI) / 180);
+      l?.r.requestRender();
+    },
+  );
+  createEffect(
+    () => ({
+      live: live(),
+      look: lookOf(place().variant, session.store.model().colors, ui.schemeTrial()),
+    }),
+    ({ live: l, look }) => {
+      l?.house.setLook(look);
       l?.r.requestRender();
     },
   );

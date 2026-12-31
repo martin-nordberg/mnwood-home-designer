@@ -234,6 +234,11 @@ const DEFS: Def[] = [
   { id: "variant.delete", label: "Delete variant" },
   ...TOOLS.map(([tool, label, shortcut, hint]) => ({ id: `tool.${tool}`, label, shortcut, hint })),
   {
+    id: "tools.schemes",
+    label: "Color schemes…",
+    hint: "Colors by role, indoors and outdoors, to switch between",
+  },
+  {
     id: "tools.palettes",
     label: "Paint palettes…",
     hint: "Your own colors, and those that come with the program",
@@ -336,7 +341,7 @@ export function createActions(session: Session): ActionRegistry {
   return registry;
 }
 
-function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
+function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   const { store, prefs, ui, selection, place, dialogs } = session;
   const report = (r: { ok: boolean; error?: string }) => {
     if (r.error) ui.notify(r.error, "error");
@@ -509,6 +514,7 @@ function bindBuiltIns(session: Session, { bind }: ActionRegistry): void {
       ),
   });
 
+  bind("tools.schemes", { run: () => ui.tool() !== "paint" && get("tool.paint").run() });
   bind("tools.palettes", {
     run: () =>
       void import("../ui/dialogs/palettes.tsx").then(({ PaletteManager }) =>

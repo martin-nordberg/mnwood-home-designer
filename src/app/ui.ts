@@ -6,6 +6,7 @@
 
 import { type Accessor, createSignal } from "solid-js";
 import type { PaintTarget } from "../commands/finishes.ts";
+import type { SchemeTrial } from "../derive/finishes.ts";
 import type { RoofStyle } from "../geometry/roofs/roof.ts";
 import type {
   BuildingId,
@@ -198,6 +199,9 @@ export interface UiState {
   /** The next click takes up a color instead. */
   sampling: Accessor<boolean>;
   setSampling(on: boolean): void;
+  /** A scheme shown while it's pointed at [COLOR-09]. */
+  schemeTrial: Accessor<SchemeTrial | undefined>;
+  setSchemeTrial(t: SchemeTrial | undefined): void;
   /** What a click would paint. */
   paintTarget: Accessor<PaintTarget | undefined>;
   setPaintTarget(t: PaintTarget | undefined): void;
@@ -263,6 +267,7 @@ export function createUiState(): UiState {
   const [brush, setBrush] = createSignal<Brush | undefined>(undefined);
   const [reach, setReach] = createSignal<Reach>("auto");
   const [sampling, setSampling] = createSignal(false);
+  const [schemeTrial, setSchemeTrial] = createSignal<SchemeTrial | undefined>(undefined);
   const [paintTarget, setPaintTarget] = createSignal<PaintTarget | undefined>(undefined);
   const [underlay, setUnderlay] = createSignal<Underlay>("none");
   let nextNotice = 1;
@@ -307,6 +312,8 @@ export function createUiState(): UiState {
     setReach: (r) => setReach(r),
     sampling,
     setSampling: (on) => setSampling(on),
+    schemeTrial,
+    setSchemeTrial: (t) => setSchemeTrial(() => t),
     paintTarget,
     setPaintTarget: (t) => setPaintTarget(() => t),
     viewRequests: createEmitter<ViewRequest>(),
