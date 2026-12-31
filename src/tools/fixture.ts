@@ -5,14 +5,33 @@ import type { Session } from "../app/session.ts";
 import { addItem } from "../commands/items.ts";
 import { FIXTURES } from "../data/fixtures.ts";
 import { roomUnder } from "../derive/cabinetRuns.ts";
-import { againstFaces, backToWall, facesOf } from "../derive/items.ts";
+import { againstFaces, backToWall, facesOf, itemAxes, itemCorners } from "../derive/items.ts";
+import type { P2 } from "../derive/wallGraph.ts";
+import { groundOf } from "../flow/grid.ts";
 import { newId } from "../model/ids.ts";
 import type { Fixture, Level } from "../model/types.ts";
 import { fixturePaths } from "../plan/fixtureShapes.ts";
 import { itemSize } from "../plan/labels.ts";
+import { pathData } from "../plan/primitives.ts";
 import { roundTo } from "../plan/snap.ts";
 import { here, run } from "./shared.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
+
+/** The free space that's usual in front of it. */
+export function clearSpace(f: Fixture): Shape[] {
+  const { clear } = FIXTURES[f.kind];
+  if (!clear) return [];
+  const { v } = itemAxes(f);
+  const [a, b] = itemCorners(f) as [P2, P2];
+  const out = (p: P2): P2 => [p[0] - v[0] * clear, p[1] - v[1] * clear];
+  const ops = [
+    ["M", ...a],
+    ["L", ...out(a)],
+    ["L", ...out(b)],
+    ["L", ...b],
+  ] as const;
+  return [{ kind: "path", d: pathData(ops), style: "measure" }];
+}
 
 export function fixtureTool(session: Session): Tool {
   const [ghost, setGhost] = createSignal<Fixture | undefined>(undefined, { ownedWrite: true });
@@ -26,7 +45,11 @@ export function fixtureTool(session: Session): Tool {
   const usual = (level: Level, p: ToolPointer): Fixture => {
     const kind = session.ui.drawing().fixture;
     const { name, width, depth, height, z = 0, toCeiling } = FIXTURES[kind];
-    const room = toCeiling ? roomUnder(level, p.p)?.room : undefined;
+    const room = roomUnder(level, p.p)?.room;
+    // Outdoors it stands on the ground.
+    const { building, levelId, variant } = session.place();
+    const out = !room && !!building && building.firstFloor === levelId;
+    const ground = out ? groundOf(variant) - building.place.floorZ : 0;
     return {
       type: "fixture",
       kind,
@@ -37,7 +60,7 @@ export function fixtureTool(session: Session): Tool {
       width,
       depth,
       height: toCeiling ? (room?.ceiling ?? level.ceiling) : height,
-      z,
+      z: z + ground,
     };
   };
   const look = (p: ToolPointer) => {
@@ -84,6 +107,7 @@ export function fixtureTool(session: Session): Tool {
       return [
         { kind: "path", d: edge, style: "ghost" },
         ...(lines ? [{ kind: "path", d: lines, style: "outline" } as const] : []),
+        ...clearSpace(f),
         { kind: "label", at: [f.x, f.y], text: itemSize(f) },
       ];
     },

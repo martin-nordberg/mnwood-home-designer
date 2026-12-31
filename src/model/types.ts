@@ -500,7 +500,25 @@ export interface SavedCabinet {
   unit: Omit<CabinetUnit, "id" | "pinned">;
 }
 
-export const FIXTURE_KINDS = ["fireplace", "mantel", "woodStove"] as const;
+export const FIXTURE_KINDS = [
+  "toilet",
+  "tub",
+  "freeTub",
+  "shower",
+  "cornerShower",
+  "pedestalSink",
+  "utilitySink",
+  "waterHeater",
+  "tankless",
+  "furnace",
+  "airHandler",
+  "outdoorUnit",
+  "softener",
+  "panel",
+  "fireplace",
+  "mantel",
+  "woodStove",
+] as const;
 export type FixtureKind = (typeof FIXTURE_KINDS)[number];
 
 /** What stands in a room and stays with the house [FIX-03, FIX-06, FIX-09]. */

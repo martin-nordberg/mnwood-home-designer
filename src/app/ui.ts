@@ -251,7 +251,7 @@ export function createUiState(): UiState {
     window: "doubleHung",
     size: "king-bed",
     cabinet: "base",
-    fixture: "fireplace",
+    fixture: "toilet",
     stair: "straight",
     turn: "left",
     roof: "gable",

@@ -490,7 +490,7 @@ Steps = floor-to-floor height ÷ 7 3/4″, rounded up, which gives the exact ste
 
 ### 9.6 Fixtures, equipment and size rectangles
 
-Each kind has a data entry with its usual size (`data/fixtures.ts`) and a small generator (`derive/fixtureParts.ts`) that gives its parts in 3-D and its symbol in the plan at any size [FIX-03, FIX-05, FIX-06, FIX-09]. The fixture tool (**V**) puts its back to the wall. Kitchen and laundry appliances [FIX-04] are cabinet units, so a counter goes on over a dishwasher and a run makes room for a range; by themselves they're a run of one. Bookcases, window seats, closets and islands are kinds of cabinet runs, with fronts of their own. Size rectangles exist only in the plan and the walk grid [FIX-07].
+Each kind has a data entry with its usual size (`data/fixtures.ts`) and a small generator (`derive/fixtureParts.ts`) that gives its parts in 3-D and its symbol in the plan at any size [FIX-03, FIX-05, FIX-06, FIX-09]. The fixture tool (**V**) puts its back to the wall, and dashes the free space that's usual in front of it. Outside of rooms it stands on the ground. Kitchen and laundry appliances [FIX-04] are cabinet units, so a counter goes on over a dishwasher and a run makes room for a range; by themselves they're a run of one. Bookcases, window seats, closets and islands are kinds of cabinet runs, with fronts of their own. Size rectangles exist only in the plan and the walk grid [FIX-07].
 
 ### 9.7 Ground
 

@@ -26,6 +26,7 @@ import { roundTo, stepFor } from "../plan/snap.ts";
 import { onTracing } from "../plan/tracing.ts";
 import { dividerHandles, dragDivider, resizeRun } from "./cabinet.ts";
 import { moveDim, moveLabel, moveManual, moveNote, moveTracing } from "./dimDrag.ts";
+import { clearSpace } from "./fixture.ts";
 import { itemHandles, moveItem, resizeItem } from "./furniture.ts";
 import { gapShapes } from "./opening.ts";
 import {
@@ -406,7 +407,8 @@ export function selectTool(session: Session): Tool {
       if (i && !dragging()) {
         const unit = isRun(i.i) ? placedUnits(i.i).find((u) => u.unit.id === session.ui.unit()) : 0;
         const around = unit && isRun(i.i) ? unitShape(i.i, unit) : [];
-        return [...handlesOf(i.i), ...around];
+        const clear = i.i.type === "fixture" ? clearSpace(i.i) : [];
+        return [...clear, ...handlesOf(i.i), ...around];
       }
       const d = dragging() ? drag : undefined;
       const level = d ? here(session)?.level : undefined;

@@ -5,6 +5,7 @@ import { FIXTURES } from "../../src/data/fixtures.ts";
 import { fixtureLook } from "../../src/derive/fixtureParts.ts";
 import { itemCorners } from "../../src/derive/items.ts";
 import { levelPieces } from "../../src/derive/pieces.ts";
+import { groundOf } from "../../src/flow/grid.ts";
 import { createManifoldKernel } from "../../src/geometry/kernel/manifold.ts";
 import { buildSolid } from "../../src/geometry/solids.ts";
 import type { CabinetRun, Fixture, FixtureKind } from "../../src/model/types.ts";
@@ -41,6 +42,23 @@ describe("the fixture tool [FIX-03, FIX-06, FIX-09]", () => {
     expect(d.items()).toHaveLength(0);
   });
 
+  test("it shows the free space in front, and stands on the ground outdoors", () => {
+    const d = room();
+    const dashed = d.shapes;
+    d.session.ui.setDrawing({ fixture: "toilet" });
+    d.hover([7, 9]);
+    expect(dashed().filter((s) => s.kind === "path" && s.style === "measure")).toHaveLength(1);
+    d.click([7, 9]);
+    expect(d.items()[0]).toMatchObject({ kind: "toilet", angle: 0, z: 0 });
+    d.session.ui.setDrawing({ fixture: "outdoorUnit" });
+    d.hover([20, 5]);
+    d.click([20, 5]);
+    const { building, variant } = d.session.place();
+    const ground = groundOf(variant) - (building?.place.floorZ ?? 0);
+    expect(ground).toBeLessThan(0);
+    expect(d.items()[1]?.z).toBe(ground);
+  });
+
   test("the baseboard stops beside it", () => {
     const d = room();
     const base = () =>
@@ -72,7 +90,8 @@ test("every fixture stays within its size, but for what hangs over", () => {
         expect(x).toBeLessThan(w + 4);
         // Nothing goes into the wall behind it.
         expect(y).toBeLessThan(d + 0.01);
-        expect(z).toBeGreaterThan(-0.01);
+        // Only what hangs on a wall has pipes under it.
+        expect(z).toBeGreaterThan(f.z ? -12 : -0.01);
       }
     }
   }
