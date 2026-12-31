@@ -4,7 +4,7 @@ import { WALL_DEFAULTS } from "../data/defaults.ts";
 import { floorRole } from "../data/looks.ts";
 import { BASES, CROWNS, type Outline, TRIM_DEFAULT } from "../data/profiles.ts";
 import type { Sweep } from "../geometry/sweep.ts";
-import type { Level, Room, TrimChoice, TrimPart, Wall } from "../model/types.ts";
+import type { Level, Room, TrimChoice, TrimPart, Wall, WallId } from "../model/types.ts";
 import type { Beside } from "./beside.ts";
 import { ceilingHeight } from "./ceilings.ts";
 import { surface } from "./finishes.ts";
@@ -60,7 +60,7 @@ export function stretches(
   opts: {
     /** Heights over the level's floor that must be free. */
     z: readonly [number, number];
-    wall: (w: Wall) => boolean;
+    wall: (w: Wall, id: WallId) => boolean;
     /** How far to stay away from the hole of an opening; undefined if it isn't in the way. */
     clear: Reach;
     obstacles?: readonly Obstacle[];
@@ -82,7 +82,8 @@ export function stretches(
       let free: Stretch[] = [];
       for (const { s, face } of sides) {
         const wall = level.walls[s.wall];
-        if (!wall || !opts.wall(wall) || face.some((p) => Math.abs(off(p)) > 0.05)) continue;
+        if (!wall || !opts.wall(wall, s.wall) || face.some((p) => Math.abs(off(p)) > 0.05))
+          continue;
         const [x, y] = face.map(along).sort((p, q) => p - q) as [number, number];
         const [from, to] = [Math.max(0, x), Math.min(length, y)];
         if (to - from > 0.05) free.push({ a, u, from, to, wall: s.wall });
@@ -93,7 +94,7 @@ export function stretches(
           [a, b].every((p) => s.polygon.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.05)),
         );
         const wall = near && level.walls[near.s.wall];
-        if (near && wall && opts.wall(wall))
+        if (near && wall && opts.wall(wall, near.s.wall))
           free = [{ a, u, from: 0, to: length, wall: near.s.wall }];
       }
       const cuts: P2[] = [];
@@ -192,7 +193,7 @@ export function paths(loops: readonly Stretch[][]): { points: P2[]; closed: bool
 }
 
 const full = (w: Wall) => w.kind === "exterior" || w.kind === "interior";
-const solid = (w: Wall) => full(w) || w.kind === "half";
+export const solidWall = (w: Wall) => full(w) || w.kind === "half";
 
 /** What stands on a level's floor and holds up trim. */
 export function obstaclesOf(level: Level, beside: Beside): Obstacle[] {
@@ -210,6 +211,28 @@ export function obstaclesOf(level: Level, beside: Beside): Obstacle[] {
   ];
 }
 
+/** Collects sweeps along the edges of a room, from its lower left corner. */
+export function sweeper(area: RoomArea) {
+  const origin: P2 = [
+    Math.min(...area.polygon.map((p) => p[0])),
+    Math.min(...area.polygon.map((p) => p[1])),
+  ];
+  const sweeps: Sweep[] = [];
+  return {
+    origin,
+    sweeps,
+    run(outline: Outline, up: number, loops: readonly Stretch[][], slot = 0) {
+      for (const { points, closed } of paths(loops))
+        sweeps.push({
+          profile: outline.map(([x, z]) => [r3(x), r3(z + up)]),
+          path: points.map(([x, y]) => [r3(x - origin[0]), r3(y - origin[1])]),
+          closed,
+          slot,
+        });
+    },
+  };
+}
+
 export function* trimPieces(level: Level, beside: Beside): Generator<Piece> {
   const obstacles = obstaclesOf(level, beside);
   for (const [i, area] of levelGraph(level).rooms.entries()) {
@@ -218,25 +241,12 @@ export function* trimPieces(level: Level, beside: Beside): Generator<Piece> {
     const floor = room?.floorOffset ?? 0;
     const high = ceilingHeight(level, room, area, beside);
     const casing = trimOf("casing", room, beside.trim)?.size ?? 0;
-    const origin: P2 = [
-      Math.min(...area.polygon.map((p) => p[0])),
-      Math.min(...area.polygon.map((p) => p[1])),
-    ];
-    const sweeps: Sweep[] = [];
-    const run = (outline: Outline, up: number, loops: readonly Stretch[][]) => {
-      for (const { points, closed } of paths(loops))
-        sweeps.push({
-          profile: outline.map(([x, z]) => [r3(x), r3(z + up)]),
-          path: points.map(([x, y]) => [r3(x - origin[0]), r3(y - origin[1])]),
-          closed,
-          slot: 0,
-        });
-    };
+    const { origin, sweeps, run } = sweeper(area);
     const base = trimOf("base", room, beside.trim);
     if (base && !room?.openToBelow) {
       const z = [floor, floor + base.size] as const;
       const clear: Reach = ({ sill }) => (sill < z[1] ? casing : undefined);
-      const loops = stretches(level, area, { z, wall: solid, clear, obstacles });
+      const loops = stretches(level, area, { z, wall: solidWall, clear, obstacles });
       run((BASES[base.profile] ?? BASES.flat)?.outline(base.size) ?? [], floor, loops);
     }
     const crown = trimOf("crown", room, beside.trim);

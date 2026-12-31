@@ -34,6 +34,7 @@ import {
 } from "./roofPieces.ts";
 import type { RoofPlan } from "./roofs.ts";
 import { guardPieces, stairPieces } from "./stairPieces.ts";
+import { treatmentPieces } from "./treatments.ts";
 import { trimOf, trimPieces } from "./trim.ts";
 import { unitOf, unitSpec } from "./units.ts";
 import { inPolygon, type P2, type RoomArea, type Segment } from "./wallGraph.ts";
@@ -70,6 +71,7 @@ const remembered = remember((level: Level, beside: Beside): readonly Piece[] => 
   ...openings(level, beside),
   ...ceilings(level, beside),
   ...trimPieces(level, beside),
+  ...treatmentPieces(level, beside),
   ...(beside.stairs ?? []).flatMap((s) => [...stairPieces(s, level)]),
   ...(beside.roofs ?? []).flatMap((r) => [
     ...roofPieces(r),
@@ -91,6 +93,8 @@ export const levelPieces = (level: Level, beside: Beside = {}) => remembered(lev
 
 const LAP = 0.03;
 const CLEAR = 0.1;
+/** How far what's upstairs stays off the ceiling below. */
+const LIFT = 0.6;
 
 /** To a thousandth of an inch, so that equal pieces have equal keys. */
 export const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
@@ -168,7 +172,7 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
       (i) => roomOf(level, graph.rooms[i])?.room.floorOffset ?? 0,
     );
     // Off the ceiling below, where its foot would show through.
-    const lift = beside.below && s.leftRoom >= 0 && s.rightRoom >= 0 ? 0.6 : 0;
+    const lift = beside.below && s.leftRoom >= 0 && s.rightRoom >= 0 ? LIFT : 0;
     const low = -level.floorThickness + Math.min(0, ...offsets) + lift;
     const holes = Object.values(level.openings).flatMap((o) => {
       const [x0, x1] = [o.at - o.width / 2 - s.start, o.at + o.width / 2 - s.start];
@@ -620,7 +624,7 @@ function* floors(level: Level, beside: Beside): Generator<Piece> {
       Math.max(...area.polygon.map((p) => p[0])),
       Math.max(...area.polygon.map((p) => p[1])),
     ];
-    const bottom = r3(low - z - level.floorThickness);
+    const bottom = r3(low - z - level.floorThickness + (beside.below ? LIFT : 0));
     const cuts = wells
       .flatMap((s) => s.well.map(ring))
       .filter((o) => overlap(o, x1 - x0, y1 - y0))

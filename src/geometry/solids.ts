@@ -3,6 +3,7 @@
  * its text is the key it's cached by, and pieces that look the same share one mesh.
  */
 
+import { type Board, boardsMesh } from "./boards.ts";
 import { withArena } from "./kernel/arena.ts";
 import type { Kernel, MeshData, Vec2, Vec3 } from "./kernel/interface.ts";
 import { belowRoof } from "./roofs/mesh.ts";
@@ -92,6 +93,7 @@ export interface SolidSpec {
   ceiling?: CeilingSpec;
   /** Trim along the edges of a room. */
   sweeps?: Sweep[];
+  boards?: Board[];
   roof?: RoofSolid;
   /** The lines to draw, instead of one at every edge: closed loops of points. */
   loops?: Vec3[][];
@@ -120,6 +122,7 @@ export function buildSolid(k: Kernel, spec: SolidSpec): SolidMesh {
   });
   if (spec.roof) parts.push(roof(k, spec.roof));
   if (spec.ceiling) parts.push(ceiling(k, spec.ceiling));
+  if (spec.boards) parts.push(boardsMesh(spec.boards));
   if (spec.sweeps) parts.push(...spec.sweeps.map(sweepMesh));
   const joined = <A extends Float32Array | Uint8Array>(
     make: new (n: number) => A,

@@ -70,6 +70,7 @@ export const INTERIOR_ROLES = [
   "cabinet",
   "island",
   "counter",
+  "tile",
 ] as const;
 export const EXTERIOR_ROLES = [
   "siding",
@@ -199,6 +200,22 @@ export interface TrimChoice {
   size: number;
 }
 export type TrimSet = Partial<Record<TrimPart, TrimChoice>>;
+
+export const WALL_TREATMENT_KINDS = [
+  "chair",
+  "wainscot",
+  "shaker",
+  "board",
+  "bead",
+  "tile",
+  "picture",
+] as const;
+export type WallTreatmentKind = (typeof WALL_TREATMENT_KINDS)[number];
+/** What walls have on them, up to a height [TRIM-04]. */
+export interface WallTreatment {
+  kind: WallTreatmentKind | "none";
+  height: number;
+}
 
 export interface Building {
   name: string;
@@ -436,6 +453,8 @@ export interface Wall {
    * outside, and with a slash and a room's ID for the part in that room.
    */
   finishes?: Record<string, Finish>;
+  /** On its side in a room, instead of the room's [TRIM-04]. */
+  treatments?: Record<RoomId, WallTreatment>;
 }
 
 export const DOOR_TYPES = [
@@ -542,4 +561,6 @@ export interface Room {
   finishes?: Finishes;
   /** Instead of the home's [TRIM-01]. */
   trim?: TrimSet;
+  /** On all its walls that don't say otherwise [TRIM-04]. */
+  treatment?: WallTreatment;
 }

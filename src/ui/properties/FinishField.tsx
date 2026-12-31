@@ -7,9 +7,12 @@ import { paint } from "../../commands/finishes.ts";
 import { floorRole, ROLES } from "../../data/looks.ts";
 import { groupOf } from "../../data/materials.ts";
 import { colorOf, lookOf, surfaceColor } from "../../derive/finishes.ts";
-import type { Finish, Role, Room } from "../../model/types.ts";
+import { levelGraph } from "../../derive/levelGraph.ts";
+import { roomOf } from "../../derive/pieces.ts";
+import type { Finish, Level, Role, Room, Wall } from "../../model/types.ts";
 import { Row, useEdit } from "./fields.tsx";
 import { PaintPicker } from "./PaintPicker.tsx";
+import { TreatmentFields } from "./TreatmentFields.tsx";
 
 export function FinishField(props: {
   label: string;
@@ -106,5 +109,87 @@ export function RoomColors(props: {
         )}
       </For>
     </>
+  );
+}
+
+/** What a wall has of its own on each side: its paint, and what's on it [COLOR-03, TRIM-04]. */
+export function WallSides(props: {
+  at: { building: string; level: string; id: string };
+  level: Level | undefined;
+  wall: Wall;
+}) {
+  const { store, place } = useContext(SessionContext);
+  const edit = useEdit();
+  /** The rooms beside it. Tees can make it several on one side. */
+  const sides = () => {
+    const { level } = props;
+    if (!level || props.wall.kind === "divider") return [];
+    const { segments, rooms } = levelGraph(level);
+    const out: { side: "left" | "right"; id?: string; room?: Room }[] = [];
+    for (const s of segments.filter((x) => x.wall === props.at.id))
+      for (const side of ["left", "right"] as const) {
+        const named = roomOf(level, rooms[side === "left" ? s.leftRoom : s.rightRoom]);
+        const id = named?.id;
+        if (!out.some((o) => o.side === side && o.id === id)) out.push({ side, ...named });
+      }
+    return out;
+  };
+  const look = () => lookOf(place().variant, store.model().colors);
+  return (
+    <For each={sides()}>
+      {({ side, id, room }) => {
+        const key = id ? `${side}/${id}` : side;
+        const role: Role = id ? "wall" : "siding";
+        const usual = () =>
+          surfaceColor(
+            {
+              base: ROLES[role].base,
+              role,
+              ...(room?.finishes?.wall ? { set: room.finishes.wall } : {}),
+            },
+            look(),
+          );
+        const name = room ? room.name || "Room" : "Outside";
+        return (
+          <>
+            <h3>{name}</h3>
+            <FinishField
+              label={id ? "Color" : "Siding"}
+              role={role}
+              value={props.wall.finishes?.[key]}
+              usual={usual()}
+              usualName={id ? "As the room" : "As the scheme"}
+              onChange={(b) =>
+                edit.run(paint, {
+                  targets: [
+                    {
+                      kind: "own",
+                      building: props.at.building,
+                      level: props.at.level,
+                      own: { kind: "wall", id: props.at.id, key },
+                    },
+                  ],
+                  ...b,
+                })
+              }
+            />
+            <Show when={id}>
+              {(room) => (
+                <TreatmentFields
+                  label="On the wall"
+                  at={{
+                    building: props.at.building,
+                    level: props.at.level,
+                    room: room(),
+                    wall: props.at.id,
+                  }}
+                  own={props.wall.treatments?.[room()]}
+                />
+              )}
+            </Show>
+          </>
+        );
+      }}
+    </For>
   );
 }

@@ -294,7 +294,7 @@ export const pasteClip = defineCommand<At & { clip: Clip; label?: string }>({
     for (const c of clip.colors) draft.colors[c.id] ??= { ...c };
     // And its walls their paint, on the sides that face the same rooms.
     for (const w of clip.walls) {
-      if (!w.finishes) continue;
+      if (!w.finishes && !w.treatments) continue;
       const middle: P2 = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2];
       for (const [id, now] of Object.entries(level.walls)) {
         const axes = was.walls[id] ? undefined : wallAxes(level, now);
@@ -309,6 +309,10 @@ export const pasteClip = defineCommand<At & { clip: Clip; label?: string }>({
           const to = room && became.get(room);
           return room && !to ? [] : [[to ? `${side}/${to}` : k, { ...f }] as const];
         });
+        for (const [room, t] of Object.entries(w.treatments ?? {})) {
+          const to = became.get(room);
+          if (to) now.treatments = { ...now.treatments, [to]: { ...t } };
+        }
         if (kept.length) now.finishes = { ...now.finishes, ...Object.fromEntries(kept) };
       }
     }

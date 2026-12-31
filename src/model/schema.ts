@@ -21,6 +21,7 @@ import {
   STAIR_SHAPES,
   STAIR_SIDES,
   WALL_KINDS,
+  WALL_TREATMENT_KINDS,
 } from "./types.ts";
 
 export const MEDIA_TYPE = "application/vnd.emmenwood.mnhd+json";
@@ -55,6 +56,11 @@ const trim = v.object({
   crown: v.optional(trimChoice),
 });
 
+const treatment = v.object({
+  kind: v.picklist(["none", ...WALL_TREATMENT_KINDS]),
+  height: positive,
+});
+
 export const paintColor = v.object({
   id,
   palette: v.string(),
@@ -71,6 +77,7 @@ export const wall = v.object({
   height: v.optional(positive),
   line: v.picklist(["left", "center", "right"]),
   finishes: ownFinishes,
+  treatments: v.optional(v.record(id, treatment)),
 });
 
 export const room = v.object({
@@ -83,6 +90,7 @@ export const room = v.object({
   openToBelow: v.boolean(),
   finishes: v.optional(finishes),
   trim: v.optional(trim),
+  treatment: v.optional(treatment),
 });
 
 export const opening = v.object({

@@ -47,10 +47,11 @@ import {
 import { labelKey, manualLine } from "../../plan/labels.ts";
 import { FLIPS } from "../../tools/openingDrag.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
-import { RoomColors } from "./FinishField.tsx";
+import { RoomColors, WallSides } from "./FinishField.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { WALL_NAMES } from "./labels.ts";
 import { SizeOptions } from "./SizeOptions.tsx";
+import { TreatmentFields } from "./TreatmentFields.tsx";
 import { TrimFields } from "./TrimFields.tsx";
 
 type Of<K extends SelItem["kind"]> = Extract<SelItem, { kind: K }>;
@@ -244,6 +245,11 @@ export function RoomProperties(props: { item: Of<"room"> }) {
             own={r().trim}
             home={session.place().variant.buildings[props.item.building]?.trim}
           />
+          <TreatmentFields
+            label="On the walls"
+            at={{ ...at(), room: props.item.id }}
+            own={r().treatment}
+          />
           <Row label="Label">
             <Check
               label="Show in the plan"
@@ -350,6 +356,7 @@ export function WallProperties(props: { item: Of<"wall"> }) {
               </Row>
             )}
           </Show>
+          <WallSides at={{ ...at(), id: props.item.id }} level={level()} wall={w()} />
         </Section>
       )}
     </Show>

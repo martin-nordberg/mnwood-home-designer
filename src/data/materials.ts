@@ -138,7 +138,7 @@ export const material = (id: string): Material | undefined => byId.get(id);
 export const groupOf = (role: Role | undefined): MaterialGroup | undefined =>
   role === "floor" || role === "deck"
     ? "wood"
-    : role === "wetFloor"
+    : role === "wetFloor" || role === "tile"
       ? "tile"
       : role === "workFloor" || role === "foundation" || role === "masonry"
         ? "stone"

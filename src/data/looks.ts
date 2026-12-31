@@ -44,6 +44,7 @@ export const ROLES: Record<Role, { name: string; base: string; byRoom?: true; ma
     cabinet: { name: "Cabinets", base: "#eeeae0", byRoom: true },
     island: { name: "Island", base: "#5d6b72", byRoom: true },
     counter: { name: "Countertops", base: "#d8d4cb", byRoom: true },
+    tile: { name: "Wall tile", base: "#f0f1ed", byRoom: true, material: "subway-white" },
     siding: { name: "Siding", base: SURFACES.siding },
     siding2: { name: "Second siding", base: "#b9b1a0" },
     outTrim: { name: "Outside trim", base: SURFACES.trim },
