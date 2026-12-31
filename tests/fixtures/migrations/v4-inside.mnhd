@@ -1,0 +1,994 @@
+{
+  "format": "mnhd",
+  "formatVersion": 4,
+  "appVersion": "0.0.0",
+  "design": {
+    "id": "xuo3y702j6c6",
+    "meta": {
+      "title": "Untitled",
+      "notes": "",
+      "created": "2026-12-31T15:01:58.403Z",
+      "modified": "2026-12-31T15:01:58.766Z"
+    },
+    "settings": {
+      "drawSnap": 6,
+      "adjustSnap": 1,
+      "dimTextSize": 13,
+      "fullDims": false
+    },
+    "variants": {
+      "i37bmj48gpnd": {
+        "name": "Variant 1",
+        "site": {
+          "north": 0,
+          "latitude": 42
+        },
+        "buildings": {
+          "ryxb1dw3px87": {
+            "name": "House",
+            "kind": "house",
+            "place": {
+              "x": 0,
+              "y": 0,
+              "angle": 0,
+              "floorZ": 0
+            },
+            "levels": {
+              "dwc9jp78v36r": {
+                "name": "First floor",
+                "ceiling": 96,
+                "floorThickness": 12,
+                "nodes": {
+                  "ktvopm0tin60": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "p7t59x3zwikw": {
+                    "x": 672,
+                    "y": 0
+                  },
+                  "czk6q0375ryz": {
+                    "x": 672,
+                    "y": 336
+                  },
+                  "kfnp0fly8tkz": {
+                    "x": 0,
+                    "y": 336
+                  },
+                  "k7s2vu5zfw7h": {
+                    "x": 360,
+                    "y": 0,
+                    "on": "8ynlygxfo01l"
+                  },
+                  "kviucuku38gc": {
+                    "x": 360,
+                    "y": 336,
+                    "on": "dm0y36ucyp63"
+                  },
+                  "c1gfybqgxjjh": {
+                    "x": 360,
+                    "y": 144,
+                    "on": "di7mxme54t6z"
+                  },
+                  "jki4gkv9tc74": {
+                    "x": 672,
+                    "y": 144,
+                    "on": "m5chxxgluczz"
+                  },
+                  "ect8ce7e8ost": {
+                    "x": 360,
+                    "y": 192,
+                    "on": "di7mxme54t6z"
+                  },
+                  "8jsu160l2vbw": {
+                    "x": 672,
+                    "y": 192,
+                    "on": "m5chxxgluczz"
+                  },
+                  "v3se4zoq20jy": {
+                    "x": 516,
+                    "y": 0,
+                    "on": "8ynlygxfo01l"
+                  },
+                  "hbou3p7683i3": {
+                    "x": 516,
+                    "y": 144,
+                    "on": "shquej7h7urj"
+                  },
+                  "pun5fpfz9b5s": {
+                    "x": 444,
+                    "y": 192,
+                    "on": "hqo88rfzocy3"
+                  },
+                  "hakcx1uxmbfn": {
+                    "x": 444,
+                    "y": 336,
+                    "on": "dm0y36ucyp63"
+                  },
+                  "ukxthp0zfjrx": {
+                    "x": 516,
+                    "y": 192,
+                    "on": "hqo88rfzocy3"
+                  },
+                  "13phv5fk5avi": {
+                    "x": 516,
+                    "y": 336,
+                    "on": "dm0y36ucyp63"
+                  },
+                  "tdsygflbn90l": {
+                    "x": 0,
+                    "y": 168,
+                    "on": "ilfv0hmn2uxx"
+                  },
+                  "s0rnxlskpizw": {
+                    "x": 360,
+                    "y": 168,
+                    "on": "di7mxme54t6z"
+                  }
+                },
+                "walls": {
+                  "8ynlygxfo01l": {
+                    "a": "ktvopm0tin60",
+                    "b": "p7t59x3zwikw",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "m5chxxgluczz": {
+                    "a": "p7t59x3zwikw",
+                    "b": "czk6q0375ryz",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "dm0y36ucyp63": {
+                    "a": "czk6q0375ryz",
+                    "b": "kfnp0fly8tkz",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "ilfv0hmn2uxx": {
+                    "a": "kfnp0fly8tkz",
+                    "b": "ktvopm0tin60",
+                    "kind": "exterior",
+                    "line": "right"
+                  },
+                  "di7mxme54t6z": {
+                    "a": "k7s2vu5zfw7h",
+                    "b": "kviucuku38gc",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "shquej7h7urj": {
+                    "a": "c1gfybqgxjjh",
+                    "b": "jki4gkv9tc74",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "hqo88rfzocy3": {
+                    "a": "ect8ce7e8ost",
+                    "b": "8jsu160l2vbw",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "2qcbdfh3cdvz": {
+                    "a": "v3se4zoq20jy",
+                    "b": "hbou3p7683i3",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "f837c8xt6bkw": {
+                    "a": "pun5fpfz9b5s",
+                    "b": "hakcx1uxmbfn",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "pt1y5nuhkq5h": {
+                    "a": "ukxthp0zfjrx",
+                    "b": "13phv5fk5avi",
+                    "kind": "interior",
+                    "line": "center"
+                  },
+                  "peakbu0tad5a": {
+                    "a": "tdsygflbn90l",
+                    "b": "s0rnxlskpizw",
+                    "kind": "divider",
+                    "line": "center"
+                  }
+                },
+                "rooms": {
+                  "lxogn3r73pl6": {
+                    "seed": {
+                      "x": 182.375,
+                      "y": 87.5
+                    },
+                    "name": "Living room",
+                    "use": "living",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "vlr4d60dm4wj": {
+                    "seed": {
+                      "x": 591.625,
+                      "y": 261.625
+                    },
+                    "name": "Main bedroom",
+                    "use": "bedroom",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "zp1u6yr9gd6i": {
+                    "seed": {
+                      "x": 438,
+                      "y": 74.375
+                    },
+                    "name": "Bedroom 2",
+                    "use": "bedroom",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "nebtj9f9pwyd": {
+                    "seed": {
+                      "x": 513.625,
+                      "y": 168
+                    },
+                    "name": "Hall",
+                    "use": "hall",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "wxxyu3vqafe1": {
+                    "seed": {
+                      "x": 591.625,
+                      "y": 74.375
+                    },
+                    "name": "Bedroom 3",
+                    "use": "bedroom",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "8083dmh2uvxb": {
+                    "seed": {
+                      "x": 402,
+                      "y": 261.625
+                    },
+                    "name": "Bath",
+                    "use": "bath",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "578q0nomeds0": {
+                    "seed": {
+                      "x": 480,
+                      "y": 261.625
+                    },
+                    "name": "Main bath",
+                    "use": "bath",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  },
+                  "gacb9js6l92l": {
+                    "seed": {
+                      "x": 182.375,
+                      "y": 248.5
+                    },
+                    "name": "Kitchen",
+                    "use": "kitchen",
+                    "ceilingShape": "flat",
+                    "floorOffset": 0,
+                    "openToBelow": false
+                  }
+                },
+                "openings": {
+                  "b56l5io1q3bo": {
+                    "host": {
+                      "wall": "8ynlygxfo01l"
+                    },
+                    "at": 144,
+                    "width": 36,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "start",
+                    "swing": "left",
+                    "style": "panel6"
+                  },
+                  "fwcdw6t77d6k": {
+                    "host": {
+                      "wall": "shquej7h7urj"
+                    },
+                    "at": 72.25,
+                    "width": 32,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "start",
+                    "swing": "right",
+                    "style": "panel6"
+                  },
+                  "nf91bcttrl3h": {
+                    "host": {
+                      "wall": "shquej7h7urj"
+                    },
+                    "at": 204.25,
+                    "width": 32,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "start",
+                    "swing": "right",
+                    "style": "panel6"
+                  },
+                  "0z5o0bwnwpqx": {
+                    "host": {
+                      "wall": "hqo88rfzocy3"
+                    },
+                    "at": 36.25,
+                    "width": 32,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "start",
+                    "swing": "right",
+                    "style": "panel6"
+                  },
+                  "ysan7kq6pqlt": {
+                    "host": {
+                      "wall": "hqo88rfzocy3"
+                    },
+                    "at": 204.25,
+                    "width": 32,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "start",
+                    "swing": "right",
+                    "style": "panel6"
+                  },
+                  "uqm3c9vzmlty": {
+                    "host": {
+                      "wall": "pt1y5nuhkq5h"
+                    },
+                    "at": 69.625,
+                    "width": 32,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "hinged",
+                    "hinge": "end",
+                    "swing": "right",
+                    "style": "panel6"
+                  },
+                  "oq9ptflcjefs": {
+                    "host": {
+                      "wall": "di7mxme54t6z"
+                    },
+                    "at": 168,
+                    "width": 43,
+                    "height": 80,
+                    "sill": 0,
+                    "type": "cased",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "3zgcxs0d23xd": {
+                    "host": {
+                      "wall": "8ynlygxfo01l"
+                    },
+                    "at": 60,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "xfwpa56wk92z": {
+                    "host": {
+                      "wall": "8ynlygxfo01l"
+                    },
+                    "at": 239.75,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "qbd1xnm98i85": {
+                    "host": {
+                      "wall": "8ynlygxfo01l"
+                    },
+                    "at": 432.25,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "2ttvi056sio9": {
+                    "host": {
+                      "wall": "8ynlygxfo01l"
+                    },
+                    "at": 588.25,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "hl1z44q15n76": {
+                    "host": {
+                      "wall": "m5chxxgluczz"
+                    },
+                    "at": 74.375,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "b9257i0rek6q": {
+                    "host": {
+                      "wall": "m5chxxgluczz"
+                    },
+                    "at": 261.625,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "rjirzlmltlti": {
+                    "host": {
+                      "wall": "dm0y36ucyp63"
+                    },
+                    "at": 83.75,
+                    "width": 36,
+                    "height": 36,
+                    "sill": 44,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "y19wcbaxi6i4": {
+                    "host": {
+                      "wall": "dm0y36ucyp63"
+                    },
+                    "at": 275.75,
+                    "width": 36,
+                    "height": 36,
+                    "sill": 44,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "qaa3f5y1xn74": {
+                    "host": {
+                      "wall": "dm0y36ucyp63"
+                    },
+                    "at": 432.25,
+                    "width": 36,
+                    "height": 36,
+                    "sill": 44,
+                    "type": "doubleHung",
+                    "hinge": "start",
+                    "swing": "right"
+                  },
+                  "xw8reg2bxz9r": {
+                    "host": {
+                      "wall": "dm0y36ucyp63"
+                    },
+                    "at": 576,
+                    "width": 36,
+                    "height": 36,
+                    "sill": 44,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "ivbe08rulzhe": {
+                    "host": {
+                      "wall": "ilfv0hmn2uxx"
+                    },
+                    "at": 252,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "end",
+                    "swing": "right"
+                  },
+                  "mk2znzkucdhe": {
+                    "host": {
+                      "wall": "ilfv0hmn2uxx"
+                    },
+                    "at": 84,
+                    "width": 36,
+                    "height": 48,
+                    "sill": 32,
+                    "type": "doubleHung",
+                    "hinge": "start",
+                    "swing": "right"
+                  }
+                },
+                "dims": {
+                  "changes": {},
+                  "manual": {}
+                },
+                "notes": {},
+                "items": {
+                  "fa5z2dubmjxz": {
+                    "type": "cabinets",
+                    "name": "Base cabinets",
+                    "kind": "base",
+                    "height": 36,
+                    "z": 0,
+                    "depth": 24,
+                    "x": 117.875,
+                    "y": 317,
+                    "angle": 0,
+                    "width": 197.75,
+                    "units": [
+                      {
+                        "id": "y8gg3u299644",
+                        "width": 36,
+                        "content": {
+                          "kind": "appliance",
+                          "type": "refrigerator"
+                        },
+                        "pinned": true
+                      },
+                      {
+                        "id": "hp8qfz2x8su0",
+                        "width": 24,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      },
+                      {
+                        "id": "uhh9k41cnc42",
+                        "width": 36,
+                        "content": {
+                          "kind": "cabinet",
+                          "sink": "farmhouse",
+                          "front": {
+                            "split": "rows",
+                            "parts": [
+                              {
+                                "fill": "panel"
+                              },
+                              {
+                                "fill": "door"
+                              }
+                            ],
+                            "sizes": [
+                              6,
+                              null
+                            ]
+                          }
+                        },
+                        "pinned": true
+                      },
+                      {
+                        "id": "nvqgewjlylk3",
+                        "width": 24,
+                        "content": {
+                          "kind": "appliance",
+                          "type": "dishwasher"
+                        },
+                        "pinned": true
+                      },
+                      {
+                        "id": "bneal5t5ap4l",
+                        "width": 15,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      },
+                      {
+                        "id": "m5i2vncbiv83",
+                        "width": 30,
+                        "content": {
+                          "kind": "appliance",
+                          "type": "range"
+                        },
+                        "pinned": true
+                      },
+                      {
+                        "id": "ui2lcjrekdlm",
+                        "width": 30,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      },
+                      {
+                        "id": "6bxhrji5wotq",
+                        "width": 2.75,
+                        "content": {
+                          "kind": "filler"
+                        },
+                        "shape": {
+                          "ends": {
+                            "right": {
+                              "along": 8,
+                              "back": 8
+                            }
+                          }
+                        },
+                        "pinned": true
+                      }
+                    ]
+                  },
+                  "ptn9t0epa2i1": {
+                    "type": "cabinets",
+                    "name": "Wall cabinets",
+                    "kind": "wall",
+                    "height": 30,
+                    "z": 54,
+                    "depth": 12,
+                    "x": 172.375,
+                    "y": 323,
+                    "angle": 0,
+                    "width": 91.75,
+                    "units": [
+                      {
+                        "id": "wmu8rbsxjtko",
+                        "width": 27,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      },
+                      {
+                        "id": "hkbqaqwros74",
+                        "width": 30,
+                        "content": {
+                          "kind": "appliance",
+                          "type": "hood"
+                        },
+                        "pinned": true
+                      },
+                      {
+                        "id": "ao4q3jzyn7as",
+                        "width": 33,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      },
+                      {
+                        "id": "3lb771f73ava",
+                        "width": 1.75,
+                        "content": {
+                          "kind": "filler"
+                        }
+                      }
+                    ]
+                  },
+                  "0yg0lsbpxmxg": {
+                    "type": "cabinets",
+                    "name": "Island",
+                    "kind": "island",
+                    "height": 36,
+                    "z": 0,
+                    "depth": 30,
+                    "x": 114,
+                    "y": 243,
+                    "width": 84,
+                    "angle": 0,
+                    "units": [
+                      {
+                        "id": "x9759r8rnpbv",
+                        "width": 30,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      },
+                      {
+                        "id": "xg0jwa6ts2dg",
+                        "width": 27,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      },
+                      {
+                        "id": "8ipdco01s3q8",
+                        "width": 27,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      }
+                    ]
+                  },
+                  "pg780dn7ui1i": {
+                    "type": "fixture",
+                    "kind": "tub",
+                    "name": "Bathtub",
+                    "x": 392.25,
+                    "y": 313,
+                    "angle": 0,
+                    "width": 60,
+                    "depth": 32,
+                    "height": 20,
+                    "z": 0
+                  },
+                  "2o652yjdo28s": {
+                    "type": "cabinets",
+                    "name": "Vanity",
+                    "kind": "vanity",
+                    "height": 34,
+                    "z": 0,
+                    "depth": 21,
+                    "x": 372.75,
+                    "y": 242.125,
+                    "angle": 90,
+                    "width": 41.75,
+                    "units": [
+                      {
+                        "id": "acv2z23igorg",
+                        "width": 30,
+                        "content": {
+                          "kind": "cabinet",
+                          "sink": "basin",
+                          "front": {
+                            "split": "rows",
+                            "parts": [
+                              {
+                                "fill": "panel"
+                              },
+                              {
+                                "fill": "door"
+                              }
+                            ],
+                            "sizes": [
+                              6,
+                              null
+                            ]
+                          }
+                        },
+                        "pinned": true
+                      },
+                      {
+                        "id": "78tdgh8f5qzy",
+                        "width": 9,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      },
+                      {
+                        "id": "zveeynvhprsn",
+                        "width": 2.75,
+                        "content": {
+                          "kind": "filler"
+                        }
+                      }
+                    ]
+                  },
+                  "mrc2b85xfhxq": {
+                    "type": "fixture",
+                    "kind": "toilet",
+                    "name": "Toilet",
+                    "x": 427.75,
+                    "y": 264,
+                    "angle": 270,
+                    "width": 20,
+                    "depth": 28,
+                    "height": 30,
+                    "z": 0
+                  },
+                  "xgsctd0fni7o": {
+                    "type": "fixture",
+                    "kind": "shower",
+                    "name": "Shower",
+                    "x": 470.25,
+                    "y": 311,
+                    "angle": 0,
+                    "width": 48,
+                    "depth": 36,
+                    "height": 80,
+                    "z": 0
+                  },
+                  "5dsqxj3ng65o": {
+                    "type": "cabinets",
+                    "name": "Vanity",
+                    "kind": "vanity",
+                    "height": 34,
+                    "z": 0,
+                    "depth": 21,
+                    "x": 456.75,
+                    "y": 245.125,
+                    "angle": 90,
+                    "width": 59.75,
+                    "units": [
+                      {
+                        "id": "9l5s30zikssg",
+                        "width": 15,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      },
+                      {
+                        "id": "yo1j0s842e4h",
+                        "width": 30,
+                        "content": {
+                          "kind": "cabinet",
+                          "sink": "basin",
+                          "front": {
+                            "split": "rows",
+                            "parts": [
+                              {
+                                "fill": "panel"
+                              },
+                              {
+                                "fill": "door"
+                              }
+                            ],
+                            "sizes": [
+                              6,
+                              null
+                            ]
+                          }
+                        },
+                        "pinned": true
+                      },
+                      {
+                        "id": "kqinfcea8qri",
+                        "width": 12,
+                        "content": {
+                          "kind": "cabinet"
+                        }
+                      },
+                      {
+                        "id": "vzaf7lpbti21",
+                        "width": 2.75,
+                        "content": {
+                          "kind": "filler"
+                        }
+                      }
+                    ]
+                  },
+                  "gs06xx0pyfax": {
+                    "type": "fixture",
+                    "kind": "toilet",
+                    "name": "Toilet",
+                    "x": 503.75,
+                    "y": 208.25,
+                    "angle": 180,
+                    "width": 20,
+                    "depth": 28,
+                    "height": 30,
+                    "z": 0
+                  }
+                }
+              }
+            },
+            "levelOrder": [
+              "dwc9jp78v36r"
+            ],
+            "firstFloor": "dwc9jp78v36r",
+            "stairs": {},
+            "roofs": {},
+            "dormers": {},
+            "chimneys": {}
+          }
+        },
+        "buildingOrder": [
+          "ryxb1dw3px87"
+        ],
+        "schemes": {
+          "interior": {
+            "schemes": {
+              "first": {
+                "name": "Warm",
+                "finishes": {
+                  "wall": {
+                    "kind": "paint",
+                    "color": "7036"
+                  },
+                  "trim": {
+                    "kind": "paint",
+                    "color": "7008"
+                  },
+                  "cabinet": {
+                    "kind": "paint",
+                    "color": "7008"
+                  },
+                  "island": {
+                    "kind": "paint",
+                    "color": "6207"
+                  }
+                }
+              },
+              "cool": {
+                "name": "Cool",
+                "finishes": {
+                  "trim": {
+                    "kind": "paint",
+                    "color": "7008"
+                  },
+                  "wall": {
+                    "kind": "paint",
+                    "color": "6204"
+                  },
+                  "cabinet": {
+                    "kind": "paint",
+                    "color": "6244"
+                  },
+                  "island": {
+                    "kind": "paint",
+                    "color": "7008"
+                  }
+                }
+              }
+            },
+            "order": [
+              "first",
+              "cool"
+            ],
+            "active": "cool"
+          },
+          "exterior": {
+            "schemes": {
+              "first": {
+                "name": "Scheme 1",
+                "finishes": {}
+              }
+            },
+            "order": [
+              "first"
+            ],
+            "active": "first"
+          }
+        }
+      }
+    },
+    "variantOrder": [
+      "i37bmj48gpnd"
+    ],
+    "assets": {},
+    "colors": {
+      "6204": {
+        "id": "6204",
+        "palette": "Sherwin-Williams",
+        "number": "SW 6204",
+        "name": "Sea Salt",
+        "hex": "#cdd2ca"
+      },
+      "6207": {
+        "id": "6207",
+        "palette": "Sherwin-Williams",
+        "number": "SW 6207",
+        "name": "Retreat",
+        "hex": "#7a8076"
+      },
+      "6244": {
+        "id": "6244",
+        "palette": "Sherwin-Williams",
+        "number": "SW 6244",
+        "name": "Naval",
+        "hex": "#2f3d4c"
+      },
+      "7008": {
+        "id": "7008",
+        "palette": "Sherwin-Williams",
+        "number": "SW 7008",
+        "name": "Alabaster",
+        "hex": "#edeae0"
+      },
+      "7036": {
+        "id": "7036",
+        "palette": "Sherwin-Williams",
+        "number": "SW 7036",
+        "name": "Accessible Beige",
+        "hex": "#d1c7b8"
+      }
+    }
+  }
+}

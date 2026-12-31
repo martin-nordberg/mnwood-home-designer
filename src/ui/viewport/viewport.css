@@ -153,6 +153,8 @@
 }
 
 .walk-map svg {
+  /* Under something quite opaque, Chrome 157 can leave out part of the canvas: the wrong part. */
+  opacity: 0.999;
   position: static;
   display: block;
   width: 230px;

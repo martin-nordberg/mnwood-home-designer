@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.6: Phases 0, 1 and 2 are done, and Phase 3 is under way |
+| **Status** | Draft v0.6: Phases 0, 1 and 2 are done. Phase 3 is built, and waits for your check of the kitchen |
 | **Implements** | `docs/requirements.md` v0.6, following `docs/design.md` |
-| **Last updated** | 2026-12-30 |
+| **Last updated** | 2026-12-31 |
 
 ## 1. Approach
 
