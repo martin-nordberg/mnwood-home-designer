@@ -355,7 +355,8 @@ export function Viewports() {
       if (item?.kind === "opening") {
         const o = place().variant.buildings[item.building]?.levels[item.level]?.openings[item.id];
         if (o && !isWindow(o.type)) {
-          if (!walker.goThrough(item.building, item.level, item.id)) nowhere();
+          if (!walker.goThrough(item.building, item.level, item.id))
+            ui.notify("Something is in the way at that door.");
           return;
         }
       }

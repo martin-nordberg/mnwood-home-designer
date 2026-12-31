@@ -11,7 +11,7 @@ import { onWall, openingAxes, outward } from "../derive/openings.ts";
 import { fromSite, toSite } from "../derive/section.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { heightAt, type Sheet, walkGrid } from "../flow/grid.ts";
-import { findRoute, type Route, type Spot, spotNear, walk } from "../flow/route.ts";
+import { findRoute, type Route, type Spot, spotNear, standBeyond, walk } from "../flow/route.ts";
 import { floorHeights } from "../model/levels.ts";
 import type { BuildingId, Level, LevelId, OpeningId, Variant } from "../model/types.ts";
 import type { Session } from "./session.ts";
@@ -286,11 +286,35 @@ export function createWalker(session: Session): Walker {
       const w = o && openingAxes(l, o);
       if (!b || !now || !w) return false;
       const z = b.place.floorZ + (floorHeights(b).get(level) ?? 0);
-      const sides = [w.left + 32, w.right - 32].map((d) => toSite(b.place, onWall(w, o.at, d)));
+      const g = grid();
+      const n = g.sheets.findIndex(
+        (s) => s.kind === "level" && s.building === building && s.level === level,
+      );
+      const own = g.sheets[n];
+      if (!own || !spot) return false;
+      const site = (across: number) => toSite(b.place, onWall(w, o.at, across));
+      const middle = (w.left + w.right) / 2;
+      const [here, left] = [site(middle), site(middle + 1)];
+      const u: P2 = [left[0] - here[0], left[1] - here[1]];
       const from = now;
-      const far = (p: P2) => Math.hypot(p[0] - from.x, p[1] - from.y);
-      const [near, beyond] = sides.sort((p, q) => far(p) - far(q)) as unknown as [P2, P2];
-      return goTo(beyond, z) || goTo(near, z);
+      const thick = (w.left - w.right) / 2;
+      const sides = [1, -1].map((k) => {
+        const way: P2 = [u[0] * k, u[1] * k];
+        const face: P2 = [here[0] + way[0] * thick, here[1] + way[1] * thick];
+        const mine = (from.x - here[0]) * way[0] + (from.y - here[1]) * way[1] > 0;
+        return { mine, p: standBeyond(own, face, way, 32) };
+      });
+      const beyond = sides.find((s) => !s.mine)?.p;
+      const near = sides.find((s) => s.mine)?.p;
+      const goal = beyond && { sheet: n, x: beyond[0], y: beyond[1] };
+      const found = goal && findRoute(g, spot, goal);
+      // Only through this door: another way round isn't what was asked for.
+      if (found && (found.doors.some((d) => d.id === door && d.level === level) || !near)) {
+        route = { route: found, done: 0, turning: true };
+        return true;
+      }
+      if (near) goTo(near, z);
+      return false;
     },
     jump(building, level, p) {
       const b = place().variant.buildings[building];

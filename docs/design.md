@@ -550,7 +550,7 @@ All three draw the same geometry with different shaders [VIEW-08]:
 ### 10.5 Walking
 
 - Eye height is 5′ 6″. **Click a spot** on the floor to glide there by the walk grid's shortest route (§11), so you go through the doorway rather than the wall. **W A S D or arrows** walk directly. Dragging looks around [VIEW-06].
-- **Clicking a door** goes through it, and clicking a wall goes up to it. The wheel takes a step. Left and right arrows turn; Shift is faster.
+- **Clicking a door** goes through that door, never round by another one. If something's in the way behind it, you go up to it and are told. Clicking a wall goes up to it, on your side. The wheel takes a step. Left and right arrows turn; Shift is faster.
 - Walls, cabinets and fixtures stop you, using the same grid, and you slide along them. Stairs and level changes come from the grid's height [VIEW-12].
 - Doors within 4′ open. Their leaves are pieces of their own (`derive/doorMoves.ts`): they turn, fold, slide into the wall or roll up.
 - A small plan in the corner shows your position and direction. Clicking it jumps there. The level you're on becomes the chosen one, so a plan beside the 3-D view follows you.
@@ -570,7 +570,7 @@ On screen, elevations are ordinary 3-D views. For paper, `outputs/hiddenLines.ts
 
 One structure serves routes, walking, tight spots and the traffic map: a **walk grid** per level with 3″ cells [FLOW-01]. A 60′ × 40′ level is about 38,000 cells, which is small.
 
-- A cell is open if it's on a floor and not in a wall, cabinet, fixture or size rectangle. Doors are open. Each cell also stores its distance to the nearest obstacle, which is the **clearance**.
+- A cell is open if it's on a floor and not in a wall, cabinet, fixture or size rectangle. Doors are open. One that's narrower than a body with some room is passed sideways, along its middle, and one with stairs across it is listed as a problem (`derive/doorway.ts`). Each cell also stores its distance to the nearest obstacle, which is the **clearance**.
 - Every stair has a grid of its own, with some of the floor before and after it, and so has the ground outside (6″ cells or larger, to 40′ round the buildings). They're linked at one place each: before and after a stair, and outside each outer door that's near the ground. So one route can climb, leave by the back door and end in the workshop.
 - A step of up to 16″ needs no stairs. In an attic, a cell needs 5′ of headroom.
 - **Routes** [FLOW-02] use A\* for a body 20″ wide, preferring some clearance, followed by pulling the path straight. The result has its length, the doors and rooms passed, and the points narrower than 3′.

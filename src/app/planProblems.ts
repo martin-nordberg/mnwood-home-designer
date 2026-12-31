@@ -3,6 +3,7 @@
 import { openingKind } from "../data/openings.ts";
 import { type Beside, besideLevel, remember } from "../derive/beside.ts";
 import { hasFloorAbove } from "../derive/ceilings.ts";
+import { behindStairs } from "../derive/doorway.ts";
 import { roomAreas } from "../derive/levelGraph.ts";
 import { roomsUnder } from "../derive/openBelow.ts";
 import { openingFits, overlappingOpenings } from "../derive/openings.ts";
@@ -29,6 +30,17 @@ const levelProblems = remember((level: Level, beside: Beside): Found[] => {
       ? [{ kind: "opening", id, message: `${name}: overlaps the one beside it` }]
       : [];
   });
+  const doors = Object.entries(level.openings).flatMap(([id, o]): Found[] =>
+    behindStairs(level, o, beside)
+      ? [
+          {
+            kind: "opening",
+            id,
+            message: `${openingKind(o.type).name}: the stairs are in the way`,
+          },
+        ]
+      : [],
+  );
   const rooms = [...roomAreas(level)].flatMap(([id, area]): Found[] => {
     const room = level.rooms[id];
     if (!room) return [];
@@ -74,7 +86,7 @@ const levelProblems = remember((level: Level, beside: Beside): Found[] => {
       d.problem ? [{ kind: "dormer", id: d.id, message: `Dormer: ${d.problem}` }] : [],
     ),
   );
-  return [...openings, ...rooms, ...nowhere, ...failed, ...lost, ...dormers, ...bare];
+  return [...openings, ...doors, ...rooms, ...nowhere, ...failed, ...lost, ...dormers, ...bare];
 });
 
 export function planProblems(variant: Variant): Problem[] {

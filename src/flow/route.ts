@@ -28,6 +28,21 @@ const wide = (s: Sheet, i: number) => (s.clear[i] as number) >= BODY;
 export function spotNear(g: WalkGrid, p: P2, z?: number, reach = 72): Spot | undefined {
   let best: Spot | undefined;
   let least = Number.POSITIVE_INFINITY;
+  // On open floor it's in the same room, not behind the nearest wall.
+  for (const [n, s] of g.sheets.entries()) {
+    if (s.kind === "stair") continue;
+    const i = cellAt(s, p);
+    if (i < 0 || Number.isNaN(s.floor[i])) continue;
+    if (z !== undefined && Math.abs((s.floor[i] as number) + s.place.floorZ - z) > STEP) continue;
+    const k = around(s, i, reach);
+    if (k === undefined) continue;
+    const [x, y] = cellMiddle(s, k);
+    const d = Math.hypot(x - p[0], y - p[1]);
+    if (d >= least) continue;
+    least = d;
+    best = { sheet: n, x, y };
+  }
+  if (best) return best;
   for (const [n, s] of g.sheets.entries()) {
     const [x, y] = fromSite(s.place, p);
     const [c0, r0] = [(x - s.x) / s.cell - 0.5, (y - s.y) / s.cell - 0.5];
@@ -47,6 +62,51 @@ export function spotNear(g: WalkGrid, p: P2, z?: number, reach = 72): Spot | und
       }
   }
   return best;
+}
+
+/** The first cell with room for a body that one gets to over open floor. */
+function around(s: Sheet, start: number, reach: number): number | undefined {
+  const seen = new Set([start]);
+  const most = Math.ceil(reach / s.cell);
+  let ring = [start];
+  for (let step = 0; ring.length && step <= most; step++) {
+    const next: number[] = [];
+    let best: number | undefined;
+    for (const i of ring) {
+      if (wide(s, i) && (best === undefined || far(s, start, i) < far(s, start, best))) best = i;
+      const [c, r] = [i % s.cols, Math.floor(i / s.cols)];
+      for (const [dc, dr] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const j = i + dr * s.cols + dc;
+        if (c + dc < 0 || c + dc >= s.cols || r + dr < 0 || r + dr >= s.rows) continue;
+        if (seen.has(j) || Number.isNaN(s.floor[j])) continue;
+        seen.add(j);
+        next.push(j);
+      }
+    }
+    if (best !== undefined) return best;
+    ring = next;
+  }
+  return undefined;
+}
+
+const far = (s: Sheet, i: number, j: number) =>
+  Math.hypot((i % s.cols) - (j % s.cols), Math.floor(i / s.cols) - Math.floor(j / s.cols));
+
+/** The farthest place to stand straight out from a point, before anything's in the way. */
+export function standBeyond(s: Sheet, at: P2, u: P2, most: number): P2 | undefined {
+  let found: P2 | undefined;
+  for (let d = 0; d <= most; d += 1) {
+    const p: P2 = [at[0] + u[0] * d, at[1] + u[1] * d];
+    const i = cellAt(s, p);
+    if (i < 0 || Number.isNaN(s.floor[i])) break;
+    if (wide(s, i)) found = p;
+  }
+  return found;
 }
 
 /** The shortest easy way from one spot to another, pulled straight. */
@@ -200,6 +260,13 @@ function along(g: WalkGrid, points: readonly Spot[]): Omit<Route, "points"> {
       length += flat;
       return;
     }
+    // Outdoor steps go on through the door that they lead to.
+    const ways =
+      s.kind === "stair"
+        ? (g.sheets.find(
+            (l) => l.kind === "level" && l.building === s.building && l.level === s.level,
+          )?.doors ?? [])
+        : s.doors;
     const n = Math.max(1, Math.ceil(flat / 3));
     let last = heightAt(s, [p.x, p.y]);
     for (let k = 1; k <= n; k++) {
@@ -207,8 +274,8 @@ function along(g: WalkGrid, points: readonly Spot[]): Omit<Route, "points"> {
       const z = heightAt(s, at);
       length += Math.hypot(flat / n, z - last);
       last = z;
-      const own = s.doors.length ? fromSite(s.place, at) : at;
-      for (const d of s.doors)
+      const own = ways.length ? fromSite(s.place, at) : at;
+      for (const d of ways)
         if (doors.at(-1)?.id !== d.id && inPolygon(own, d.outline) && s.building && s.level)
           doors.push({ building: s.building, level: s.level, id: d.id });
     }

@@ -18,7 +18,9 @@ import {
   type Building,
   type BuildingId,
   DOOR_TYPES,
+  type Level,
   type LevelId,
+  type Opening,
   type OpeningId,
   type OpeningType,
   type StairId,
@@ -113,6 +115,12 @@ function sheet(
   };
 }
 
+/**
+ * Cells are looked at a hair off their middles. Floors, walls and doorways share their edges, and
+ * where one lies right on the middles, rounding could otherwise leave a row out of both.
+ */
+const OFF = 1.37e-4;
+
 /** Sets the cells whose middles are in a polygon, or in its first loop but not the others. */
 function fill(
   s: Sheet,
@@ -120,9 +128,13 @@ function fill(
   value: number | ((p: P2, old: number) => number),
 ): void {
   const ys = loops.flat().map((p) => p[1]);
-  const row = (y: number) => Math.round((y - s.y) / s.cell);
-  for (let r = Math.max(0, row(Math.min(...ys))); r < Math.min(s.rows, row(Math.max(...ys))); r++) {
-    const y = s.y + (r + 0.5) * s.cell;
+  const row = (y: number) => Math.floor((y - s.y) / s.cell);
+  for (
+    let r = Math.max(0, row(Math.min(...ys)));
+    r < Math.min(s.rows, row(Math.max(...ys)) + 1);
+    r++
+  ) {
+    const y = s.y + (r + 0.5 + OFF) * s.cell;
     const at: number[] = [];
     for (const loop of loops)
       for (const [i, a] of loop.entries()) {
@@ -131,7 +143,8 @@ function fill(
       }
     at.sort((a, b) => a - b);
     for (let i = 0; i + 1 < at.length; i += 2) {
-      const col = (x: number) => Math.min(s.cols, Math.max(0, Math.round((x - s.x) / s.cell)));
+      const col = (x: number) =>
+        Math.min(s.cols, Math.max(0, Math.round((x - s.x) / s.cell - OFF)));
       for (let c = col(at[i] as number); c < col(at[i + 1] as number); c++) {
         const k = r * s.cols + c;
         s.floor[k] =
@@ -273,8 +286,26 @@ function levelSheet(
   for (const i of Object.values(level.items)) fill(s, [itemCorners(i)], Number.NaN);
   for (const c of closed) fill(s, [c], Number.NaN);
   measure(s);
+  for (const [, o] of ways) squeeze(s, level, o);
   known.set(level, { key, sheet: s });
   return s;
+}
+
+/** Narrower doors than this are passed sideways, along their middle. */
+const NARROW = 2 * BODY + 2 * CELL;
+
+function squeeze(s: Sheet, level: Level, o: Opening): void {
+  const w = openingAxes(level, o);
+  if (!w || o.width > NARROW || o.width < 16) return;
+  const [from, to] = [w.right - 6, w.left + 6];
+  for (let across = from; across <= to; across += 1)
+    for (let along = -CELL; along <= CELL; along += 1) {
+      const [x, y] = onWall(w, o.at + along, across);
+      const [c, r] = [Math.floor((x - s.x) / s.cell), Math.floor((y - s.y) / s.cell)];
+      if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) continue;
+      const k = r * s.cols + c;
+      if (!Number.isNaN(s.floor[k])) s.clear[k] = Math.max(BODY, s.clear[k] as number);
+    }
 }
 
 /** A stair, with some of the floor before and after it. */
