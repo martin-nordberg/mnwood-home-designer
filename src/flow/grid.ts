@@ -318,6 +318,18 @@ export function groundOf(v: Variant): number {
   return b.place.floorZ - (drops.length ? Math.max(...drops) : slab);
 }
 
+/** Outlines in the site of what goes down into the ground: basements, and slabs lower than it. */
+export function sunken(v: Variant): P2[][] {
+  const ground = groundOf(v);
+  return Object.values(v.buildings).flatMap((b) => {
+    const id = b.levelOrder[0] as LevelId;
+    const level = b.levels[id];
+    const foot = b.place.floorZ + (floorHeights(b).get(id) ?? 0) - (level?.floorThickness ?? 0);
+    if (!level || foot > ground - 0.5) return [];
+    return levelGraph(level).outlines.map((o) => o.map((p) => toSite(b.place, p)));
+  });
+}
+
 const grids = new WeakMap<Variant, WalkGrid>();
 
 export function walkGrid(v: Variant): WalkGrid {

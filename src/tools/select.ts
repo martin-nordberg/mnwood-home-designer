@@ -36,7 +36,17 @@ import {
   slideOpening,
 } from "./openingDrag.ts";
 import { moveChimney, moveDormer } from "./roofParts.ts";
-import { feet, here, lengthLabel, roofsHere, run, segment, visibleDims } from "./shared.ts";
+import {
+  feet,
+  headroomHere,
+  here,
+  lengthLabel,
+  roofsHere,
+  run,
+  segment,
+  stairsHere,
+  visibleDims,
+} from "./shared.ts";
 import { buildingHere, moveStair, turnStair } from "./stairs.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
 
@@ -219,8 +229,12 @@ export function selectTool(session: Session): Tool {
           }
         } else if (item?.kind === "room") {
           const text = store.current().settings.dimTextSize * p.perPx;
-          const room = labelAt(h.level, pressed.p, text, session.ui.dimensionsVisible());
-          if (room) sliding = moveLabel(session, h.at, h.level, room, pressed.p);
+          const label = labelAt(h.level, pressed.p, text, session.ui.dimensionsVisible(), {
+            ...stairsHere(session),
+            ...roofsHere(session),
+            ...headroomHere(session),
+          });
+          if (label) sliding = moveLabel(session, h.at, label.room, label.off, pressed.p);
         }
         if (sliding) {
           setDragging(true);

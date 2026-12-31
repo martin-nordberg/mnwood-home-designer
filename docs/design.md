@@ -5,7 +5,7 @@
 | **Status** | Draft v0.3: regular shapes added; all review decisions (R-1 to R-12) recorded |
 | **Implements** | `docs/requirements.md` v0.6 (requirement IDs are cited in brackets, e.g. [WALL-04]) |
 | **Plan** | `docs/implementation-plan.md` |
-| **Last updated** | 2026-12-30 |
+| **Last updated** | 2026-12-31 |
 
 ## 0. Design decisions
 
@@ -367,7 +367,7 @@ Dragging a wall by a distance *d* [WALL-04]:
 
 ### 7.4 Wall solids
 
-Each segment becomes one solid: its plan outline extruded, minus its openings, trimmed under the roof (§8.4). Every segment runs from the bottom of its own floor's structure up to the ceiling, so siding is continuous from level to level, also where an upper level reaches out over the one below. Floors then only fill the rooms. A glazed wall becomes posts, rails and panes instead [WALL-12].
+Each segment becomes one solid: its plan outline extruded, minus its openings, trimmed under the roof (§8.4). Every segment runs from the bottom of its own floor's structure up to the ceiling, so siding is continuous from level to level, also where an upper level reaches out over the one below. Floors then only fill the rooms. Where a wall rises over a lower roof beside it, that part of its face is siding, though there's a room below. A glazed wall becomes posts, rails and panes instead [WALL-12].
 
 **All walls go through the kernel**, even plain ones. ARCH-04 left this open. Emmenwood Designer's measurements settle it: 500 boards with 288 joints took about 0.4 s in total, and one edited part well under 1 ms (its ADR 0001). A second, faster path for plain walls would add code and save nothing noticeable.
 
@@ -610,7 +610,7 @@ Things that are actually **broken** (an opening off the end of its wall, a roof 
 
 ### 13.2 Dimensions and areas
 
-- **Room labels**: name, clear size and area. A room that isn't rectangular shows its largest width × depth, marked "max" [DIM-01, DIM-05]. Labels that don't fit shrink, and then drop the size. A label dragged out of its room gets a leader. Labels don't move outside by themselves: they'd land on other rooms and dimensions.
+- **Room labels**: name, clear size and area. A room that isn't rectangular shows its largest width × depth, marked "max" [DIM-01, DIM-05]. Labels that don't fit shrink, and then drop the size. They keep clear of stairs and chimneys, unless the user has put them there. The area includes a bay that has a floor, but not one with a seat (`derive/floorArea.ts`). A label dragged out of its room gets a leader. Labels don't move outside by themselves: they'd land on other rooms and dimensions.
 - **Overall** dimensions run outside the house. The optional full strings run in three rows, as on a builder's plan: openings, wall positions, overall [DIM-06].
 - Dimensions are generated, and only changes to them are stored (moved, deleted), using stable keys as in Emmenwood Designer [DIM-02]. Double-clicking one types a new value, which runs the wall-move command [DIM-03]. Manual dimensions, notes and the measuring tool are adapted [DIM-04].
 - **Attic area** counts only where the headroom is at least 5′ (R-8). The label says "usable", and a dashed line in the plan shows where that begins (`derive/headroom.ts`).
@@ -686,7 +686,7 @@ Emmenwood Designer **missed its 100 ms edit target** (110–160 ms), and the tim
 
 A generated benchmark at the size of NFR-02 is checked in each phase [NFR-01, NFR-02].
 
-**At the end of Phase 2**, with five houses of 80 × 40 ft (65 rooms, 690 doors and windows, 230,000 triangles) in a test browser without a graphics card: opening took under half a second, a roof 1 ms, and moving a window 20–120 ms until the 3-D view had it, so the largest design is at the edge of its budget. The program's own work for a frame that shows everything is about 10 ms of the 16.7 there are. Frames per second can only be judged on a real computer.
+**At the end of Phase 2**, with five houses of 80 × 40 ft (65 rooms, 690 doors and windows, 230,000 triangles) in a test browser without a graphics card: opening took about a quarter of a second, a roof 1 ms, and moving a window 10–40 ms of the program's own time until the 3-D view had it, or up to 100 ms with the test browser's slow drawing. Doors and windows of one kind share their description, and how far each piece reaches is remembered. The program's own work for a frame that shows everything is about 10 ms of the 16.7 there are. Frames per second can only be judged on a real computer.
 
 ---
 

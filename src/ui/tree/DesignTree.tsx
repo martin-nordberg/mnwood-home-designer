@@ -93,7 +93,7 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
     <Row
       item={{ kind: "level", ...at() }}
       name={level()?.name ?? ""}
-      current={place().levelId === props.id}
+      current={place().buildingId === props.building && place().levelId === props.id}
       rename
       extra={<Eye {...at()} name={level()?.name ?? ""} />}
       count={

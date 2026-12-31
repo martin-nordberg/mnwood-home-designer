@@ -17,13 +17,12 @@ import { EYE, type WalkKey } from "../../app/walker.ts";
 import { isWindow } from "../../data/openings.ts";
 import { sideRight } from "../../derive/dimensions.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
-import { intoSection, toSite } from "../../derive/section.ts";
+import { intoSection } from "../../derive/section.ts";
 import type { P2 } from "../../derive/wallGraph.ts";
-import { groundOf } from "../../flow/grid.ts";
+import { groundOf, sunken } from "../../flow/grid.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
-import type { Level } from "../../model/types.ts";
 import { linesOf } from "../../outputs/linesOf.ts";
 import { savePictures } from "../../persistence/savePicture.ts";
 import { PlanShapes } from "../../plan/PlanDrawing.tsx";
@@ -137,7 +136,8 @@ export function Viewports() {
         boundsFor = place().variant;
         house.sync(place().variant);
         bounds = orEmpty(house.bounds());
-        r.setGround(house.bounds().isEmpty() ? 0 : bounds.min.z - 0.1);
+        const v = place().variant;
+        r.setGround(house.bounds().isEmpty() ? 0 : groundOf(v) - 0.1, sunken(v));
       }
       return bounds.clone();
     };
@@ -324,14 +324,7 @@ export function Viewports() {
       const { variant } = place();
       const ground = groundOf(variant);
       // A basement would be under the lawn.
-      const holes = Object.values(variant.buildings).flatMap((b) =>
-        b.levelOrder.indexOf(b.firstFloor) > 0
-          ? levelGraph(b.levels[b.firstFloor] as Level).outlines.map((o) =>
-              o.map((p) => toSite(b.place, p)),
-            )
-          : [],
-      );
-      r.setLawn(ground - 0.2, holes);
+      r.setLawn(ground - 0.2, sunken(variant));
       walking = { vp, before: r.cameraOf(vp) };
       setWalkIn(vp.id);
       selection.clear();

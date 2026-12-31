@@ -35,16 +35,16 @@ export function moveDim(
   };
 }
 
-export function moveLabel(session: Session, at: At, base: Level, room: RoomId, from: P2): Moving {
+/** `off` is how far it is from the room's middle already. */
+export function moveLabel(session: Session, at: At, room: RoomId, off: P2, from: P2): Moving {
   const key = labelKey(room);
-  const was = base.dims.changes[key];
   return {
     move(p) {
       session.store.preview(changeDim, {
         ...at,
         keys: [key],
-        dx: (was?.dx ?? 0) + Math.round(p.p[0] - from[0]),
-        dy: (was?.dy ?? 0) + Math.round(p.p[1] - from[1]),
+        dx: Math.round(off[0] + p.p[0] - from[0]),
+        dy: Math.round(off[1] + p.p[1] - from[1]),
       });
     },
   };

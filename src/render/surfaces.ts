@@ -20,7 +20,7 @@ import {
 
 const WIDTH = 64;
 /** Entries for each piece: as many as any piece has surfaces. */
-export const RUN = 4;
+export const RUN = 5;
 
 export const MARKS = { none: 0, hovered: 128, selected: 255 } as const;
 export type Mark = keyof typeof MARKS;

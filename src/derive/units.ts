@@ -187,7 +187,24 @@ export interface Leaf extends Look {
   x: Span;
 }
 
-export function unitSpec(o: Unit): Look & { leaves: Leaf[] } {
+type UnitSpec = Look & { leaves: Leaf[] };
+const units = new Map<string, UnitSpec>();
+const MOST_UNITS = 500;
+
+/** Those that look the same are the same object, so nothing may change them. */
+export function unitSpec(o: Unit): UnitSpec {
+  const key = JSON.stringify(o);
+  let spec = units.get(key);
+  if (!spec) {
+    // While one is resized, every size passes by.
+    if (units.size >= MOST_UNITS) units.clear();
+    spec = makeUnit(o);
+    units.set(key, spec);
+  }
+  return spec;
+}
+
+function makeUnit(o: Unit): UnitSpec {
   const { type, width, height } = o;
   const [w, t] = [width / 2, o.thickness / 2];
   const window = isWindow(type);

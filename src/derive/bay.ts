@@ -87,6 +87,19 @@ export function bayShape(o: Pick<Opening, "width" | "bay">, thickness: number): 
   return { outer, inner, windows };
 }
 
+/** A bay's floor from the wall's inside, and what it covers beyond the wall. */
+export function bayFloor(
+  o: Pick<Opening, "width" | "bay">,
+  thickness: number,
+): { inside: number; outside: number } {
+  const { outer, inner } = bayShape(o, thickness);
+  const beyond = (ring: readonly P2[]) => {
+    const [[x0, y0], [x1, y1]] = ring as [P2, P2];
+    return (y1 - y0) * (Math.abs(x0) + Math.abs(x1));
+  };
+  return { inside: o.width * thickness + beyond(inner), outside: beyond(outer) };
+}
+
 /** From a bay's own place to the plan. */
 export function bayPlace(w: WallAxes, o: Pick<Opening, "at" | "swing">): (p: P2) => P2 {
   const out = o.swing === "left" ? 1 : -1;

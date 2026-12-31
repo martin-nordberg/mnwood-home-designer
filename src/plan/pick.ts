@@ -23,7 +23,16 @@ import type {
   StairId,
   WallId,
 } from "../model/types.ts";
-import { dimMiddle, labelBox, labelKey, manualLine, noteBox, roomLabel } from "./labels.ts";
+import {
+  dimMiddle,
+  labelBlocks,
+  labelBox,
+  labelKey,
+  labelOptions,
+  manualLine,
+  noteBox,
+  roomLabel,
+} from "./labels.ts";
 import { pathData, polygonOps } from "./primitives.ts";
 import { dormerNear, type RoofHit, roofAt, roofEdgeAt } from "./roofShapes.ts";
 
@@ -231,15 +240,33 @@ export function itemPath(
   );
 }
 
-/** The room whose label is under the pointer. `text` is the text size in inches. */
-export function labelAt(level: Level, p: P2, text: number, sizes: boolean): RoomId | undefined {
+/** The label under the pointer: its room, and how far it is from its usual place. */
+export function labelAt(
+  level: Level,
+  p: P2,
+  text: number,
+  sizes: boolean,
+  around: Parameters<typeof labelBlocks>[0] & Parameters<typeof labelOptions>[2] = {},
+): { room: RoomId; off: P2 } | undefined {
+  const blocks = labelBlocks(around);
   const graph = levelGraph(level);
   for (const [id, area] of roomAreas(level)) {
     const room = level.rooms[id];
-    const l = room && roomLabel(graph, room, area, text, sizes, level.dims.changes[labelKey(id)]);
+    const l =
+      room &&
+      roomLabel(
+        graph,
+        room,
+        area,
+        text,
+        sizes,
+        level.dims.changes[labelKey(id)],
+        labelOptions(level, id, around, blocks),
+      );
     if (!l) continue;
     const { width, height } = labelBox(l, text);
-    if (Math.abs(p[0] - l.at[0]) < width / 2 && Math.abs(p[1] - l.at[1]) < height / 2) return id;
+    if (Math.abs(p[0] - l.at[0]) < width / 2 && Math.abs(p[1] - l.at[1]) < height / 2)
+      return { room: id, off: [l.at[0] - room.seed.x, l.at[1] - room.seed.y] };
   }
   return undefined;
 }

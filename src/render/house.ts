@@ -272,25 +272,13 @@ export class House {
     this.group.updateMatrixWorld(true);
     for (const { group, shown } of this.levels.values())
       for (const s of group.visible ? shown.values() : []) {
-        const { spec, at, angle, glass } = s.next ?? s.piece;
+        const piece = s.next ?? s.piece;
         const item = s.mesh.userData.item as HouseItem | undefined;
-        if (glass || (of && !(item && of(item)))) continue;
+        if (piece.glass || (of && !(item && of(item)))) continue;
         if (!s.mesh.parent?.visible) continue;
-        for (const face of spec.roof?.own.faces ?? [])
-          for (const [x, y, z] of face.flat())
-            box.expandByPoint(p.set(x, y, z).applyMatrix4(group.matrixWorld));
-        for (const { outline, z: span, upright } of spec.prisms)
-          for (const [x, v] of outline[0] ?? [])
-            for (const w of span) {
-              const [y, h] = upright ? [w, v] : [v, w];
-              box.expandByPoint(
-                p
-                  .set(x, y, h)
-                  .applyAxisAngle(UP, angle)
-                  .add(new Vector3(...at))
-                  .applyMatrix4(group.matrixWorld),
-              );
-            }
+        const points = corners(piece);
+        for (let i = 0; i < points.length; i += 3)
+          box.expandByPoint(p.fromArray(points, i).applyMatrix4(group.matrixWorld));
       }
     return box;
   }
@@ -464,4 +452,29 @@ const doorOf = ({ mesh }: Shown) => {
 
 const isRoof = (p: Piece) => p.item?.kind === "roof" || p.item?.kind === "dormer";
 
-const UP = new Vector3(0, 0, 1);
+const reaches = new WeakMap<Piece, readonly number[]>();
+
+/** Points in its level that show how far a piece reaches. */
+function corners(piece: Piece): readonly number[] {
+  const known = reaches.get(piece);
+  if (known) return known;
+  const { spec, at, angle } = piece;
+  const out: number[] = [];
+  // A roof's faces are in the level's own coordinates already.
+  for (const [x, y, z] of (spec.roof?.own.faces ?? []).flat(2)) out.push(x, y, z);
+  // The box around all its blocks: it's turned like the piece, so it's no larger than that.
+  const box = new Box3();
+  const p = new Vector3();
+  for (const { outline, z: span, upright } of spec.prisms)
+    for (const [x, v] of outline[0] ?? [])
+      for (const w of span) box.expandByPoint(upright ? p.set(x, w, v) : p.set(x, v, w));
+  if (!box.isEmpty()) {
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    for (const x of [box.min.x, box.max.x])
+      for (const y of [box.min.y, box.max.y])
+        for (const z of [box.min.z, box.max.z])
+          out.push(at[0] + x * c - y * s, at[1] + x * s + y * c, at[2] + z);
+  }
+  reaches.set(piece, out);
+  return out;
+}

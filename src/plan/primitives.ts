@@ -21,7 +21,15 @@ import type { P2, RoomArea, Segment } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
 import type { ItemColor, Level, WallKind } from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
-import { dimLines, dimMiddle, itemLabel, manualLine, roomLabel } from "./labels.ts";
+import {
+  dimLines,
+  dimMiddle,
+  itemLabel,
+  labelBlocks,
+  labelOptions,
+  manualLine,
+  roomLabel,
+} from "./labels.ts";
 import { openingShapes } from "./openingShapes.ts";
 import { chimneyPrims, drawn, roofPrims } from "./roofShapes.ts";
 import { stairPrims } from "./stairShapes.ts";
@@ -174,6 +182,7 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
   const graph = levelGraph(level);
   const out: Prim[] = [];
   const ids = new Map([...roomAreas(level)].map(([id, a]) => [a, id]));
+  const blocks = labelBlocks(options);
   for (const [i, area] of graph.rooms.entries()) {
     const known = ids.get(area);
     const room = known === undefined ? undefined : level.rooms[known];
@@ -202,7 +211,7 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
       text,
       dims,
       level.dims.changes[`room:${known}`],
-      known === undefined ? undefined : options.headroom?.areas.get(known),
+      labelOptions(level, known as string, options, blocks),
     );
     if (!label) continue;
     const { at, lines, scale, upright, leader } = label;

@@ -13,11 +13,14 @@
 import {
   AmbientLight,
   Box3,
+  BufferAttribute,
+  BufferGeometry,
   Color,
   DirectionalLight,
-  GridHelper,
   Group,
   type Intersection,
+  LineBasicMaterial,
+  LineSegments,
   Mesh,
   MeshBasicMaterial,
   type Object3D,
@@ -35,6 +38,7 @@ import {
   WebGLRenderer,
 } from "three";
 import type { SavedView } from "../model/types.ts";
+import { groundLines } from "./groundGrid.ts";
 import { LAYOUT_VIEWS, type Layout, layoutRects, type Rect } from "./layout.ts";
 import {
   type Basis,
@@ -126,10 +130,11 @@ export class Renderer {
   private readonly gap = new Color("#24385a");
   protected width = 1;
   protected height = 1;
-  private readonly grid: GridHelper;
+  private readonly grid = new LineSegments(new BufferGeometry(), new LineBasicMaterial());
   /** What one walks on outdoors, seen only while walking. */
   private readonly lawn = new Mesh(new ShapeGeometry(), new MeshBasicMaterial({ color: LAWN }));
   private gridShown = true;
+  private gridHoles = "";
   private pending = false;
   /** The viewports the next frame draws; all of them when the scene or the layout changed. */
   private dirty = new Set<Viewport>();
@@ -171,11 +176,7 @@ export class Renderer {
     key.position.set(1, -2, 3);
     const fill = new DirectionalLight(0xffffff, 0.6);
     fill.position.set(-2, 1, 1);
-    // The ground: 10 ft squares over 400 ft.
-    this.grid = new GridHelper(4800, 40);
-    this.grid.rotation.x = Math.PI / 2; // it lies in XZ; the ground is XY (Z up)
-    this.grid.geometry.deleteAttribute("color");
-    this.grid.material.vertexColors = false;
+    this.setGround(0);
     this.lawn.visible = false;
     this.scene.add(key, fill, this.grid, this.lawn, this.world, this.overlay);
 
@@ -188,6 +189,7 @@ export class Renderer {
   dispose(): void {
     this.resizeObserver.disconnect();
     this.grid.geometry.dispose();
+    this.grid.material.dispose();
     this.lawn.geometry.dispose();
     this.lawn.material.dispose();
     this.renderer.dispose();
@@ -569,9 +571,13 @@ export class Renderer {
     return out;
   }
 
-  /** The height the grid lies at. */
-  setGround(z: number): void {
+  /** The height the grid lies at, and the parts of the buildings that go down through it. */
+  setGround(z: number, holes: readonly (readonly (readonly [number, number])[])[] = []): void {
     this.grid.position.z = z;
+    const key = JSON.stringify(holes);
+    if (key === this.gridHoles) return;
+    this.gridHoles = key;
+    this.grid.geometry.setAttribute("position", new BufferAttribute(groundLines(holes), 3));
   }
 
   /** Ray-cast into `objects` at a canvas pixel. */

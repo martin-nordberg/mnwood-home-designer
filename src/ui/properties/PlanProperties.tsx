@@ -28,6 +28,7 @@ import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
 import { COLOR_NAMES, sizePreset } from "../../data/sizes.ts";
 import { besideLevel } from "../../derive/beside.ts";
 import { levelDims } from "../../derive/dimensions.ts";
+import { roomFloor } from "../../derive/floorArea.ts";
 import { headroom } from "../../derive/headroom.ts";
 import { levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
 import { roomSides } from "../../derive/roomSides.ts";
@@ -88,6 +89,10 @@ export function RoomProperties(props: { item: Of<"room"> }) {
   const sides = () => {
     const [l, a] = [level(), area()];
     return l && a && roomSides(levelGraph(l), a);
+  };
+  const floor = () => {
+    const l = level();
+    return l && roomFloor(l, props.item.id);
   };
   /** In an attic. */
   const usable = () => {
@@ -156,7 +161,7 @@ export function RoomProperties(props: { item: Of<"room"> }) {
             {(a) => (
               <>
                 <Row label="Area">
-                  <span class="prop-readonly">{formatArea(a().area)}</span>
+                  <span class="prop-readonly">{formatArea(floor() ?? a().area)}</span>
                 </Row>
                 <Show when={usable()}>
                   {(u) => (

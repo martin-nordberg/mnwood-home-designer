@@ -59,6 +59,11 @@ export interface Prism {
     over?: RoofBody;
   };
   /**
+   * What stands outdoors, over a lower roof beside it, is another surface: from the middle of the
+   * wall to beyond its face, along Y, and above these roofs.
+   */
+  outside?: { y: [number, number]; roofs: RoofBody[]; slot: number }[];
+  /**
    * Taken away. What's left shows the cutter's surface. With a `rise`, the top is an arch along X
    * that starts this far below it.
    */
@@ -157,6 +162,29 @@ const prismMesh = (k: Kernel, p: Prism, height: number): MeshData =>
       const { over } = p.under;
       if (over) body = a.own(k.subtract(body, [a.own(below(k, over, over.thickness - EMBED))]));
     }
+    for (const { y, roofs, slot } of p.outside ?? []) {
+      const xs = p.outline.flat().map((q) => q[0]);
+      const [x0, x1] = [Math.min(...xs) - 1, Math.max(...xs) + 1];
+      const [y0, y1] = [Math.min(...y), Math.max(...y)];
+      const low = Math.min(...roofs.map((r) => r.eave));
+      const high = Math.max(p.z[1], ...(p.under?.roofs ?? []).map((r) => r.top + 1));
+      if (high - low < NEAR) continue;
+      const ring: Vec2[] = [
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1],
+      ];
+      const air = a.own(
+        k.subtract(
+          block([ring], low, high - low, slot),
+          roofs.map((r) => a.own(below(k, r, 0))),
+        ),
+      );
+      const skin = a.own(k.tag(a.own(k.intersect(body, air)), slot + 1));
+      const by = y[1] > y[0] ? SKIN : -SKIN;
+      body = a.own(k.union([body, a.own(k.translate(skin, [0, by, 0]))]));
+    }
     if (!p.cuts?.length) return k.toMesh(body);
     const tools = p.cuts.map((c) => {
       const box = block([c.outline], c.z[0], c.z[1] - c.z[0], c.slot);
@@ -184,6 +212,8 @@ const prismMesh = (k: Kernel, p: Prism, height: number): MeshData =>
 
 /** Walls reach this far into the roof, so that no light shows between them. */
 const EMBED = 0.25;
+/** Siding over a lower roof stands out this far, so that it isn't lost in the wall. */
+const SKIN = 0.03;
 /** Ceilings hang this far under it. */
 const LINING = 0.5;
 const FAR = 1000;

@@ -30,9 +30,10 @@ import {
   underGlass,
   wallUnder,
 } from "./roofPieces.ts";
+import type { RoofPlan } from "./roofs.ts";
 import { guardPieces, stairPieces } from "./stairPieces.ts";
 import { unitOf, unitSpec } from "./units.ts";
-import type { P2, RoomArea, Segment } from "./wallGraph.ts";
+import { inPolygon, type P2, type RoomArea, type Segment } from "./wallGraph.ts";
 
 export interface PieceItem {
   kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney";
@@ -91,10 +92,19 @@ const CLEAR = 0.1;
 export const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
 
 type Raw = Omit<Piece, "key">;
-export const piece = (p: Raw): Piece => ({ ...p, key: JSON.stringify(p.spec) });
+/** Doors and windows of one kind share their description, and so its text. */
+const keys = new WeakMap<SolidSpec, string>();
+export const piece = (p: Raw): Piece => {
+  let key = keys.get(p.spec);
+  if (key === undefined) {
+    key = JSON.stringify(p.spec);
+    keys.set(p.spec, key);
+  }
+  return { ...p, key };
+};
 
 /** Of its own, or up to the higher of the ceilings beside it. */
-function wallHeight(level: Level, s: Segment, beside: Beside): number {
+export function wallHeight(level: Level, s: Segment, beside: Beside): number {
   const w = level.walls[s.wall] as Wall;
   const own = w.height ?? WALL_DEFAULTS[w.kind].height;
   if (own !== undefined) return own;
@@ -109,7 +119,7 @@ function wallHeight(level: Level, s: Segment, beside: Beside): number {
 }
 
 /** The room that an area is, if it has a name. */
-function roomOf(level: Level, area: RoomArea | undefined) {
+export function roomOf(level: Level, area: RoomArea | undefined) {
   for (const [id, a] of roomAreas(level))
     if (a === area) return { id, room: level.rooms[id] as Room };
   return undefined;
@@ -174,18 +184,42 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
       ...(out ? { out } : {}),
     };
     const face = (room: number) => (room < 0 ? SURFACES.siding : SURFACES.wall);
-    const colors = [face(s.leftRoom), face(s.rightRoom), SURFACES.cut, SURFACES.trim];
+    const colors = [
+      face(s.leftRoom),
+      face(s.rightRoom),
+      SURFACES.cut,
+      SURFACES.trim,
+      SURFACES.siding,
+    ];
     const id = `wall:${s.wall}:${n}`;
     const covers = beside.covers ?? [];
     const rooms = [s.leftRoom, s.rightRoom].map((i) => roomOf(level, graph.rooms[i])?.room);
     const attic = !!beside.above?.attic && Object.keys(beside.above.walls).length > 0;
     const how = wallUnder(level, wall, rooms, covers, attic);
     let under: Prism["under"];
+    let outside: NonNullable<Prism["outside"]> = [];
     if (how) {
       const z = covers[0]?.floor ?? 0;
       const at = [s.from[0], s.from[1], level.attic ? z + atticFloor(level, beside) : z] as const;
       const roofs = covers.map((c) => placed(c.body as RoofBody, at, base.angle));
       under = { roofs: roofs.filter((r) => near(r.walls, outline)), ...how };
+      const { left: l, right: r } = { left: s.leftFace, right: s.rightFace };
+      outside = [
+        { room: s.leftRoom, face: l, other: r, y: left[0][1], k: 1 },
+        { room: s.rightRoom, face: r, other: l, y: right[0][1], k: -1 },
+      ].flatMap(({ room, face, other, y, k }) => {
+        if (room < 0) return [];
+        const [mine, theirs] = [roofsOver(covers, face, u, k), roofsOver(covers, other, u, -k)];
+        // Under one roof on both sides, nothing of it's outdoors.
+        if (!mine.length || theirs.every((c) => mine.includes(c))) return [];
+        return [
+          {
+            y: [r3((left[0][1] + right[0][1]) / 2), r3(y + k)] as [number, number],
+            roofs: mine.map((c) => placed(c.body as RoofBody, at, base.angle)),
+            slot: 4,
+          },
+        ];
+      });
     }
     if (wall.kind === "railing" || wall.kind === "glazed") {
       const { solid, glass } = openWork(wall, { outline, left, right, low, height, holes, under });
@@ -227,6 +261,7 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
         : {}),
     };
     if (under) prism.under = under;
+    if (outside.length) prism.outside = outside;
     const seams = [...(before ? [x0] : []), ...(after ? [x1] : [])];
     yield piece({
       ...base,
@@ -235,6 +270,12 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
       colors,
     });
   }
+}
+
+/** The roofs over what's beside a wall, two feet away from the middle of its face. */
+function roofsOver(covers: readonly RoofPlan[], [a, b]: readonly [P2, P2], u: P2, k: number) {
+  const p: P2 = [(a[0] + b[0]) / 2 - u[1] * 24 * k, (a[1] + b[1]) / 2 + u[0] * 24 * k];
+  return covers.filter((c) => c.body && inPolygon(p, c.body.walls));
 }
 
 const rect = ([x0, x1]: P2, [y0, y1]: P2): P2[] => [
@@ -586,7 +627,7 @@ function* ceilings(level: Level, beside: Beside): Generator<Piece> {
 }
 
 /** An attic's floor, above the floor of the level that its roof stands on. */
-const atticFloor = (level: Level, { below }: Beside) =>
+export const atticFloor = (level: Level, { below }: Beside) =>
   (below?.ceiling ?? 0) + level.floorThickness;
 
 /** Do two outlines' boxes have something in common? */

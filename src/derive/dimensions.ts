@@ -4,6 +4,7 @@
  */
 
 import type { Level, OpeningId, WallId } from "../model/types.ts";
+import { bayFloors } from "./floorArea.ts";
 import { levelGraph } from "./levelGraph.ts";
 import { onWall, openingAxes, openingOutline } from "./openings.ts";
 import { roomSides, turningPoints } from "./roomSides.ts";
@@ -193,9 +194,13 @@ export function levelArea(
   usable?: ReadonlyMap<string, number>,
 ): FloorArea {
   let rooms = 0;
-  for (const [id, a] of areas)
-    if (!level.rooms[id]?.openToBelow) rooms += usable?.get(id) ?? a.area;
   let outside = 0;
+  const bays = bayFloors(level);
+  for (const [id, a] of areas) {
+    const bay = bays.get(id);
+    outside += bay?.outside ?? 0;
+    if (!level.rooms[id]?.openToBelow) rooms += usable?.get(id) ?? a.area + (bay?.inside ?? 0);
+  }
   for (const p of levelGraph(level).outlines)
     for (let i = 0; i < p.length; i++) {
       const [u, v] = [p[i] as P2, p[(i + 1) % p.length] as P2];
