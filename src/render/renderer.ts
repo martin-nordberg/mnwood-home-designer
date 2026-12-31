@@ -47,11 +47,13 @@ import {
   DEFAULT_DISTANCE,
   DISTANCE_STEP,
   eyeDistance,
+  type FixedView,
   type Frame,
   fieldOfView,
   fitFrame,
   isElevation,
   isStandard,
+  levelBasis,
   orbit,
   pan,
   perspectiveFitScale,
@@ -68,7 +70,7 @@ export interface Viewport {
   id: number;
   kind: ViewKind;
   rect: Rect;
-  /** Own frame, used by iso and free views. */
+  /** Own frame, used by iso and free views, and those of walls. */
   own: Frame;
   q: Quaternion;
   /** Drawn in perspective; standard views ignore it and stay orthographic. */
@@ -85,7 +87,7 @@ export interface Viewport {
 
 /** Whether a viewport is drawn in perspective: only iso and free views can be. */
 export function inPerspective(vp: Pick<Viewport, "kind" | "perspective">): boolean {
-  return vp.perspective && !isStandard(vp.kind);
+  return vp.perspective && !isStandard(vp.kind) && vp.kind !== "wall";
 }
 
 export interface FrameStats {
@@ -154,6 +156,8 @@ export class Renderer {
   planBounds: () => Box3 = () => EMPTY_BOUNDS.clone();
   /** What the elevations fit. */
   sideBounds: () => Box3 = () => this.bounds();
+  /** The wall that's seen from inside. */
+  wallBounds: () => Box3 = () => this.bounds();
   /** How the building is turned that the elevations are square to, in radians. */
   private turn = 0;
   onStats?: (s: FrameStats) => void;
@@ -254,7 +258,9 @@ export class Renderer {
         kind,
         rect: { x: 0, y: 0, width: 1, height: 1 },
         own: { center: this.shared.center.clone(), unitsPerPx: this.shared.unitsPerPx },
-        q: basisToQuaternion(viewBasis(kind === "free" ? "iso" : kind, this.turn)),
+        q: basisToQuaternion(
+          viewBasis(kind === "free" || kind === "wall" ? "iso" : kind, this.turn),
+        ),
         // A viewport keeps its projection through layout changes.
         perspective: before[id]?.perspective ?? false,
         distance: before[id]?.distance ?? DEFAULT_DISTANCE,
@@ -285,13 +291,28 @@ export class Renderer {
   }
 
   /** Switch a viewport to a standard view or iso, animated. */
-  setView(vp: Viewport, kind: Exclude<ViewKind, "free">, animate = true): void {
+  /** Looks square at a wall from inside its room [VIEW-03]. */
+  setWall(vp: Viewport, dir: Vector3, fit = true): void {
+    const q = basisToQuaternion(levelBasis(dir));
+    if (vp.kind === "wall" && !fit && vp.q.angleTo(q) < 1e-6) return;
+    vp.kind = "wall";
+    vp.q.copy(q);
+    if (fit) this.fitWall(vp);
+    this.viewsChanged();
+  }
+  private fitWall(vp: Viewport): void {
+    const { width, height } = vp.rect;
+    const f = fitFrame(this.wallBounds(), this.basisOf(vp), width * 0.9, height * 0.8, 1);
+    vp.own = f;
+  }
+
+  setView(vp: Viewport, kind: FixedView, animate = true): void {
     const from = vp.q.clone();
     const to = basisToQuaternion(viewBasis(kind, this.turn));
     const wasStandard = isStandard(vp.kind);
     if (kind === "iso") {
       const fit = fitFrame(this.bounds(), viewBasis("iso"), vp.rect.width, vp.rect.height);
-      vp.own = wasStandard || vp.kind === "free" ? fit : vp.own;
+      vp.own = wasStandard || vp.kind !== "iso" ? fit : vp.own;
     }
     const drafted = (v: Viewport) => isStandard(v.kind) && v.kind !== "plan";
     const alone = !this.viewports.some(drafted);
@@ -413,7 +434,7 @@ export class Renderer {
    * switches it to iso first, since standard views are always orthographic.
    */
   setPerspective(vp: Viewport, on: boolean): void {
-    if (on && isStandard(vp.kind)) this.setView(vp, "iso");
+    if (on && (isStandard(vp.kind) || vp.kind === "wall")) this.setView(vp, "iso");
     vp.perspective = on;
     this.viewsChanged();
   }
@@ -453,6 +474,10 @@ export class Renderer {
     for (const vp of this.viewports) {
       if (vp.kind === "plan") {
         this.fitPlan(vp, planBox);
+        continue;
+      }
+      if (vp.kind === "wall") {
+        this.fitWall(vp);
         continue;
       }
       const pad = isStandard(vp.kind) ? this.fitPad(vp) : 0;
@@ -616,7 +641,7 @@ export class Renderer {
     vp.eye = undefined;
     vp.kind = c.kind;
     // The elevations turn with the building, so theirs may have changed.
-    if (c.kind === "free") vp.q.set(...c.q).normalize();
+    if (c.kind === "free" || c.kind === "wall") vp.q.set(...c.q).normalize();
     else vp.q.copy(basisToQuaternion(viewBasis(c.kind, this.turn)));
     vp.perspective = c.perspective;
     vp.distance = clampDistance(c.distance);

@@ -54,6 +54,7 @@ export const MENUS: MenuDef[] = [
       "view.left",
       "view.right",
       "view.iso",
+      "view.wall",
       "-",
       "view.fit",
       "view.fitSelection",

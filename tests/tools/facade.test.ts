@@ -37,10 +37,10 @@ function house() {
     type: "mouse",
     ...more,
   });
-  const drag = (right: P2, from: P2, to: P2, i?: number, more: Partial<FacePointer> = {}) => {
+  const drag = (side: P2, from: P2, to: P2, i?: number, more: Partial<FacePointer> = {}) => {
     const item =
       i === undefined ? undefined : ({ kind: "opening", ...at, id: ids[i] as string } as const);
-    const hit = facade.down(pointer(from, { ...more, ...(item ? { item } : {}) }), right);
+    const hit = facade.down(pointer(from, { ...more, ...(item ? { item } : {}) }), { right: side });
     if (!hit) return false;
     facade.drag(pointer(to, more));
     facade.up();
@@ -56,9 +56,9 @@ describe("doors and windows in an elevation [VIEW-11]", () => {
     const b =
       d.session.store.current().variants[d.session.store.currentVariant()]?.buildings[at.building];
     if (!b) throw new Error();
-    const front = faceOpenings(at.building, b, FRONT);
+    const front = faceOpenings(at.building, b, { right: FRONT });
     expect(front.map((f) => f.id).sort()).toEqual([ids[0], ids[1], ids[3]].sort() as string[]);
-    const [back] = faceOpenings(at.building, b, BACK);
+    const [back] = faceOpenings(at.building, b, { right: BACK });
     expect(back?.id).toBe(ids[2] as string);
     expect(((back?.x[0] ?? 0) + (back?.x[1] ?? 0)) / 2).toBeCloseTo(-240, 0);
   });
@@ -92,14 +92,13 @@ describe("doors and windows in an elevation [VIEW-11]", () => {
     expect(o(0).sill).toBe(o(1).sill - 20);
     drag(FRONT, [96, 40], [96, 58.6], 0);
     expect(o(0).sill).toBe(o(1).sill);
-    facade.down(
-      pointer([96, 60], { item: { kind: "opening", ...at, id: ids[0] as string } }),
-      FRONT,
-    );
+    facade.down(pointer([96, 60], { item: { kind: "opening", ...at, id: ids[0] as string } }), {
+      right: FRONT,
+    });
     facade.drag(pointer([96, 40]));
     flush();
     expect(facade.busy()).toBe(true);
-    expect(facade.shapes(FRONT).some((s) => s.kind === "label")).toBe(true);
+    expect(facade.shapes({ right: FRONT }).some((s) => s.kind === "label")).toBe(true);
     facade.cancel();
     expect(o(0).sill).toBe(o(1).sill);
   });
@@ -108,7 +107,9 @@ describe("doors and windows in an elevation [VIEW-11]", () => {
     const { d, o, drag, facade, at, ids } = house();
     d.session.selection.set([{ kind: "opening", ...at, id: ids[0] as string }]);
     flush();
-    const spots = facade.shapes(FRONT).flatMap((s) => (s.kind === "handle" ? [s.at] : []));
+    const spots = facade
+      .shapes({ right: FRONT })
+      .flatMap((s) => (s.kind === "handle" ? [s.at] : []));
     expect(spots).toHaveLength(4);
     const before = { ...o(0) };
     const [, right, , bottom] = spots as [P2, P2, P2, P2];
@@ -128,10 +129,9 @@ describe("doors and windows in an elevation [VIEW-11]", () => {
     const { d, o, drag, facade, pointer, at, ids } = house();
     expect(drag(FRONT, [200, 90], [220, 90])).toBe(false);
     const before = { ...o(1) };
-    facade.down(
-      pointer([360, 60], { item: { kind: "opening", ...at, id: ids[1] as string } }),
-      FRONT,
-    );
+    facade.down(pointer([360, 60], { item: { kind: "opening", ...at, id: ids[1] as string } }), {
+      right: FRONT,
+    });
     facade.drag(pointer([380, 60]));
     expect(d.key("Escape")).toBe(true);
     expect(facade.busy()).toBe(false);
@@ -156,11 +156,11 @@ describe("doors and windows in an elevation [VIEW-11]", () => {
     const b =
       d.session.store.current().variants[d.session.store.currentVariant()]?.buildings[at.building];
     if (!b) throw new Error();
-    const f = faceOpenings(at.building, b, FRONT).find((x) => x.id === id);
+    const f = faceOpenings(at.building, b, { right: FRONT }).find((x) => x.id === id);
     expect(f?.floor).toBeGreaterThan(96);
     const z = f?.z[0] ?? 0;
     const item = { kind: "opening", building: at.building, level: "up", id } as const;
-    facade.down(pointer([120, z + 5], { item }), FRONT);
+    facade.down(pointer([120, z + 5], { item }), { right: FRONT });
     facade.drag(pointer([120, z - 3]));
     facade.up();
     expect(d.level().openings[id]?.sill).toBe(w.sill - 8);

@@ -10,7 +10,10 @@ import { type Box3, Matrix4, Quaternion, Vector3 } from "three";
 
 export type StandardView = "front" | "back" | "left" | "right" | "top" | "bottom";
 /** A plan is looked at from above, but is a drawing of one level, not a view of the roof. */
-export type ViewKind = StandardView | "plan" | "iso" | "free";
+/** A wall is seen from inside its room, square to it [VIEW-03]. */
+export type ViewKind = StandardView | "plan" | "iso" | "free" | "wall";
+/** Those that always look the same way. */
+export type FixedView = Exclude<ViewKind, "free" | "wall">;
 
 export const VIEW_LABELS: Record<ViewKind, string> = {
   plan: "Plan",
@@ -22,6 +25,7 @@ export const VIEW_LABELS: Record<ViewKind, string> = {
   top: "From above",
   bottom: "Underside",
   free: "3-D",
+  wall: "Interior",
 };
 
 export const STANDARD_VIEWS: readonly StandardView[] = [
@@ -67,7 +71,10 @@ function basis(dir: Vector3, up: Vector3): Basis {
 const ISO_DIR = new Vector3(-1, 1, -1);
 
 /** The elevations of a building that's turned by an angle stand square to it [VIEW-02]. */
-export function viewBasis(kind: Exclude<ViewKind, "free">, turn = 0): Basis {
+/** Looks along the level this way. */
+export const levelBasis = (dir: Vector3): Basis => basis(dir, Z);
+
+export function viewBasis(kind: FixedView, turn = 0): Basis {
   const b = straight(kind);
   if (!turn || !isElevation(kind)) return b;
   const by = (v: Vector3) => v.applyAxisAngle(Z, turn);
@@ -77,7 +84,7 @@ export function viewBasis(kind: Exclude<ViewKind, "free">, turn = 0): Basis {
 export const isElevation = (kind: ViewKind) => isStandard(kind) && !FLAT.includes(kind);
 const FLAT: readonly ViewKind[] = ["plan", "top", "bottom"];
 
-function straight(kind: Exclude<ViewKind, "free">): Basis {
+function straight(kind: FixedView): Basis {
   switch (kind) {
     case "front":
       return basis(Y.clone(), Z);

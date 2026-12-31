@@ -37,6 +37,7 @@ import { selKey } from "./selection.ts";
 import type { Session } from "./session.ts";
 import { insertTracing } from "./tracing.ts";
 import type { ToolId, ViewName } from "./ui.ts";
+import { showWall, suggestWall } from "./wallView.ts";
 
 interface Def {
   id: string;
@@ -137,6 +138,12 @@ const DEFS: Def[] = [
   { id: "edit.delete", label: "Delete", shortcut: "Delete" },
   { id: "edit.preferences", label: "Preferences…" },
   ...VIEWS.map(([view, label, shortcut]) => ({ id: `view.${view}`, label, shortcut })),
+  {
+    id: "view.wall",
+    label: "Wall from inside",
+    shortcut: "Shift+W",
+    hint: "Look square at a wall of a room: the one that goes with what's selected",
+  },
   { id: "view.fit", label: "Zoom to fit", shortcut: "Z" },
   { id: "view.fitSelection", label: "Zoom to selection", shortcut: "Shift+Z" },
   {
@@ -529,6 +536,10 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   });
   for (const [view] of VIEWS)
     bind(`view.${view}`, { run: () => ui.viewRequests.emit({ kind: "view", view }) });
+  bind("view.wall", {
+    run: () => showWall(session, suggestWall(session)),
+    enabled: () => !!place().level,
+  });
   bind("view.fit", { run: () => ui.viewRequests.emit({ kind: "fit" }) });
   bind("view.fitSelection", {
     run: () => ui.viewRequests.emit({ kind: "fitSelection" }),

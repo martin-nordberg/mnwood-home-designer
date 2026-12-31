@@ -7,6 +7,8 @@ import type { ContextItem } from "../../app/ui.ts";
 import { MenuItem } from "../menubar/MenuBar.tsx";
 
 const ITEM_ITEMS = [
+  "view.wall",
+  "-",
   "edit.copy",
   "edit.duplicate",
   "edit.mirror",

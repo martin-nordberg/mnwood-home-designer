@@ -68,6 +68,8 @@ interface LevelScene {
 export interface Cutaway {
   /** Only this building. */
   only?: string;
+  /** Only this level of it, and no roofs. */
+  level?: string;
   /** Nothing over the floor of this level, in its building. */
   under?: { building: string; levels: ReadonlySet<string>; top: string };
   /** The outer walls that face this way, in the world. */
@@ -76,6 +78,30 @@ export interface Cutaway {
   whole?: boolean;
   /** All on the far side of a cut [VIEW-09]. */
   section?: SectionLine;
+}
+
+const planeOf = (s: SectionLine) => {
+  const [x, y] = looking(s);
+  return { x, y, w: -(x * s.a[0] + y * s.a[1]) };
+};
+/** A section, as a piece's own coordinates have it. */
+function planeIn(mesh: Mesh, s: SectionLine | { x: number; y: number; w: number }) {
+  const { x, y, w } = "a" in s ? planeOf(s) : s;
+  const m = mesh.matrixWorld.elements;
+  const [cos, sin] = [m[0] as number, m[1] as number];
+  return {
+    normal: [x * cos + y * sin, y * cos - x * sin] as const,
+    w: w + x * (m[12] as number) + y * (m[13] as number),
+  };
+}
+/** Triangles that can be seen from in front and from behind. */
+function bothSides(faces: Float32Array): Float32Array {
+  const out = new Float32Array(faces.length * 2);
+  out.set(faces);
+  for (let i = 0; i < faces.length; i += 9)
+    for (const [k, from] of [0, 6, 3].entries())
+      out.set(faces.subarray(i + from, i + from + 3), faces.length + i + 3 * k);
+  return out;
 }
 
 /** Paint being tried out: where, and its color. */
@@ -205,8 +231,7 @@ export class House {
   /** Sets up the next view to be drawn or picked in. */
   cut(c: Cutaway): void {
     if (c.section) {
-      const [x, y] = looking(c.section);
-      const w = -(x * c.section.a[0] + y * c.section.a[1]);
+      const { x, y, w } = planeOf(c.section);
       this.section.value.set(x, y, 0, w);
       this.plane.set(new Vector3(x, y, 0), w);
     }
@@ -216,10 +241,11 @@ export class House {
       const [building, level] = key.split("/") as [string, string];
       const doll = c.under?.building === building ? c.under : undefined;
       l.group.visible =
-        (c.whole || this.levelShown(building, level)) &&
+        (c.whole || c.level !== undefined || this.levelShown(building, level)) &&
         (c.only === undefined || c.only === building) &&
-        (!doll || doll.levels.has(level));
-      l.roofs.visible = (c.whole || this.roofsShown) && !doll;
+        (!doll || doll.levels.has(level)) &&
+        (c.level === undefined || c.level === level);
+      l.roofs.visible = (c.whole || this.roofsShown) && !doll && c.level === undefined;
       if (!l.group.visible) continue;
       const a = l.group.rotation.z;
       const [x, y] = c.facing ?? [0, 0];
@@ -242,14 +268,7 @@ export class House {
       return;
     }
     const { mesh } = s;
-    // The section, as the piece's own coordinates have it.
-    const m = mesh.matrixWorld.elements;
-    const { x, y, w } = this.section.value;
-    const [cos, sin] = [m[0] as number, m[1] as number];
-    const plane = {
-      normal: [x * cos + y * sin, y * cos - x * sin] as const,
-      w: w + x * (m[12] as number) + y * (m[13] as number),
-    };
+    const plane = planeIn(mesh, this.section.value);
     const key = [...plane.normal, plane.w, mesh.geometry.id].join();
     if (s.cap?.key !== key) {
       this.dropCap(s);
@@ -311,17 +330,21 @@ export class House {
   }
 
   /** Everything of one building, for its elevations: also what's hidden on screen [OUT-01]. */
-  async parts(building: string): Promise<LinePart[]> {
+  async parts(
+    building: string,
+    wall?: { level: string; section: SectionLine },
+  ): Promise<LinePart[]> {
     while (!this.settled) await new Promise((done) => setTimeout(done, 30));
     this.group.updateMatrixWorld(true);
     const { doors } = this;
     this.openDoors(new Map());
     const out: LinePart[] = [];
     for (const [key, { shown }] of this.levels) {
-      if (!key.startsWith(`${building}/`)) continue;
+      if (wall ? key !== `${building}/${wall.level}` : !key.startsWith(`${building}/`)) continue;
       for (const { mesh, lines, ready, piece } of shown.values()) {
         // Ceilings are thin, and indoors.
-        if (!ready || piece.id.startsWith("ceiling:")) continue;
+        if (!ready || (!wall && piece.id.startsWith("ceiling:"))) continue;
+        if (wall && isRoof(piece)) continue;
         const positions = mesh.geometry.getAttribute("position").array as Float32Array;
         const edges = lines.geometry.getAttribute("position").array as Float32Array;
         out.push({
@@ -329,6 +352,16 @@ export class House {
           ...(piece.glass ? {} : { edges }),
           matrix: mesh.matrixWorld.toArray(),
         });
+        const cap =
+          wall &&
+          !piece.glass &&
+          sliceSolid(positions, mesh.geometry.getIndex()?.array, planeIn(mesh, wall.section));
+        if (cap)
+          out.push({
+            positions: bothSides(cap.faces),
+            edges: cap.edges,
+            matrix: mesh.matrixWorld.toArray(),
+          });
       }
     }
     this.openDoors(doors);

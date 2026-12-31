@@ -15,16 +15,17 @@ import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import type { ContextItem } from "../../app/ui.ts";
 import { EYE, type WalkKey } from "../../app/walker.ts";
+import { cutBefore, wallNow } from "../../app/wallView.ts";
 import { isWindow } from "../../data/openings.ts";
 import { sideRight } from "../../derive/dimensions.ts";
 import { lookOf } from "../../derive/finishes.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
-import { intoSection } from "../../derive/section.ts";
-import type { P2 } from "../../derive/wallGraph.ts";
+import { intoSection, toSite } from "../../derive/section.ts";
 import { groundOf, sunken } from "../../flow/grid.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
+import type { Building } from "../../model/types.ts";
 import { linesOf } from "../../outputs/linesOf.ts";
 import { savePictures } from "../../persistence/savePicture.ts";
 import { PlanShapes } from "../../plan/PlanDrawing.tsx";
@@ -38,13 +39,14 @@ import { type Projection, sameProjection, snapshot } from "../../render/projecti
 import { EMPTY_BOUNDS, inPerspective, Renderer, type Viewport } from "../../render/renderer.ts";
 import { workerMaker } from "../../render/solidSource.ts";
 import {
+  type FixedView,
   isElevation,
   VIEW_DISTANCES,
   VIEW_LABELS,
   type ViewKind,
   viewBasis,
 } from "../../render/views.ts";
-import type { FacePointer } from "../../tools/facade.ts";
+import type { FacePointer, FaceView } from "../../tools/facade.ts";
 import {
   headroomHere,
   pickOptions,
@@ -53,12 +55,14 @@ import {
   visibleDims,
 } from "../../tools/shared.ts";
 import type { ToolPointer } from "../../tools/tool.ts";
-import { FacadeView } from "./FacadeView.tsx";
+import { type FaceWall, unitOver } from "../../tools/wallItems.ts";
+import { FacadeView, RIM } from "./FacadeView.tsx";
 import { PlanView } from "./PlanView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
 import { WalkMap } from "./WalkMap.tsx";
+import { WallBar } from "./WallBar.tsx";
 
-type PickableView = Exclude<ViewKind, "free">;
+type PickableView = FixedView;
 
 interface ViewInfo {
   id: number;
@@ -67,8 +71,13 @@ interface ViewInfo {
   perspective: boolean;
 }
 
-/** What's to the right in each elevation, in the building's coordinates. */
-const RIGHTS: Partial<Record<ViewKind, P2>> = sideRight;
+/** The elevations: what's to the right in each, in the building's coordinates. */
+const SIDES: Partial<Record<ViewKind, FaceView>> = {
+  front: { right: sideRight.front },
+  back: { right: sideRight.back },
+  left: { right: sideRight.left },
+  right: { right: sideRight.right },
+};
 
 /** How near a click has to be to a wall, in CSS px [INPUT-02]. */
 const PICK_PX = 5;
@@ -106,11 +115,19 @@ export function Viewports() {
   );
   /** The viewport one walks in. */
   const [walkIn, setWalkIn] = createSignal<number | undefined>(undefined, { ownedWrite: true });
+  /** What the elevation in a view is of. */
+  const faceOf = (kind: ViewKind): FaceView | undefined => {
+    if (kind !== "wall") return SIDES[kind];
+    const wall = wallNow(place().variant, ui.wall());
+    return wall && { right: wall.view.line.u, wall };
+  };
   let container: HTMLDivElement | undefined;
   let canvas: HTMLCanvasElement | undefined;
 
   /** The active viewport, without the signal's delay. */
   let activeView = 0;
+  /** Keeps the view of a wall square to it as the house changes. */
+  let followWall: (() => void) | undefined;
   let walks: { begin(): void; end(): void } | undefined;
 
   const jitterFor = (pointerType: string) =>
@@ -148,10 +165,48 @@ export function Viewports() {
       if (!ui.oneBuilding()) return r.bounds();
       return orEmpty(house.bounds((i) => i.building === buildingId));
     };
+    const wallCut = ({ ref, view }: FaceWall) =>
+      cutBefore(place().variant.buildings[ref.building] as Building, view);
+    /** The corners of what shows of the wall that's seen from inside. */
+    const wallCorners = (wall: FaceWall): Vector3[] => {
+      const { line, x, z } = wall.view;
+      const at = (place().variant.buildings[wall.ref.building] as Building).place;
+      return x.flatMap((along) => {
+        const p = toSite(at, [line.at[0] + line.u[0] * along, line.at[1] + line.u[1] * along]);
+        return z.map((up) => new Vector3(p[0], p[1], at.floorZ + wall.floor + up));
+      });
+    };
+    r.wallBounds = () => {
+      const wall = wallNow(place().variant, ui.wall());
+      return wall ? new Box3().setFromPoints(wallCorners(wall)) : r.bounds();
+    };
+    /** Which way one looks at it, in the world. */
+    const wallLook = ({ ref, view }: FaceWall) => {
+      const b = place().variant.buildings[ref.building] as Building;
+      const { a, b: c } = wallCut({ ref, view } as FaceWall);
+      return b && new Vector3(-(c[1] - a[1]), c[0] - a[0], 0).normalize();
+    };
+    followWall = () => {
+      const vps = r.getViewports().filter((v) => v.kind === "wall");
+      if (!vps.length) return;
+      const wall = wallNow(place().variant, ui.wall());
+      for (const vp of vps) wall ? r.setWall(vp, wallLook(wall), false) : r.setView(vp, "iso");
+    };
+    const beginWall = (vp: Viewport) => {
+      const wall = wallNow(place().variant, ui.wall());
+      if (wall) r.setWall(vp, wallLook(wall));
+    };
     /** What a view shows of the house. */
     const cut = (vp: Viewport) => {
       figure.face(r.basisOf(vp).dir);
       if (vp.eye) return house.cut({ whole: true });
+      const wall = vp.kind === "wall" ? wallNow(place().variant, ui.wall()) : undefined;
+      if (wall)
+        return house.cut({
+          only: wall.ref.building,
+          level: wall.ref.level,
+          section: wallCut(wall),
+        });
       const { building, buildingId, levelId } = place();
       const side = isElevation(vp.kind);
       const { above, walls } = ui.dollhouse();
@@ -260,10 +315,26 @@ export function Viewports() {
       }
       return hitAt(vp, x, y)?.object.userData.item;
     };
+    const inRoom = (vp: Viewport, wall: FaceWall, x: number, y: number) => {
+      const all = wallCorners(wall).map((p) => r.toScreen(vp, p));
+      const within = (v: number, of: number[]) => v >= Math.min(...of) && v <= Math.max(...of);
+      return (
+        within(
+          x,
+          all.map((p) => p.x),
+        ) &&
+        within(
+          y,
+          all.map((p) => p.y),
+        )
+      );
+    };
     /** The first thing that isn't cut away. Paint goes through glass. */
     const hitAt = (vp: Viewport, x: number, y: number, glass = true) => {
       cut(vp);
-      const { line, on } = ui.section();
+      const wall = vp.kind === "wall" ? wallNow(place().variant, ui.wall()) : undefined;
+      const { line, on } = wall ? { line: wallCut(wall), on: true } : ui.section();
+      if (wall && !inRoom(vp, wall, x, y)) return undefined;
       const hits = r.raycast(x, y, house.meshes())?.hits ?? [];
       return hits.find(
         ({ point, object }) =>
@@ -304,7 +375,7 @@ export function Viewports() {
     const dragFigure = (vp: Viewport, x: number, y: number) => {
       const from = ui.figure();
       if (!from) return;
-      if (isElevation(vp.kind)) {
+      if (isElevation(vp.kind) || vp.kind === "wall") {
         const { right } = r.basisOf(vp);
         const p = r.worldAt(vp, x, y);
         const by = (p.x - from[0]) * right.x + (p.y - from[1]) * right.y;
@@ -418,7 +489,9 @@ export function Viewports() {
     window.addEventListener("keyup", walkKey, true);
     window.addEventListener("blur", letGo);
 
-    const offViews = r.onViewsChange((vps) =>
+    const offViews = r.onViewsChange((vps) => {
+      // The plan marks the wall for as long as it's shown.
+      if (ui.wall() && !vps.some((v) => v.kind === "wall" || v.eye)) ui.setWall(undefined);
       setViews(
         vps.map((v) => ({
           id: v.id,
@@ -426,8 +499,8 @@ export function Viewports() {
           rect: { ...v.rect },
           perspective: inPerspective(v),
         })),
-      ),
-    );
+      );
+    });
     let stale = true;
     const offStale = r.onCameraChange(() => {
       stale = true;
@@ -508,7 +581,9 @@ export function Viewports() {
     const facePointer = (vp: Viewport, x: number, y: number, e: PointerEvent): FacePointer => {
       const at = r.worldAt(vp, x, y);
       const b = r.basisOf(vp);
-      const zero = place().building?.place ?? { x: 0, y: 0, floorZ: 0 };
+      const wall = vp.kind === "wall" ? ui.wall() : undefined;
+      const own = wall ? place().variant.buildings[wall.building] : place().building;
+      const zero = own?.place ?? { x: 0, y: 0, floorZ: 0 };
       return {
         p: [(at.x - zero.x) * b.right.x + (at.y - zero.y) * b.right.y, at.z - zero.floorZ],
         perPx: r.frameOf(vp).unitsPerPx,
@@ -583,10 +658,10 @@ export function Viewports() {
             looking = { x, y };
             return;
           }
-          const right = vp && RIGHTS[vp.kind];
+          const view = vp && faceOf(vp.kind);
           if (paints(vp)) return;
-          if (vp && right) {
-            facing = tools.facade.down({ ...facePointer(vp, x, y, e), item: pick(x, y) }, right)
+          if (vp && view) {
+            facing = tools.facade.down({ ...facePointer(vp, x, y, e), item: pick(x, y) }, view)
               ? vp
               : undefined;
             return;
@@ -645,10 +720,16 @@ export function Viewports() {
           }
           const vp = r.viewportAt(x, y);
           if (vp?.kind === "plan" || vp?.eye) return; // the tools' business
+          const seen = vp;
           if (paints(vp)) return paintAt(vp, x, y, e);
           if (e.shiftKey || e.ctrlKey || e.metaKey) return hit && selection.toggle(hit);
+          // A second click on cabinets chooses one of them, as in the plan.
+          const wall = seen && faceOf(seen.kind)?.wall;
+          const again = hit && wall && selection.has(hit) && selection.items().length === 1;
           selection.set(hit ? [hit] : []);
           choose(hit);
+          if (seen && wall)
+            ui.setUnit(again ? unitOver(wall, hit, facePointer(seen, x, y, e).p) : undefined);
         },
         onContextMenu: (hit, x, y) => {
           press = undefined; // the menu ends what was pressed
@@ -686,6 +767,23 @@ export function Viewports() {
             : 1,
       },
     );
+    /** Only the room is in a picture of its wall. */
+    const whiteAround = (canvas: HTMLCanvasElement, vp: Viewport, wall: FaceWall) => {
+      const all = wallCorners(wall).map((p) => r.toScreen(vp, p));
+      const k = canvas.width / vp.rect.width;
+      const rim = (RIM / r.frameOf(vp).unitsPerPx) * k;
+      const xs = all.map((p) => (p.x - vp.rect.x) * k);
+      const ys = all.map((p) => (p.y - vp.rect.y) * k);
+      const [x0, x1] = [Math.min(...xs) - rim, Math.max(...xs) + rim];
+      const [y0, y1] = [Math.min(...ys), Math.max(...ys) + rim];
+      const c = canvas.getContext("2d");
+      if (!c) return;
+      c.fillStyle = "#ffffff";
+      c.fillRect(0, 0, canvas.width, y0);
+      c.fillRect(0, y1, canvas.width, canvas.height);
+      c.fillRect(0, 0, x0, canvas.height);
+      c.fillRect(x1, 0, canvas.width, canvas.height);
+    };
     /** At twice its size on screen, or larger if it's small. */
     const savePicture = async (vp: Viewport) => {
       const { width, height } = vp.rect;
@@ -697,6 +795,8 @@ export function Viewports() {
           // Without the highlights.
           house.highlight({ selected: () => false, hovered: () => false }, "#000000");
           const canvas = r.picture(vp, pixels);
+          const wall = faceOf(vp.kind)?.wall;
+          if (wall) whiteAround(canvas, vp, wall);
           repaint();
           return canvasPicture(canvas);
         }
@@ -745,13 +845,21 @@ export function Viewports() {
     };
     const offRequests = ui.viewRequests.on((req) => {
       // Choosing a view ends a walk.
-      if (walking && ["view", "perspective", "restoreCamera"].includes(req.kind)) {
+      if (walking && ["view", "wall", "perspective", "restoreCamera"].includes(req.kind)) {
         endWalk();
         tools.set("select");
       }
       const vp = r.getViewports()[active()] ?? r.getViewports()[0];
       if (!vp) return;
-      if (req.kind === "picture") void savePicture(vp);
+      if (req.kind === "wall") {
+        // Beside the plan, if there's another view.
+        const other = r.getViewports().find((v) => v.kind !== "plan");
+        const to = vp.kind === "plan" ? (other ?? vp) : vp;
+        activeView = to.id;
+        setActive(to.id);
+        // The signal for which wall lags behind.
+        queueMicrotask(() => beginWall(to));
+      } else if (req.kind === "picture") void savePicture(vp);
       else if (req.kind === "view") r.setView(vp, req.view);
       else if (req.kind === "fit") r.zoomToFit();
       else if (req.kind === "fitSelection") r.fitBox(selectionBox(), planSelection());
@@ -787,11 +895,37 @@ export function Viewports() {
       const [x, z] = [(at?.x ?? 0) * b.right.x + (at?.y ?? 0) * b.right.y, at?.floorZ ?? 0];
       return lines.map((v, i) => v - (i % 2 ? z : x));
     };
+    session.drawWall = async (ref) => {
+      const wall = wallNow(place().variant, ref);
+      if (!wall) return new Float32Array();
+      const section = wallCut(wall);
+      const parts = await house.parts(ref.building, { level: ref.level, section });
+      const dir = wallLook(wall);
+      const up = new Vector3(0, 0, 1);
+      const right = new Vector3().crossVectors(dir, up);
+      const { x, z, line } = wall.view;
+      const b = place().variant.buildings[ref.building] as Building;
+      const start = toSite(b.place, line.at);
+      const [x0, z0] = [start[0] * right.x + start[1] * right.y, b.place.floorZ + wall.floor];
+      const lines = await linesOf({
+        parts,
+        view: {
+          right: right.toArray(),
+          up: up.toArray(),
+          dir: dir.toArray(),
+          from: section.a[0] * dir.x + section.a[1] * dir.y,
+          frame: { x: [x0 + x[0], x0 + x[1]], y: [z0 + z[0], z0 + z[1]] },
+        },
+      });
+      return lines.map((v, i) => v - (i % 2 ? z0 : x0));
+    };
     setLive({ r, house, figure });
     if (new URLSearchParams(location.search).has("e2e"))
       (window as unknown as { __mnhd: unknown }).__mnhd = { renderer: r, session, house };
     return () => {
       session.drawElevation = undefined;
+      session.drawWall = undefined;
+      followWall = undefined;
       endWalk();
       walks = undefined;
       window.removeEventListener("keydown", walkKey, true);
@@ -840,13 +974,14 @@ export function Viewports() {
         shown,
         colors: session.store.model().colors,
         roofs: ui.roofsShown(),
-        views: [ui.dollhouse(), ui.oneBuilding(), ui.section()], // the renderer asks for these
+        views: [ui.dollhouse(), ui.oneBuilding(), ui.section(), ui.wall()], // the renderer asks for these
       };
     },
     ({ live: l, at, shown, roofs, colors }) => {
       l?.house.showRoofs(roofs);
       l?.house.showLevels((b, x) => shown.has(`${b}/${x}`));
       l?.house.sync(at.variant, colors);
+      followWall?.();
       l?.r.setTurn(((at.building?.place.angle ?? 0) * Math.PI) / 180);
       l?.r.requestRender();
     },
@@ -966,6 +1101,15 @@ export function Viewports() {
         run: () => pickView(id, view),
       })),
       { label: "From above", run: () => pickView(id, "top") },
+      {
+        label: "Wall from inside",
+        shortcut: "Shift+W",
+        run: () => {
+          activeView = id;
+          setActive(id);
+          queueMicrotask(() => actions.get("view.wall").run());
+        },
+      },
       "-",
       {
         label: "Perspective",
@@ -1029,12 +1173,15 @@ export function Viewports() {
             <Show when={v().kind === "plan" && projections()[v().id]}>
               {(proj) => <PlanView proj={proj()} />}
             </Show>
-            <Show when={RIGHTS[v().kind]}>
-              {(right) => (
+            <Show when={faceOf(v().kind)}>
+              {(view) => (
                 <Show when={projections()[v().id]}>
-                  {(proj) => <FacadeView proj={proj()} right={right()} />}
+                  {(proj) => <FacadeView proj={proj()} view={view()} />}
                 </Show>
               )}
+            </Show>
+            <Show when={v().kind === "wall"}>
+              <WallBar />
             </Show>
             <span class="viewport-label">{v().id === walkIn() ? "Walk" : label(v().kind)}</span>
             <Show when={v().id === walkIn()}>

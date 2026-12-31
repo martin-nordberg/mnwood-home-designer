@@ -181,3 +181,49 @@
 .viewport-frame.walking .viewport-label {
   color: #22324a;
 }
+
+/* It lies over the house, not over paper. */
+.plan.facade {
+  /* Over the frame's border too, as the canvas is. */
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  background: none;
+}
+
+/* A wall from inside its room: all but the room is covered. */
+.facade .facade-mask {
+  fill: var(--background);
+  stroke: none;
+}
+
+.facade .facade-rim {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.wall-bar {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  bottom: 0.6rem;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.wall-bar button {
+  min-width: 2rem;
+  min-height: 2rem;
+  font-size: 1.2rem;
+}

@@ -1,5 +1,6 @@
 /**
- * Moving and resizing doors and windows in an elevation [VIEW-11]. The view stands square to the
+ * Moving and resizing doors and windows in an elevation, and cabinets too if it's the wall of a
+ * room [VIEW-11]. The view stands square to the
  * building, so a place in it is how far along the view's own right, and how high. Both are in the
  * building's coordinates, in inches.
  */
@@ -9,6 +10,8 @@ import type { SelItem } from "../app/selection.ts";
 import type { Session } from "../app/session.ts";
 import { updateOpening } from "../commands/openings.ts";
 import { HEAD_HEIGHT, isWindow, openingKind } from "../data/openings.ts";
+import { onLine } from "../derive/cabinetPlaces.ts";
+import { isRun, placedUnits } from "../derive/cabinetRuns.ts";
 import { levelGraph } from "../derive/levelGraph.ts";
 import { clearSpan, onWall, openingAxes, outward, type WallAxes } from "../derive/openings.ts";
 import type { P2 } from "../derive/wallGraph.ts";
@@ -19,6 +22,13 @@ import { roundTo, stepFor } from "../plan/snap.ts";
 import { placeAlong } from "./opening.ts";
 import { feet, segment } from "./shared.ts";
 import type { Shape, ToolPointer } from "./tool.ts";
+import {
+  dragWallItem,
+  type FaceWall,
+  itemHandlesOn,
+  type WallItem,
+  wallItems,
+} from "./wallItems.ts";
 
 export interface FacePointer {
   /** Along the view's right, and up. */
@@ -28,6 +38,12 @@ export interface FacePointer {
   fine: boolean;
   type: string;
   item?: SelItem;
+}
+
+/** An elevation: a side of the building, or a wall of a room. */
+export interface FaceView {
+  right: P2;
+  wall?: FaceWall | undefined;
 }
 
 /** An opening as an elevation shows it. */
@@ -63,18 +79,30 @@ function faces(level: Level, o: Opening, right: P2): boolean {
 }
 
 /** The openings an elevation shows, in the walls that are square enough to it. */
-export function faceOpenings(building: string, b: Building, right: P2): FaceOpening[] {
+export function faceOpenings(
+  building: string,
+  b: Building,
+  { right, wall }: FaceView,
+): FaceOpening[] {
   const floors = floorHeights(b);
   return Object.entries(b.levels).flatMap(([level, base]) =>
     Object.entries(base.openings).flatMap(([id, o]): FaceOpening[] => {
+      if (wall && (level !== wall.ref.level || building !== wall.ref.building)) return [];
       const w = openingAxes(base, o);
       if (!w) return [];
       const k = w.u[0] * right[0] + w.u[1] * right[1];
-      if (Math.abs(k) < SQUARE || !faces(base, o, right)) return [];
+      if (Math.abs(k) < SQUARE) return [];
+      if (wall ? !behind(wall, onWall(w, o.at, 0)) : !faces(base, o, right)) return [];
       const floor = floors.get(level) ?? 0;
       return [{ building, level, id, o, base, w, k, floor, ...rect(o, w, k, right, floor) }];
     }),
   );
+}
+
+/** Is this in the wall that's being looked at? */
+function behind({ view: { line } }: FaceWall, p: P2): boolean {
+  const [x, y] = onLine(line, p);
+  return x > 0 && x < line.length && y > -1 && y < 14;
 }
 
 function rect(o: Opening, w: WallAxes, k: number, right: P2, floor: number): { x: P2; z: P2 } {
@@ -95,13 +123,13 @@ interface Moving {
 
 export interface FacadeTool {
   /** True if the press is on something to drag. */
-  down(p: FacePointer, right: P2): boolean;
+  down(p: FacePointer, view: FaceView): boolean;
   drag(p: FacePointer): void;
   up(): void;
   cancel(): void;
   busy(): boolean;
-  /** What shows over an elevation with this right. */
-  shapes(right: P2): Shape[];
+  /** What shows over an elevation. */
+  shapes(view: FaceView): Shape[];
 }
 
 export function createFacade(session: Session): FacadeTool {
@@ -111,6 +139,9 @@ export function createFacade(session: Session): FacadeTool {
   // The signals lag by a microtask.
   let now: Moving | undefined;
   let started = false;
+  /** Cabinets or a fixture on the move. */
+  let item: { w: WallItem; to: ReturnType<typeof dragWallItem> } | undefined;
+  const [carried, setCarried] = createSignal(false, { ownedWrite: true });
   const set = (m: Moving | undefined) => {
     now = m;
     if (!m) started = false;
@@ -118,10 +149,10 @@ export function createFacade(session: Session): FacadeTool {
     if (!m) setGuides([]);
   };
 
-  const all = (right: P2): FaceOpening[] => {
-    const { buildingId } = session.place();
+  const all = (view: FaceView): FaceOpening[] => {
+    const buildingId = view.wall?.ref.building ?? session.place().buildingId;
     const b = buildingId && store.current().variants[store.currentVariant()]?.buildings[buildingId];
-    return b ? faceOpenings(buildingId, b, right) : [];
+    return b ? faceOpenings(buildingId, b, view) : [];
   };
   const chosen = (list: readonly FaceOpening[]) => {
     const one = selection.one();
@@ -229,25 +260,112 @@ export function createFacade(session: Session): FacadeTool {
     return out;
   };
 
+  let itemAt = { building: "", level: "" };
+  const drop = () => {
+    item = undefined;
+    setCarried(false);
+  };
+  const selected = (things: readonly WallItem[], { ref }: FaceWall) => {
+    const one = selection.one();
+    if (one?.kind !== "item" || one.level !== ref.level || one.building !== ref.building)
+      return undefined;
+    return things.find((t) => t.id === one.id);
+  };
+  const itemShapes = (wall: FaceWall): Shape[] => {
+    const w = selected(wallItems(wall), wall);
+    if (!w) return [];
+    const box = (x: P2, z: P2, style: "outline" | "guide"): Shape => ({
+      kind: "path",
+      d: pathData(
+        polygonOps([
+          [x[0], z[0]],
+          [x[1], z[0]],
+          [x[1], z[1]],
+          [x[0], z[1]],
+        ]),
+      ),
+      style,
+    });
+    const out = [box(w.x, w.z, "outline")];
+    const unit = isRun(w.i) && placedUnits(w.i).find((u) => u.unit.id === ui.unit());
+    if (unit) out.push(box([w.x[0] + unit.x, w.x[0] + unit.x + unit.unit.width], w.z, "guide"));
+    if (!carried()) {
+      for (const { at } of itemHandlesOn(w))
+        out.push({ kind: "handle", at, offset: [0, 0], icon: "size" });
+      return out;
+    }
+    const [x0, x1] = w.x;
+    const middle = (w.z[0] + w.z[1]) / 2;
+    const text = (at: P2, long: number, angle = 0) => {
+      if (long > 0.5) out.push({ kind: "label", at, text: feet(long), angle });
+    };
+    if (item?.to?.vertical()) {
+      text([x0 + 4, middle], w.z[1] - w.z[0], 90);
+      if (w.i.z > 1) {
+        const m = (x0 + x1) / 2;
+        out.push({ kind: "path", d: segment([m, w.floor], [m, w.z[0]]), style: "measure" });
+        text([m, (w.floor + w.z[0]) / 2], w.z[0] - w.floor, 90);
+      }
+      return out;
+    }
+    text([(x0 + x1) / 2, middle], x1 - x0);
+    // What's left of the wall on both sides.
+    const { line } = wall.view;
+    const from = line.at[0] * line.u[0] + line.at[1] * line.u[1];
+    for (const [a, b] of [
+      [from, x0],
+      [x1, from + line.length],
+    ] as const) {
+      if (b - a < 0.5) continue;
+      out.push({ kind: "path", d: segment([a, middle], [b, middle]), style: "measure" });
+      text([(a + b) / 2, middle], b - a);
+    }
+    return out;
+  };
+
   return {
-    down(p, right) {
-      const list = all(right);
+    down(p, view) {
+      const { right, wall } = view;
+      const list = all(view);
       const mine = chosen(list);
       const reach = (p.type === "pen" ? 14 : 11) * p.perPx;
       const edge =
         mine && handles(mine).find(([, at]) => Math.hypot(at[0] - p.p[0], at[1] - p.p[1]) <= reach);
-      const { item } = p;
+      const over = p.item;
       const hit =
         (edge && mine) ||
-        (item?.kind === "opening"
-          ? list.find((f) => f.id === item.id && f.level === item.level)
+        (over?.kind === "opening"
+          ? list.find((f) => f.id === over.id && f.level === over.level)
           : undefined);
-      if (!hit) return false;
+      if (!hit) {
+        if (!wall) return false;
+        const things = wallItems(wall);
+        const one = selected(things, wall);
+        const handle =
+          one &&
+          itemHandlesOn(one).find(({ at }) => Math.hypot(at[0] - p.p[0], at[1] - p.p[1]) <= reach);
+        const w = (handle && one) || things.find((t) => over?.kind === "item" && t.id === over.id);
+        if (!w) return false;
+        item = { w, to: dragWallItem(session, wall, w, p.p, handle) };
+        itemAt = { building: wall.ref.building, level: wall.ref.level };
+        return true;
+      }
       const others = list.filter((f) => f !== hit);
       set({ start: p.p, from: hit, others, right, ...(edge ? { edge: edge[0] } : {}) });
       return true;
     },
     drag(p) {
+      if (item) {
+        if (!started) {
+          started = true;
+          setCarried(true);
+          store.beginPreview();
+          selection.set([{ kind: "item", ...itemAt, id: item.w.id }]);
+          ui.choose(itemAt.building, itemAt.level);
+        }
+        item.to?.move(p);
+        return;
+      }
       if (!now) return;
       const { building, level, id, o } = now.from;
       if (!started) {
@@ -267,17 +385,20 @@ export function createFacade(session: Session): FacadeTool {
     },
     up() {
       if (started) store.commit();
+      drop();
       set(undefined);
     },
     cancel() {
       if (started) store.cancel();
+      drop();
       set(undefined);
     },
-    busy: () => !!now,
-    shapes(right) {
+    busy: () => !!now || !!item,
+    shapes(view) {
       store.model(); // read it, so that this follows every change
-      const mine = chosen(all(right));
-      if (!mine) return [];
+      const { right } = view;
+      const mine = chosen(all(view));
+      if (!mine) return view.wall ? itemShapes(view.wall) : [];
       const { x, z, floor, o } = mine;
       const out: Shape[] = [
         {
@@ -294,7 +415,7 @@ export function createFacade(session: Session): FacadeTool {
         },
       ];
       const m = moving();
-      if (!m || m.right !== right) {
+      if (!m || m.right[0] !== right[0] || m.right[1] !== right[1]) {
         for (const [, at] of handles(mine))
           out.push({ kind: "handle", at, offset: [0, 0], icon: "size" });
         return out;

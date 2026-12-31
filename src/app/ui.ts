@@ -8,6 +8,7 @@ import { type Accessor, createSignal } from "solid-js";
 import type { PaintTarget } from "../commands/finishes.ts";
 import type { Choice } from "../derive/cabinetPlaces.ts";
 import type { SchemeTrial } from "../derive/finishes.ts";
+import type { WallRef } from "../derive/wallViews.ts";
 import type { RoofStyle } from "../geometry/roofs/roof.ts";
 import type {
   BuildingId,
@@ -85,6 +86,8 @@ export type ViewRequest =
   | { kind: "view"; view: ViewName }
   | { kind: "fit" }
   | { kind: "fitSelection" }
+  /** The wall that `ui.wall` names, from inside its room [VIEW-03]. */
+  | { kind: "wall" }
   /** Save the active view as a picture [OUT-02]. */
   | { kind: "picture" }
   | { kind: "perspective"; on: boolean }
@@ -103,7 +106,7 @@ export interface Section {
 /** What the active viewport shows, for menus and actions. */
 export interface ActiveView {
   index: number;
-  kind: ViewName | "free";
+  kind: ViewName | "free" | "wall";
   perspective: boolean;
 }
 
@@ -179,6 +182,9 @@ export interface UiState {
   setOneBuilding(v: boolean): void;
   setDimensionsVisible(v: boolean): void;
   /** The cut that every view but the plan is seen with [VIEW-09]. */
+  /** The wall that's seen from inside its room [VIEW-03]. */
+  wall: Accessor<WallRef | undefined>;
+  setWall(ref: WallRef | undefined): void;
   section: Accessor<Section>;
   setSection(change: Partial<Section>): void;
   /** Where the human figure stands in the site [FIX-08]. */
@@ -267,6 +273,7 @@ export function createUiState(): UiState {
     undefined,
   );
   const [section, setSection] = createSignal<Section>({ on: false });
+  const [wall, setWall] = createSignal<WallRef | undefined>(undefined);
   const [lightTheme, setLightTheme] = createSignal(false);
   const [prompt, setPrompt] = createSignal("");
   const [notices, setNotices] = createSignal<Notice[]>([]);
@@ -296,6 +303,8 @@ export function createUiState(): UiState {
     figure,
     setFigure: (at) => setFigure(() => at),
     section,
+    wall,
+    setWall: (ref) => setWall(() => ref),
     setSection: (c) => setSection((s) => ({ ...s, ...c })),
     setRoofsShown: (on) => setRoofsShown(on),
     drawing,

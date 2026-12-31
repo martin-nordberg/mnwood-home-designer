@@ -96,3 +96,65 @@ test("a fireplace by its tool, and an island with seats [FIX-09]", async ({ page
   expect(stove?.depth).toBe(30);
   expect(island?.seats).toBe(true);
 });
+
+test("a kitchen wall from inside: moving, turning and printing [VIEW-03, VIEW-11]", async ({
+  page,
+}) => {
+  const plan = await openPlan(page, "&demo=house");
+  await page.keyboard.press("c");
+  await page.getByRole("combobox", { name: "Add" }).selectOption({ label: "Wall cabinets" });
+  await plan.drag([25, 27.3], [29, 27.3]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+W");
+  const bar = page.getByRole("group", { name: "Wall", exact: true });
+  await expect(bar).toContainText("Kitchen, back wall");
+  type Placed = Run & { x: number; y: number; z: number; height: number };
+  const run = async () => (await runs(page))[0] as Placed;
+  const before = await run();
+  /** Over the middle of the cabinets, on the page. */
+  const spot = async () => {
+    const at = await page.evaluate(
+      ([x, y, z]) => {
+        type Vec = { clone(): Vec; set(x: number, y: number, z: number): Vec };
+        type Hook = {
+          renderer: {
+            bounds(): { min: Vec };
+            getViewports(): unknown[];
+            toScreen(vp: unknown, p: Vec): { x: number; y: number };
+          };
+        };
+        const { renderer: r } = (window as unknown as { __mnhd: Hook }).__mnhd;
+        const p = r.bounds().min.clone().set(x, y, z);
+        return r.toScreen(r.getViewports()[0], p);
+      },
+      [before.x + 6, before.y - 6, before.z + before.height / 2] as const,
+    );
+    const box = await page.getByLabel("Views", { exact: true }).boundingBox();
+    return [(box?.x ?? 0) + at.x, (box?.y ?? 0) + at.y] as const;
+  };
+  await page.waitForTimeout(600);
+  const [x, y] = await spot();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 2, y - 40, { steps: 5 });
+  await expect(page.locator(".facade .tool-label").first()).toBeVisible();
+  await page.mouse.up();
+  const after = await run();
+  expect(after.z).toBeGreaterThan(before.z);
+  expect(after.x).toBe(before.x);
+  await page.keyboard.press("Control+z");
+  expect((await run()).z).toBe(before.z);
+
+  await page.keyboard.press("Control+p");
+  const sheet = page.getByRole("checkbox", { name: "House, kitchen, back wall" });
+  await expect(sheet).toBeChecked();
+  for (const name of ["House, first floor", "House, second floor"])
+    await page.getByRole("checkbox", { name }).uncheck();
+  const drawing = page.getByRole("img", { name: "Sample house, House, kitchen, back wall" });
+  await expect(drawing.getByText("8'", { exact: true })).toBeVisible();
+  await expect(drawing.locator("path").first()).toBeAttached();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await bar.getByRole("button", { name: "Turn right" }).click();
+  await expect(bar).toContainText("Kitchen, right wall");
+});

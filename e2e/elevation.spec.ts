@@ -58,6 +58,8 @@ test("a window moves and grows in the front view, and a dollhouse has no roof [V
   expect(after.sill).toBeLessThan(before.sill);
   expect(after.at).toBeGreaterThan(before.at);
   await expect(page.locator(".facade .tool-handle")).toHaveCount(4);
+  // The house shows through.
+  await expect(page.locator(".facade")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await page.keyboard.press("Control+z");
   await expect.poll(read).toEqual(before);
 

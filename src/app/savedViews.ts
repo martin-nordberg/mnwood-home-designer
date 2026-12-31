@@ -13,6 +13,7 @@ export function captureView(session: Session, name: string): SavedView | undefin
   const { buildingId, levelId } = place();
   const { line, on } = ui.section();
   const figure = ui.figure();
+  const wall = ui.wall();
   return {
     name,
     camera,
@@ -23,6 +24,9 @@ export function captureView(session: Session, name: string): SavedView | undefin
     dollhouse: { ...ui.dollhouse() },
     oneBuilding: ui.oneBuilding(),
     ...(line && on ? { section: line } : {}),
+    ...(camera.kind === "wall" && wall
+      ? { wall: { room: wall.room, at: [...wall.at], look: [...wall.look] } }
+      : {}),
     ...(figure ? { figure: [...figure] } : {}),
   };
 }
@@ -51,6 +55,8 @@ export function restoreView(session: Session, id: ViewId): boolean {
   // The line stays where it was if this view has none, to turn on again.
   ui.setSection(v.section ? { line: v.section, on: true } : { on: false });
   ui.setFigure(v.figure);
+  if (v.wall && v.building && v.level)
+    ui.setWall({ building: v.building, level: v.level, ...v.wall });
   ui.viewRequests.emit({ kind: "restoreCamera", camera: v.camera });
   return true;
 }

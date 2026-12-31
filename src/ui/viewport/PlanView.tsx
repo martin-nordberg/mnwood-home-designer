@@ -4,9 +4,10 @@ import { createMemo, For, Show, useContext } from "solid-js";
 import type { SelItem } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
 import { underlayLevel } from "../../app/underlay.ts";
+import { wallNow } from "../../app/wallView.ts";
 import { headroom } from "../../derive/headroom.ts";
 import { chimneysOn, roofsAt } from "../../derive/roofs.ts";
-import { lineFromSite, looking } from "../../derive/section.ts";
+import { type Cut, lineFromSite, looking } from "../../derive/section.ts";
 import { levelStairs, stairPlan } from "../../derive/stairs.ts";
 import { PlanDrawing, type PlanPlace } from "../../plan/PlanDrawing.tsx";
 import { itemPath, type PlanItem, stairParts } from "../../plan/pick.ts";
@@ -132,10 +133,24 @@ export function PlanView(props: { proj: Projection }) {
     const { line, on } = ui.section();
     const b = building();
     if (!line || !b || !(on || ui.tool() === "section")) return undefined;
-    const s = lineFromSite(b.place, line);
+    return { on, ...cutLine(lineFromSite(b.place, line)) };
+  };
+  /** The wall that's seen from inside, from where it is [VIEW-03]. */
+  const wall = () => {
+    const w = wallNow(place().variant, ui.wall());
+    if (!w || w.ref.building !== place().buildingId || w.ref.level !== place().levelId)
+      return undefined;
+    const { line, cut, x } = w.view;
+    const at = (v: number): [number, number] => [
+      line.at[0] + line.u[0] * v - line.v[0] * cut,
+      line.at[1] + line.u[1] * v - line.v[1] * cut,
+    ];
+    return cutLine({ a: at(x[0]), b: at(x[1]) });
+  };
+  const cutLine = (s: Cut) => {
     const [nx, ny] = looking(s);
     const u = 14 / at().scale;
-    const arrow = ([x, y]: [number, number]) =>
+    const arrow = ([x, y]: readonly [number, number]) =>
       pathData(
         polygonOps([
           [x + ny * 0.4 * u, y - nx * 0.4 * u],
@@ -144,7 +159,6 @@ export function PlanView(props: { proj: Projection }) {
         ]),
       );
     return {
-      on,
       arrows: arrow(s.a) + arrow(s.b),
       line: pathData([
         ["M", ...s.a],
@@ -203,6 +217,14 @@ export function PlanView(props: { proj: Projection }) {
         <Show when={section()}>
           {(s) => (
             <g class={["plan-section", { off: !s().on }]}>
+              <path class="plan-section-line" d={s().line} />
+              <path class="plan-section-arrows" d={s().arrows} />
+            </g>
+          )}
+        </Show>
+        <Show when={wall()}>
+          {(s) => (
+            <g class="plan-section">
               <path class="plan-section-line" d={s().line} />
               <path class="plan-section-arrows" d={s().arrows} />
             </g>

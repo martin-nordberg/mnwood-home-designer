@@ -22,6 +22,10 @@ export interface LineView {
   up: V3;
   /** The way the view looks. */
   dir: V3;
+  /** Cut away: what's nearer than this along `dir`, for a wall from inside its room [VIEW-03]. */
+  from?: number;
+  /** The part that's drawn, along the right and up. */
+  frame?: { x: readonly [number, number]; y: readonly [number, number] };
 }
 
 /** Four numbers a line: both ends, along the view's right and up. */
@@ -56,6 +60,8 @@ export function hiddenLines(parts: readonly LinePart[], view: LineView): Lines {
     return out;
   };
 
+  const front0 = view.from === undefined ? Infinity : -view.from;
+  const { frame } = view;
   // Faces toward the viewer. Everything is solid, so the others can't cover more than these do.
   const tris: number[] = [];
   const edges: number[] = [];
@@ -68,13 +74,39 @@ export function hiddenLines(parts: readonly LinePart[], view: LineView): Lines {
       const [cx, cy] = [p[i + 6] as number, p[i + 7] as number];
       const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
       if (area < 1e-6) continue;
-      for (let j = 0; j < 9; j++) tris.push(p[i + j] as number);
+      const near = Math.max(p[i + 2] as number, p[i + 5] as number, p[i + 8] as number);
+      if (near > front0) {
+        const corners = [0, 3, 6].map((k) => p.slice(i + k, i + k + 3) as unknown as V3);
+        const c = behind(corners, front0);
+        for (let k = 1; k + 1 < c.length; k++)
+          tris.push(...(c[0] as V3), ...(c[k] as V3), ...(c[k + 1] as V3));
+        if (c.length < 3) continue;
+      } else for (let j = 0; j < 9; j++) tris.push(p[i + j] as number);
       x0 = Math.min(x0, ax, bx, cx);
       x1 = Math.max(x1, ax, bx, cx);
       y0 = Math.min(y0, ay, by, cy);
       y1 = Math.max(y1, ay, by, cy);
     }
-    if (part.edges) for (const v of seen(part.matrix, part.edges)) edges.push(v);
+    if (!part.edges) continue;
+    const list = seen(part.matrix, part.edges);
+    for (let i = 0; i < list.length; i += 6) {
+      const ends = clipped(
+        list.slice(i, i + 3) as unknown as V3,
+        list.slice(i + 3, i + 6) as unknown as V3,
+        [
+          [2, front0 + 1e-3, -1],
+          ...(frame
+            ? ([
+                [0, frame.x[0], 1],
+                [0, frame.x[1], -1],
+                [1, frame.y[0], 1],
+                [1, frame.y[1], -1],
+              ] as const)
+            : []),
+        ],
+      );
+      if (ends) edges.push(...ends[0], ...ends[1]);
+    }
   }
   if (!edges.length) return new Float32Array();
 
@@ -147,6 +179,43 @@ export function hiddenLines(parts: readonly LinePart[], view: LineView): Lines {
         found.push(ax + (bx - ax) * s, ay + (by - ay) * s, ax + (bx - ax) * t, ay + (by - ay) * t);
   }
   return joined(found);
+}
+
+/** The part of a shape that's no nearer than this. */
+function behind(points: readonly V3[], most: number): V3[] {
+  const out: V3[] = [];
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length] as V3;
+    if (p[2] <= most) out.push(p);
+    if (p[2] <= most !== q[2] <= most) {
+      const t = (most - p[2]) / (q[2] - p[2]);
+      out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, most]);
+    }
+  });
+  return out;
+}
+
+/** What's left of a line after cuts, each square to an axis: which side of it stays. */
+function clipped(
+  a: V3,
+  b: V3,
+  cuts: readonly (readonly [axis: number, at: number, side: 1 | -1])[],
+): [V3, V3] | undefined {
+  let [from, to] = [0, 1];
+  for (const [axis, at, side] of cuts) {
+    if (!Number.isFinite(at)) continue;
+    const [p, q] = [((a[axis] as number) - at) * side, ((b[axis] as number) - at) * side];
+    if (p < 0 && q < 0) return undefined;
+    if (p < 0) from = Math.max(from, p / (p - q));
+    else if (q < 0) to = Math.min(to, p / (p - q));
+  }
+  if (from >= to) return undefined;
+  const on = (t: number): V3 => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+  ];
+  return [on(from), on(to)];
 }
 
 /** The part of a line that a triangle is in front of. */

@@ -7,6 +7,7 @@
 import { type Accessor, createContext, createMemo } from "solid-js";
 import { createModelStore, type ModelStore } from "../commands/store.ts";
 import type { Side } from "../derive/dimensions.ts";
+import type { WallRef } from "../derive/wallViews.ts";
 import { newDesign } from "../model/factory.ts";
 import type {
   Building,
@@ -59,6 +60,8 @@ export interface Session {
   cabinets: CabinetLibrary;
   painter: Painter;
   /** The lines of one side of a building, while there's a 3-D view to take them from [OUT-01]. */
+  /** The lines of a wall from inside its room, from its left end and the level's floor. */
+  drawWall?: ((ref: WallRef) => Promise<Lines>) | undefined;
   drawElevation?: ((building: BuildingId, side: Side) => Promise<Lines>) | undefined;
 }
 

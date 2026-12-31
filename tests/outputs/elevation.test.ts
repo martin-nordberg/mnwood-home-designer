@@ -55,6 +55,13 @@ describe("hidden lines [OUT-01]", () => {
     expect(list(l)).toContainEqual([20, 20, 20, 25]);
   });
 
+  test("a cut takes away what's before it, and a frame what's beside it [VIEW-03]", () => {
+    // The first box would hide the second one, but it's cut away; the frame ends at 40.
+    const parts = [box(0, 0, 0, 100, 10, 100), box(20, 50, 0, 30, 10, 25)];
+    const cut = hiddenLines(parts, { ...FRONT, from: 20, frame: { x: [0, 40], y: [0, 90] } });
+    expect(total(cut)).toBeCloseTo(20 + 25 + 20, 1);
+  });
+
   test("something all the way behind leaves nothing", () => {
     const front = hiddenLines([box(0, 0, 0, 100, 10, 100)], FRONT);
     const both = hiddenLines(

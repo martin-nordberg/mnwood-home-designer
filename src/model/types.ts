@@ -158,6 +158,8 @@ export const CAMERA_KINDS = [
   "bottom",
   "iso",
   "free",
+  /** A wall from inside its room. */
+  "wall",
   /** From someone's eyes. */
   "walk",
 ] as const;
@@ -184,6 +186,8 @@ export interface SavedView {
   dollhouse: { above: boolean; walls: boolean };
   oneBuilding: boolean;
   section?: SectionLine;
+  /** The wall that was looked at, if any [VIEW-03]. */
+  wall?: { room: RoomId; at: [number, number]; look: [number, number] };
   /** Where the human figure stood [FIX-08]. */
   figure?: [number, number, number];
 }
