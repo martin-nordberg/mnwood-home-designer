@@ -309,3 +309,30 @@ test("the shaded look, with the sun by month and time [VIEW-07, VIEW-08, VIEW-10
   await page.getByRole("button", { name: "Shaded" }).click();
   await expect(bar).toHaveCount(0);
 });
+
+test("the sketch look is on paper [VIEW-08]", async ({ page }) => {
+  await openPlan(page, "&demo=house");
+  const look = (name: string) =>
+    page
+      .getByRole("menuitemcheckbox", { name, exact: true })
+      .or(page.getByRole("menuitemradio", { name, exact: true }));
+  const menu = () => page.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.keyboard.press("i");
+  await menu();
+  await look("Sketch").click();
+  const corner = () =>
+    page.evaluate(() => {
+      const c = document.querySelector(".viewport-canvas") as HTMLCanvasElement;
+      const small = document.createElement("canvas");
+      small.width = small.height = 20;
+      const g = small.getContext("2d") as CanvasRenderingContext2D;
+      g.drawImage(c, 0, 0, 20, 20);
+      return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    });
+  const near = ([r = 0, g = 0, b = 0]: number[]) =>
+    Math.abs(r - 245) + Math.abs(g - 240) + Math.abs(b - 228);
+  await expect.poll(async () => near(await corner())).toBeLessThan(12);
+  await menu();
+  await look("Clean").click();
+  await expect.poll(async () => near(await corner())).toBeGreaterThan(100);
+});

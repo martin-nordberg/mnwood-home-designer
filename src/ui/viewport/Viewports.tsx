@@ -205,14 +205,16 @@ export function Viewports() {
     const cut = (vp: Viewport) => {
       figure.face(r.basisOf(vp).dir);
       // A wall from inside its room is a drawing, without the sun.
-      const shaded = ui.look() === "shaded" && vp.kind !== "wall";
-      if (vp.eye) return house.cut({ whole: true, shaded });
+      const look = ui.look() === "shaded" && vp.kind === "wall" ? "clean" : ui.look();
+      const drawn = { look, dots: r.dots(vp) };
+      if (vp.eye) return house.cut({ whole: true, ...drawn });
       const wall = vp.kind === "wall" ? wallNow(place().variant, ui.wall()) : undefined;
       if (wall)
         return house.cut({
           only: wall.ref.building,
           level: wall.ref.level,
           section: wallCut(wall),
+          ...drawn,
         });
       const { building, buildingId, levelId } = place();
       const side = isElevation(vp.kind);
@@ -234,7 +236,7 @@ export function Viewports() {
           : {}),
         ...(section.on && section.line ? { section: section.line } : {}),
         ...(inside && walls ? { facing: [-d.x, -d.y] as const } : {}),
-        shaded,
+        ...drawn,
       });
     };
     const offViewport = r.onViewport((vp) => {
@@ -1048,12 +1050,12 @@ export function Viewports() {
   createEffect(
     () => ({
       live: live(),
-      shaded: ui.look() === "shaded",
+      look: ui.look(),
       sun: sunAt(ui.sun(), place().variant.site),
     }),
-    ({ live: l, shaded, sun }) => {
+    ({ live: l, look, sun }) => {
       if (!l) return;
-      l.r.shaded = shaded;
+      l.r.look = look;
       l.house.daylight.set(sun);
       l.r.requestRender();
     },

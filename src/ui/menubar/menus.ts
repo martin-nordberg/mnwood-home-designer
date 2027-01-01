@@ -72,6 +72,7 @@ export const MENUS: MenuDef[] = [
       "#Look",
       "view.look.clean",
       "view.look.shaded",
+      "view.look.sketch",
       "#Pictures from outdoors",
       "view.eyeLevel",
       "view.birdsEye",

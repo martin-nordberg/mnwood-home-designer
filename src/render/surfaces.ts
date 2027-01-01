@@ -19,7 +19,9 @@ import {
 } from "three";
 import { PATTERN_IDS, PATTERNS } from "../data/materials.ts";
 import type { Skin } from "../derive/finishes.ts";
+import type { ViewLook } from "../model/types.ts";
 import { type DaylightUniforms, skyGlsl } from "./daylight.ts";
+import { PAPER } from "./strokes.ts";
 
 const WIDTH = 64;
 /** Surfaces a piece can have. Each takes two entries: its color and mark, and its pattern's. */
@@ -101,6 +103,8 @@ export interface SurfaceUniforms extends DaylightUniforms {
   opacity: IUniform<number>;
   /** The plane of the section: what's in front of it stays. */
   section: IUniform<Vector4>;
+  /** The middle of everything, and from where to where a sketch fades out. */
+  around: IUniform<Vector4>;
 }
 
 const vertexShader = /* glsl */ `
@@ -125,6 +129,12 @@ const vertexShader = /* glsl */ `
   }
 `;
 
+/** The color of the paper as light. */
+const PAPER_LINEAR = new Color(PAPER)
+  .toArray()
+  .map((c) => c.toFixed(4))
+  .join();
+
 /**
  * The clean look: flat colors, lit by which way a face looks [VIEW-08].
  */
@@ -142,6 +152,10 @@ const fragmentShader = /* glsl */ `
     uniform vec4 section;
   #endif
   #define gl_FragColor color
+  #ifdef SKETCH
+    uniform vec4 around;
+    const vec3 paper = vec3(${PAPER_LINEAR});
+  #endif
   #ifdef SHADED
     ${skyGlsl}
     uniform vec3 skyColor, groundColor;
@@ -324,6 +338,27 @@ const fragmentShader = /* glsl */ `
       #include <colorspace_fragment>
       return;
     #endif
+    #ifdef SKETCH
+      // A thin wash on paper: paler where there's light, and not quite even.
+      vec3 f_ = abs(vFace);
+      vec2 at_ = f_.z > 0.6 ? vPlace.xy : f_.y > f_.x ? vPlace.xz : vPlace.yz;
+      float pool = noise(at_ / 46.0) * 0.6 + noise(at_ / 13.0 + 9.0) * 0.4;
+      float grain = chance(floor(gl_FragCoord.xy));
+      float strong = (0.66 - 0.34 * smoothstep(0.55, 1.05, light)) * (0.72 + 0.5 * pool);
+      vec3 wash = mix(own, accent, vSurface.a > 0.75 ? 0.6 : vSurface.a > 0.25 ? 0.25 : 0.0);
+      wash = mix(paper, wash * mix(0.82, 1.0, smoothstep(0.5, 0.9, light)), strong);
+      // Pencil strokes on the sides away from the light.
+      float px_ = max(length(dFdx(at_)), length(dFdy(at_)));
+      float gap_ = max(3.5, px_ * 7.0), d_ = at_.x + at_.y + 3.0 * noise(at_ / 30.0);
+      float hatch = 1.0 - smoothstep(0.10, 0.10 + 1.2 * px_ / gap_, abs(fract(d_ / gap_) - 0.5));
+      wash *= 1.0 - 0.16 * hatch * (1.0 - smoothstep(0.62, 0.74, light)) * step(0.5, opacity);
+      wash *= 0.985 + 0.03 * grain;
+      // The ground runs out around the house.
+      wash = mix(wash, paper, smoothstep(around.z, around.w, distance(vWorld.xy, around.xy)));
+      color = vec4(wash, opacity);
+      #include <colorspace_fragment>
+      return;
+    #endif
     vec3 base = mix(own, accent, vSurface.a > 0.75 ? 0.6 : vSurface.a > 0.25 ? 0.25 : 0.0);
     color = vec4(base * min(light, 1.1), vSurface.a > 0.25 ? max(opacity, 0.55) : opacity);
     #include <colorspace_fragment>
@@ -333,7 +368,7 @@ const fragmentShader = /* glsl */ `
 /** One for solid things and one for glass. Each mesh says where its run starts as it's drawn. */
 export function surfaceMaterial(
   shared: Omit<SurfaceUniforms, "slotBase" | "opacity">,
-  { glass = false, section = false, shaded = false } = {},
+  { glass = false, section = false, look = "clean" as ViewLook } = {},
 ) {
   return new ShaderMaterial({
     glslVersion: GLSL3,
@@ -344,7 +379,10 @@ export function surfaceMaterial(
       slotBase: { value: 0 },
       opacity: { value: glass ? 0.35 : 1 },
     } satisfies SurfaceUniforms as unknown as Record<string, IUniform>,
-    defines: { ...(section ? { SECTION: 1 } : {}), ...(shaded ? { SHADED: 1 } : {}) },
+    defines: {
+      ...(section ? { SECTION: 1 } : {}),
+      ...(look === "clean" ? {} : { [look.toUpperCase()]: 1 }),
+    },
     transparent: glass,
     depthWrite: !glass,
     ...(glass ? { side: DoubleSide } : {}),

@@ -19,6 +19,7 @@ import {
   MeshBasicMaterial,
   Plane,
   type ShaderMaterial,
+  Sphere,
   Vector3,
   Vector4,
   type WebGLRenderer,
@@ -32,11 +33,19 @@ import { levelPieces, type Piece } from "../derive/pieces.ts";
 import { looking } from "../derive/section.ts";
 import { sliceSolid } from "../geometry/slice.ts";
 import { floorHeights } from "../model/levels.ts";
-import type { ColorId, PaintColor, SectionLine, Variant } from "../model/types.ts";
+import {
+  type ColorId,
+  type PaintColor,
+  type SectionLine,
+  type Variant,
+  VIEW_LOOKS,
+  type ViewLook,
+} from "../model/types.ts";
 import type { LinePart } from "../outputs/hiddenLines.ts";
 import { CASTS, Daylight } from "./daylight.ts";
 import type { SolidMaker } from "./solidSource.ts";
 import { SolidSource } from "./solidSource.ts";
+import { type StrokeUniforms, strokeMaterial, strokesOf } from "./strokes.ts";
 import { type Mark, SlotTable, surfaceMaterial, useSlots } from "./surfaces.ts";
 
 export type HouseItem = Extract<
@@ -59,6 +68,8 @@ export type HouseItem = Extract<
 interface Shown {
   mesh: Mesh;
   lines: LineSegments;
+  /** The same in the sketch look, once it was used. */
+  strokes?: Mesh;
   slots: number;
   /** Its shape has come. */
   ready: boolean;
@@ -95,8 +106,10 @@ export interface Cutaway {
   whole?: boolean;
   /** All on the far side of a cut [VIEW-09]. */
   section?: SectionLine;
-  /** With the sun and its shadows, and without lines [VIEW-08]. */
-  shaded?: boolean;
+  /** Clean if left out [VIEW-08]. */
+  look?: ViewLook;
+  /** How large the view is, in dots, and how many are in a pixel. */
+  dots?: { width: number; height: number; fine: number };
 }
 
 const planeOf = (s: SectionLine) => {
@@ -153,12 +166,14 @@ export class House {
   private readonly table: IUniform = { value: this.slots.texture };
   private readonly accent: IUniform<Color> = { value: new Color("#6fa8dc") };
   private readonly section: IUniform<Vector4> = { value: new Vector4(0, 0, 0, 1) };
-  /** In the clean look and as cut by a section, and the same in the shaded one. */
+  private readonly around: IUniform<Vector4> = { value: new Vector4(0, 0, 500, 900) };
+  /** For each look, as usual and as cut by a section. */
   private readonly solid: ShaderMaterial[];
   private readonly glass: ShaderMaterial[];
   readonly daylight = new Daylight();
   /** What casts shadows in the view that was last set up, and a number for its state. */
   private casting = { sum: 0, version: 0, land: false };
+  private readonly pencil = strokeMaterial(this.section as IUniform<Vector4>);
   private readonly plane = new Plane();
   private readonly cutFace = new MeshBasicMaterial({
     color: CUT_COLOR,
@@ -192,11 +207,12 @@ export class House {
       table: this.table,
       accent: this.accent,
       section: this.section,
+      around: this.around,
       ...this.daylight.uniforms,
     };
     const each = (glass: boolean) =>
-      [false, true].flatMap((shaded) =>
-        [false, true].map((section) => surfaceMaterial(shared, { glass, section, shaded })),
+      VIEW_LOOKS.flatMap((look) =>
+        [false, true].map((section) => surfaceMaterial(shared, { glass, section, look })),
       );
     this.solid = each(false);
     this.glass = each(true);
@@ -277,11 +293,27 @@ export class House {
       this.section.value.set(x, y, 0, w);
       this.plane.set(new Vector3(x, y, 0), w);
     }
-    const as = (c.section ? 1 : 0) + (c.shaded ? 2 : 0);
+    const as = (c.section ? 1 : 0) + 2 * VIEW_LOOKS.indexOf(c.look ?? "clean");
+    const shaded = c.look === "shaded";
+    const sketch = c.look === "sketch";
+    if (sketch && c.dots) {
+      const u = this.pencil.uniforms as unknown as StrokeUniforms;
+      u.size.value.set(c.dots.width, c.dots.height);
+      u.fine.value = c.dots.fine;
+      u.cut.value = !!c.section;
+      const box = this.castBox();
+      if (!box.isEmpty()) {
+        const ball = box.getBoundingSphere(new Sphere());
+        const { x, y } = ball.center;
+        this.around.value.set(x, y, ball.radius * 1.05, ball.radius * 1.05 + 330);
+      }
+    }
     let sum = 0;
     const casts = (s: Shown) => {
-      s.lines.visible = !s.piece.glass && !c.shaded;
-      if (c.shaded && s.mesh.visible && !s.piece.glass && !s.piece.spec.land)
+      s.lines.visible = !s.piece.glass && !shaded && !sketch;
+      if (sketch && !s.piece.glass) this.draw(s);
+      if (s.strokes) s.strokes.visible = sketch;
+      if (shaded && s.mesh.visible && !s.piece.glass && !s.piece.spec.land)
         sum = (Math.imul(sum, 31) + s.mesh.id * 7 + s.mesh.geometry.id) | 0;
     };
     this.edges.clippingPlanes = c.section ? [this.plane] : null;
@@ -291,7 +323,7 @@ export class House {
       s.mesh.material = this.solid[as] as ShaderMaterial;
       s.mesh.visible =
         s.ready &&
-        (!!c.whole || !!c.shaded || s.piece.id !== "far") &&
+        (!!c.whole || shaded || sketch || s.piece.id !== "far") &&
         !(c.section && s.piece.id === "far");
       if (this.land.group.visible) casts(s);
       this.open(s, c.section && s.mesh.visible && s.piece.spec.land?.down !== undefined);
@@ -322,6 +354,19 @@ export class House {
       }
     }
     this.casting = { ...this.casting, sum, land: this.land.group.visible };
+  }
+
+  /** Its edges in pencil, from when they're first wanted. */
+  private draw(s: Shown): void {
+    if (!s.ready) return;
+    const g = strokesOf(s.lines.geometry);
+    if (!s.strokes) {
+      s.strokes = new Mesh(g, this.pencil);
+      s.strokes.raycast = () => {};
+      s.mesh.add(s.strokes);
+      s.strokes.updateMatrixWorld(true);
+    }
+    s.strokes.geometry = g;
   }
 
   /** Draws the shadows of what the last `cut` shows, if they changed. */
@@ -526,6 +571,7 @@ export class House {
     this.slots.dispose();
     for (const m of [...this.solid, ...this.glass]) m.dispose();
     this.daylight.dispose();
+    this.pencil.dispose();
     this.edges.dispose();
     this.cutFace.dispose();
     this.cutEdge.dispose();

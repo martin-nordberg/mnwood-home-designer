@@ -16,6 +16,34 @@ const house = () => {
   return d;
 };
 
+test("a saved view keeps its look and its sun [VIEW-08, VIEW-10]", () => {
+  const d = house();
+  const { ui, place } = d.session;
+  ui.viewRequests.on((r) => {
+    if (r.kind === "camera")
+      r.done({
+        kind: "iso",
+        center: [0, 0, 0],
+        unitsPerPx: 1,
+        q: [0, 0, 0, 1],
+        perspective: false,
+        distance: 2,
+      });
+  });
+  ui.setLook("shaded");
+  ui.setSun({ day: 172, hour: 9 });
+  flush();
+  saveCurrentView(d.session, "Morning");
+  flush();
+  ui.setLook("sketch");
+  ui.setSun({ day: 355, hour: 16 });
+  flush();
+  const [id = ""] = Object.keys(place().variant.savedViews ?? {});
+  restoreView(d.session, id);
+  flush();
+  expect([ui.look(), ui.sun()]).toEqual(["shaded", { day: 172, hour: 9 }]);
+});
+
 describe("the section [VIEW-09]", () => {
   test("a click cuts straight through the house, and what's farther back stays", () => {
     const d = house();

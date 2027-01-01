@@ -32,9 +32,10 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import type { SavedView } from "../model/types.ts";
+import type { SavedView, ViewLook } from "../model/types.ts";
 import { groundLines } from "./groundGrid.ts";
 import { LAYOUT_VIEWS, type Layout, layoutRects, type Rect } from "./layout.ts";
+import { PAPER } from "./strokes.ts";
 import {
   type Basis,
   basisToQuaternion,
@@ -105,6 +106,7 @@ export interface SceneColors {
 export const EMPTY_BOUNDS = new Box3(new Vector3(0, 0, 0), new Vector3(480, 360, 108));
 const VIEW_ANIMATION_MS = 200;
 const SKY = new Color("#bcd6ec");
+const SHEET = new Color(PAPER);
 /** Up and down, in degrees, while walking. */
 const EYE_FOV = 62;
 export const MIN_UNITS_PER_PX = 0.005;
@@ -131,8 +133,8 @@ export class Renderer {
   private gridShown = true;
   /** It would stick out of ground that slopes. */
   gridOn = true;
-  /** No grid: there is a sky and ground in its place [VIEW-08]. */
-  shaded = false;
+  /** Only the clean look has a grid. A sketch is on paper [VIEW-08]. */
+  look: ViewLook = "clean";
   private gridHoles = "";
   private pending = false;
   /** The viewports the next frame draws; all of them when the scene or the layout changed. */
@@ -223,7 +225,7 @@ export class Renderer {
     return () => this.viewportListeners.delete(fn);
   }
   private enterViewport(vp: Viewport): void {
-    this.grid.visible = !vp.eye && this.gridShown && this.gridOn && !this.shaded;
+    this.grid.visible = !vp.eye && this.gridShown && this.gridOn && this.look === "clean";
     for (const fn of this.viewportListeners) fn(vp);
   }
   protected viewsChanged(): void {
@@ -546,6 +548,11 @@ export class Renderer {
     };
   }
 
+  private behind(vp: Viewport, usual: Color): Color {
+    if (vp.kind === "plan") return usual;
+    return this.look === "sketch" ? SHEET : vp.eye ? SKY : usual;
+  }
+
   /** One view as a picture on white, without the grid, `width` pixels wide [OUT-02]. */
   picture(vp: Viewport, width: number): HTMLCanvasElement {
     const out = document.createElement("canvas");
@@ -559,20 +566,31 @@ export class Renderer {
       renderer.setViewport(0, 0, out.width, out.height);
       renderer.setScissor(0, 0, out.width, out.height);
       this.gridShown = overlay.visible = false;
+      this.drawing = out.width;
       this.updateCamera(vp);
-      renderer.setClearColor(vp.eye ? SKY : 0xffffff);
+      renderer.setClearColor(this.behind(vp, new Color(0xffffff)));
       renderer.clear();
       this.enterViewport(vp);
       renderer.render(this.scene, vp.camera);
       out.getContext("2d")?.drawImage(renderer.domElement, 0, 0);
     } finally {
       this.gridShown = overlay.visible = true;
+      this.drawing = 0;
       renderer.setPixelRatio(ratio);
       renderer.setSize(this.width, this.height, false);
       this.requestRender();
     }
     return out;
   }
+
+  /** How large a view is drawn now: on screen, or as a picture. */
+  dots(vp: Viewport): { width: number; height: number; fine: number } {
+    const { width, height } = vp.rect;
+    const fine = this.drawing ? this.drawing / width : this.renderer.getPixelRatio();
+    return { width: width * fine, height: height * fine, fine };
+  }
+  /** The width of the picture that's being made. */
+  private drawing = 0;
 
   /** The height the grid lies at, and the parts of the buildings that go down through it. */
   setGround(z: number, holes: readonly (readonly (readonly [number, number])[])[] = []): void {
@@ -795,7 +813,7 @@ export class Renderer {
       const yGl = this.height - y - height; // WebGL origin is bottom-left
       this.renderer.setViewport(x, yGl, width, height);
       this.renderer.setScissor(x, yGl, width, height);
-      this.renderer.setClearColor(vp.eye ? SKY : this.background);
+      this.renderer.setClearColor(this.behind(vp, this.background));
       this.renderer.clear();
       if (vp.kind === "plan") continue; // drawn as SVG over it
       this.enterViewport(vp);

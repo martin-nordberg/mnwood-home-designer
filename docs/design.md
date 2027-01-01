@@ -564,7 +564,7 @@ All three draw the same geometry with different shaders [VIEW-08]:
 
 - **Clean**: flat colors, light shading by direction, visible edges.
 - **Shaded**: sun, sky light and shadows, with computed patterns for clapboard, shingles, brick, stone, tile and wood (R-11) [ROOF-06, COLOR-06]. The sun's position comes from the date, time, latitude and north arrow [VIEW-10] (`derive/sun.ts`, by the sun's own time: it's highest at noon). `render/daylight.ts` keeps one shadow map of 4,096 dots a side, as seen from the sun and just large enough for all that casts shadows. It's drawn anew only when something that casts them, the sun, or what a view leaves out changes, so looking around costs nothing. Glass lets the sun in and shows the sky. There are no edge lines and no grid, and the ground goes on to the horizon. A wall seen from inside its room stays clean, since it's a drawing. The look, the month and the hour are the user's while they work, and a saved view keeps them.
-- **Sketch**: paper background, light washes, and edges drawn twice with a slight wobble that stays fixed to the house, so it doesn't shimmer as you move.
+- **Sketch**: paper behind everything, thin uneven washes of the colors, hatching on the sides away from the light, and edges in pencil (`render/strokes.ts`). Each edge is drawn twice, a little bent and past its ends. How it bends goes by the place of the edge in its piece, so that lines don't crawl while one looks around; how much is in pixels, so that it looks the same at every zoom. The strokes use the same lists of edges as the clean look, as instances of one bent line. Edges too short to see fade out, and the lawn runs out into the paper.
 
 ### 10.5 Walking
 

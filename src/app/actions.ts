@@ -188,6 +188,7 @@ const DEFS: Def[] = [
     label: "Shaded",
     hint: "Sunlight and shadows, by month and time of day",
   },
+  { id: "view.look.sketch", label: "Sketch", hint: "Pencil lines and thin washes on paper" },
   { id: "view.eyeLevel", label: "From the street", hint: "The house as someone outdoors sees it" },
   { id: "view.birdsEye", label: "From the air", hint: "The house and its site from above" },
   {

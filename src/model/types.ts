@@ -192,7 +192,7 @@ export const CAMERA_KINDS = [
 
 /** A view as it was, with what it showed [VIEW-09]. */
 /** How 3-D views are drawn [VIEW-08]. */
-export const VIEW_LOOKS = ["clean", "shaded"] as const;
+export const VIEW_LOOKS = ["clean", "shaded", "sketch"] as const;
 export type ViewLook = (typeof VIEW_LOOKS)[number];
 
 export interface SavedView {
