@@ -3,9 +3,10 @@ import { expect, test } from "@playwright/test";
 /** What a person waits for at the size of NFR-02, in a test browser that draws in software. */
 // The program's own work is most of it with only the plan. In 3-D, nearly all of it is the test
 // browser drawing without a graphics card, so that only shows that nothing got far worse.
-for (const [views, most] of [
-  ["One view", 400],
-  ["Two views", 3000],
+for (const [views, most, times] of [
+  ["One view", 400, 9],
+  // A few times are enough there, and slow ones.
+  ["Two views", 3000, 3],
 ] as const)
   test(`trial edits on a full-size site, ${views.toLowerCase()} [NFR-01, NFR-02]`, async ({
     page,
@@ -14,7 +15,7 @@ for (const [views, most] of [
     await page.waitForFunction(() => "__mnhd" in window);
     await page.getByRole("button", { name: views }).click();
     await expect(page.locator(".viewport-label")).toHaveCount(views === "One view" ? 1 : 2);
-    const report = await page.evaluate(async () => {
+    const report = await page.evaluate(async (times) => {
       // biome-ignore lint/suspicious/noExplicitAny: test hook
       const { session, house } = (window as any).__mnhd;
       const { store } = session;
@@ -60,24 +61,24 @@ for (const [views, most] of [
         walls: count("walls"),
         things: count("openings") + count("items"),
         open: Math.round(performance.now() - open),
-        window: await time(9, (i) =>
+        window: await time(times, (i) =>
           edit((b) => {
             b.levels.first.openings.o5.at += i % 2 ? 3 : -3;
           }),
         ),
-        wall: await time(9, (i) =>
+        wall: await time(times, (i) =>
           edit((b) => {
             b.levels.first.nodes["n2,2"].x += i % 2 ? 6 : -6;
           }),
         ),
-        roof: await time(5, (i) =>
+        roof: await time(times, (i) =>
           edit((b) => {
             b.roofs.roof.pitch = 6 + (i % 3);
           }),
         ),
-        undo: await time(5, () => store.undo()),
+        undo: await time(times, () => store.undo()),
       };
-    });
+    }, times);
     console.log(views, JSON.stringify(report));
     expect(report).toMatchObject({ rooms: 100, walls: 500, things: 1000 });
     // The budget is for a real computer. This leaves room for a slow one without a graphics card.

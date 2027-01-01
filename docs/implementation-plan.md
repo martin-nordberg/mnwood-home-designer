@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.7: Phases 0, 1 and 2 are done. Phases 3 and 4 are built, and wait for your checks: the kitchen, the colonial, and the combined round for Phase 4 |
+| **Status** | Draft v0.7: Phases 0 to 3 are done. Phase 4 is built, and waits for your checks: the colonial, and the combined round |
 | **Implements** | `docs/requirements.md` v0.6, following `docs/design.md` |
 | **Last updated** | 2027-01-01 |
 
