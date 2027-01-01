@@ -9,7 +9,7 @@ import { floorHeights } from "../model/levels.ts";
 import type { Building, LevelId, Platform, PlatformId } from "../model/types.ts";
 import { ccw, spots } from "./features.ts";
 import { outerFaces } from "./matching.ts";
-import { roofHeight } from "./roofLines.ts";
+import { undersideAlong } from "./outsideTrim.ts";
 import { type RoofPlan, roofPlans } from "./roofs.ts";
 import { levelStairs } from "./stairs.ts";
 import { inPolygon, type P2 } from "./wallGraph.ts";
@@ -129,24 +129,13 @@ function over(
 
 /** What's open between a beam and the slopes of the roof over it. */
 function end(b: Building, roof: RoofPlan, level: LevelId, [a, c]: [P2, P2], z: number) {
-  const floor = floorHeights(b).get(level) ?? 0;
-  const { l, u } = unit(a, c);
-  const n = Math.max(2, 2 * Math.ceil(l / 24));
-  const top = Array.from({ length: n + 1 }, (_, i): P2 => {
-    const t = Math.min(l - 0.5, Math.max(0.5, (l * i) / n));
-    const up = roofHeight(roof, [a[0] + u[0] * t, a[1] + u[1] * t]);
-    const under = (up ?? 0) - (roof.body?.thickness ?? 0) - floor;
-    return [(l * i) / n, Math.max(z, under)];
-  });
+  const top = undersideAlong(roof, a, c, floorHeights(b).get(level) ?? 0).map(
+    ([t, up]): P2 => [t, Math.max(z, up)],
+  );
   // Along an eave it's the same everywhere, and the ceiling closes it.
   const ups = top.map((p) => p[1]);
   if (Math.max(...ups) - Math.min(...ups) < 3) return undefined;
-  // Without the points in the middle of a slope.
-  const turns = top.filter((p, i) => {
-    const [o, q] = [top[i - 1], top[i + 1]];
-    return !o || !q || Math.abs(q[1] - 2 * p[1] + o[1]) > 0.01;
-  });
-  return { a, b: c, outline: [[0, z] as P2, [l, z] as P2, ...turns.reverse()] };
+  return { a, b: c, outline: [[0, z] as P2, [unit(a, c).l, z] as P2, ...top.reverse()] };
 }
 
 /** Columns stand with their outer faces a little in from the edge. */

@@ -33,6 +33,7 @@ import { FeatureProperties } from "./FeatureProperties.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { GroundFields } from "./GroundFields.tsx";
 import { BUILDING_NAMES } from "./labels.ts";
+import { OutsideFields } from "./OutsideFields.tsx";
 import { PaintPane } from "./PaintPane.tsx";
 import {
   DimProperties,
@@ -270,6 +271,8 @@ function BuildingProperties(props: { id: BuildingId }) {
           <GroundFields id={props.id} />
           <h3>Trim</h3>
           <TrimFields building={props.id} own={building().trim} />
+          <h3>Outside trim</h3>
+          <OutsideFields building={props.id} own={building().outside} />
           <h3>Cabinets</h3>
           <CabinetStyleFields
             own={undefined}

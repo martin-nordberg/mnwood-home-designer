@@ -29,11 +29,13 @@ import {
   PLATFORM_KINDS,
   ROOM_USES,
   SASH_TYPES,
+  SHUTTER_STYLES,
   SIDELIGHTS,
   SINK_TYPES,
   STAIR_SHAPES,
   STAIR_SIDES,
   SUITE_TINTS,
+  SURROUND_STYLES,
   WALL_KINDS,
   WALL_TREATMENT_KINDS,
 } from "./types.ts";
@@ -137,6 +139,8 @@ export const opening = v.object({
   sidelights: v.optional(v.picklist(SIDELIGHTS)),
   transom: v.optional(v.literal(true)),
   bay: v.optional(v.object({ depth: positive, angle: positive })),
+  shutters: v.optional(v.picklist([...SHUTTER_STYLES, "none"])),
+  surround: v.optional(v.picklist([...SURROUND_STYLES, "none"])),
   finishes: ownFinishes,
 });
 
@@ -427,6 +431,23 @@ const building = v.pipe(
     roofs: v.record(id, roof),
     dormers: v.record(id, dormer),
     trim: v.optional(trim),
+    outside: v.optional(
+      v.object({
+        casing: v.optional(trimChoice),
+        corners: v.optional(positive),
+        base: v.optional(positive),
+        belt: v.optional(positive),
+        frieze: v.optional(
+          v.object({
+            size: positive,
+            molding: v.string(),
+            dentils: v.optional(v.literal(true)),
+          }),
+        ),
+        shutters: v.optional(v.picklist(SHUTTER_STYLES)),
+        entry: v.optional(v.picklist(SURROUND_STYLES)),
+      }),
+    ),
     cabinets: v.optional(cabinetStyle),
     chimneys: v.record(id, chimney),
     platforms: v.record(id, platform),

@@ -27,6 +27,7 @@ import {
   takesLights,
 } from "../../data/openingStyles.ts";
 import { BAY, BAY_ANGLES, HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
+import { SHUTTER_NAMES, SURROUND_NAMES } from "../../data/outside.ts";
 import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
 import { COLOR_NAMES, sizePreset } from "../../data/sizes.ts";
 import { besideLevel } from "../../derive/beside.ts";
@@ -34,6 +35,7 @@ import { levelDims } from "../../derive/dimensions.ts";
 import { roomFloor } from "../../derive/floorArea.ts";
 import { headroom } from "../../derive/headroom.ts";
 import { inArea, levelGraph, roomAreas, wallThickness } from "../../derive/levelGraph.ts";
+import { outward } from "../../derive/openings.ts";
 import { roomSides } from "../../derive/roomSides.ts";
 import { suiteOf } from "../../derive/suites.ts";
 import { kitchenTriangle } from "../../derive/triangle.ts";
@@ -42,6 +44,7 @@ import {
   DOOR_TYPES,
   ITEM_COLORS,
   type Item,
+  type Level,
   type Opening,
   type OpeningType,
   ROOM_USES,
@@ -427,6 +430,8 @@ export function WallProperties(props: { item: Of<"wall"> }) {
 /** Style, grille, top, sidelights and transom, as far as these can have them [OPEN-05, OPEN-06]. */
 function LookRows(props: {
   openings: readonly Opening[];
+  /** In outer walls. */
+  outer?: boolean;
   onChange: (change: OpeningChange) => void;
 }) {
   const all = (test: (t: OpeningType) => boolean) => props.openings.every((o) => test(o.type));
@@ -435,14 +440,14 @@ function LookRows(props: {
     return rest.every((s) => s === first) ? first : undefined;
   };
   /** What they share, "" for nothing, or a dash if they differ. */
-  const one = (key: "style" | "grille" | "head" | "sidelights") => {
+  const one = (key: "style" | "grille" | "head" | "sidelights" | "shutters" | "surround") => {
     const values = new Set(props.openings.map((o) => o[key] ?? ""));
     return values.size === 1 ? ([...values][0] as string) : "-";
   };
   const Pick = (p: {
     label: string;
     hint?: string;
-    what: "style" | "grille" | "head" | "sidelights";
+    what: "style" | "grille" | "head" | "sidelights" | "shutters" | "surround";
     none?: string;
     names: Record<string, string>;
   }) => (
@@ -496,6 +501,23 @@ function LookRows(props: {
           none="Flat"
           names={HEAD_NAMES}
           hint="An arch is within the height"
+        />
+      </Show>
+      <Show when={props.outer && all((t) => isWindow(t) && t !== "bay")}>
+        <Pick
+          label="Shutters"
+          what="shutters"
+          none="As the building"
+          names={{ none: "None", ...SHUTTER_NAMES }}
+          hint="Half as wide as the window each, where there's room on both sides"
+        />
+      </Show>
+      <Show when={props.outer && all((t) => t === "hinged" || t === "double")}>
+        <Pick
+          label="Surround"
+          what="surround"
+          none="As the building"
+          names={{ none: "Casing only", ...SURROUND_NAMES }}
         />
       </Show>
       <Show when={all(takesLights)}>
@@ -598,7 +620,11 @@ export function OpeningProperties(props: { item: Of<"opening"> }) {
               />
             </Row>
           </Show>
-          <LookRows openings={[o()]} onChange={(c) => edit.run(updateOpening, args(c))} />
+          <LookRows
+            openings={[o()]}
+            outer={!!outward(level() as Level, o())}
+            onChange={(c) => edit.run(updateOpening, args(c))}
+          />
           <Show when={FLIPS[o().type].length}>
             <Row label="Flip">
               <For each={FLIPS[o().type]}>
@@ -1065,6 +1091,7 @@ export function ManyProperties(props: { items: readonly SelItem[] }) {
         </Show>
         <LookRows
           openings={openings()}
+          outer={openings().every((o) => !!outward(level() as Level, o))}
           onChange={(change) => edit.run(updateOpening, { ...at(), ids: ids(), change })}
         />
       </Show>

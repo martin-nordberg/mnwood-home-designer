@@ -24,6 +24,7 @@ import { fixturePieces } from "./fixturePieces.ts";
 import { levelGraph, roomAreas } from "./levelGraph.ts";
 import { openAreas, openEdges } from "./openBelow.ts";
 import { onWall, openingAxes, outOf, outward } from "./openings.ts";
+import { outsidePieces } from "./outsideTrim.ts";
 import { POST_WIDTH, postsAlong } from "./posts.ts";
 import { newel } from "./railings.ts";
 import { inside } from "./regions.ts";
@@ -84,6 +85,7 @@ const remembered = remember((level: Level, beside: Beside): readonly Piece[] => 
   ...openings(level, beside),
   ...ceilings(level, beside),
   ...trimPieces(level, beside),
+  ...outsidePieces(level, beside),
   ...treatmentPieces(level, beside),
   ...ceilingWorkPieces(level, beside),
   ...cabinetPieces(level, beside),
@@ -565,11 +567,13 @@ function roomBeside(level: Level, o: Opening, side: "left" | "right") {
 }
 
 /** The trim around it, on the wall's left and right. */
-function casings(level: Level, o: Opening, { trim }: Beside) {
+function casings(level: Level, o: Opening, { trim, outside }: Beside) {
   const g = levelGraph(level);
   const s = g.segments.find((x) => x.wall === o.host.wall && o.at >= x.start && o.at <= x.end);
   return [s?.leftRoom ?? -1, s?.rightRoom ?? -1].map((i) =>
-    i < 0 ? OUTSIDE_CASING : trimOf("casing", roomOf(level, g.rooms[i])?.room, trim),
+    i < 0
+      ? (outside?.casing ?? OUTSIDE_CASING)
+      : trimOf("casing", roomOf(level, g.rooms[i])?.room, trim),
   );
 }
 

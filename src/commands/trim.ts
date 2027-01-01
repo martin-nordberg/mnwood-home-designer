@@ -1,7 +1,15 @@
 /** The trim of a home, and of rooms that have their own [TRIM-01]. */
 
+import { OUTSIDE_LIMITS } from "../data/outside.ts";
 import { PROFILES, TRIM_LIMITS, TRIM_NAMES } from "../data/profiles.ts";
-import type { BuildingId, LevelId, RoomId, TrimChoice, TrimPart } from "../model/types.ts";
+import type {
+  BuildingId,
+  LevelId,
+  OutsideTrim,
+  RoomId,
+  TrimChoice,
+  TrimPart,
+} from "../model/types.ts";
 import { activeVariant, defineCommand } from "./command.ts";
 
 export const setTrim = defineCommand<{
@@ -29,6 +37,32 @@ export const setTrim = defineCommand<{
       delete on.trim[part];
       if (!Object.keys(on.trim).length) delete on.trim;
     }
+    return undefined;
+  },
+});
+
+/** Trim on the outside. Null takes something off [TRIM-06]. */
+export const setOutside = defineCommand<{
+  building: BuildingId;
+  change: { [K in keyof OutsideTrim]?: OutsideTrim[K] | null };
+}>({
+  id: "trim.outside",
+  label: () => "Change outside trim",
+  apply(draft, { building, change }, ctx) {
+    const b = activeVariant(draft, ctx).buildings[building];
+    if (!b) return { error: "That isn't there anymore." };
+    for (const key of ["corners", "base", "belt"] as const) {
+      const [least, most] = OUTSIDE_LIMITS[key];
+      const v = change[key];
+      if (v && (v < least || v > most))
+        return { error: `That board is from ${least} to ${most} inches.` };
+    }
+    const next: Record<string, unknown> = { ...b.outside };
+    for (const [key, value] of Object.entries(change))
+      if (value === null) delete next[key];
+      else if (value !== undefined) next[key] = structuredClone(value);
+    if (Object.keys(next).length) b.outside = next as OutsideTrim;
+    else delete b.outside;
     return undefined;
   },
 });

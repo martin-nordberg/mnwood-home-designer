@@ -18,7 +18,7 @@ import { FinishField } from "./FinishField.tsx";
 import { Accordion, Row, TextField, useEdit } from "./fields.tsx";
 
 /** Nothing has these yet. */
-const LATER: readonly Role[] = ["siding2", "shutter", "deck"];
+const LATER: readonly Role[] = ["siding2"];
 const ROLES_OF: Record<SchemeSide, readonly Role[]> = {
   interior: INTERIOR_ROLES,
   exterior: EXTERIOR_ROLES.filter((r) => !LATER.includes(r)),

@@ -1,8 +1,17 @@
 /** What a level gets from the rest of its building, and results remembered by both. */
 
 import { floorHeights } from "../model/levels.ts";
-import type { Building, CabinetStyle, Level, LevelId, TrimSet } from "../model/types.ts";
+import type {
+  Building,
+  CabinetStyle,
+  Level,
+  LevelId,
+  OpeningId,
+  OutsideTrim,
+  TrimSet,
+} from "../model/types.ts";
 import type { ChimneyPlan } from "./chimneys.ts";
+import { entryDoor } from "./outsideTrim.ts";
 import { chimneysOn, levelRoofs, type RoofPlan } from "./roofs.ts";
 import { levelStairs, type StairPlan } from "./stairs.ts";
 
@@ -20,6 +29,10 @@ export interface Beside {
   next?: number;
   /** The trim of the building. */
   trim?: TrimSet;
+  outside?: OutsideTrim;
+  /** The front door, if it's on this level and not under a porch. */
+  entry?: OpeningId;
+  first?: true;
   cabinets?: CabinetStyle;
   /** This level's floor, above the building's zero. */
   floor?: number;
@@ -41,9 +54,18 @@ export function besideLevel(b: Building, id: LevelId): Beside {
     ...chimneyPart(b, id),
     ...(at < b.levelOrder.indexOf(b.firstFloor) ? { cellar: true as const } : {}),
     ...(b.trim ? { trim: b.trim } : {}),
+    ...(b.outside ? { outside: b.outside, ...entry(b, id) } : {}),
     ...(b.cabinets ? { cabinets: b.cabinets } : {}),
   };
 }
+
+const entry = (b: Building, id: LevelId): Partial<Beside> => {
+  const door = b.outside?.entry && entryDoor(b, id);
+  return {
+    ...(id === b.firstFloor ? { first: true } : {}),
+    ...(door ? { entry: door } : {}),
+  };
+};
 
 /** Only where there are chimneys, so that nothing else is made anew when heights change. */
 function chimneyPart(b: Building, id: LevelId): Partial<Beside> {

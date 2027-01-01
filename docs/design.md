@@ -478,6 +478,8 @@ Steps = floor-to-floor height ÷ 7 3/4″, rounded up, which gives the exact ste
 - **Exterior trim** (corner boards, frieze, eave moldings, shutters, columns, entry surround) follows the outline, the eaves and the openings [TRIM-06].
 - A **style preset** is one data entry naming profiles, sizes, door and window styles and colors by role [TRIM-03].
 
+**Outside** (`derive/outsideTrim.ts`) [TRIM-06]. A building has an optional `outside`: the casings outdoors, the widths of corner boards, of a water table at the foot of the first floor and of a belt course between floors, a frieze with a molding and dentils, shutters, and the surround of the entry. What's left out isn't there. Boards follow the outlines of each level. The frieze follows the roofs: level with a molding along the eaves, and along a gable as a board that goes up with the slope. Shutters are half as wide as their window, so that they could close, and a window has them only where there is room on both sides; windows over 4′-6″ have none. The entry is the outer door on the front of the first floor that is nearest to the middle; under a porch roof it keeps a plain casing. One window or door can differ (`Opening.shutters`, `Opening.surround`).
+
 ### 9.5 Cabinets
 
 - **Filling a run** [FIX-12]: fixed units (appliances, sinks, anything you've sized) keep their width. The rest is filled with standard widths from 9″ to 36″ in 3″ steps, preferring few, equal units. A filler strip takes what's left. Dropping in a range removes the unpinned units it covers and refills on both sides.

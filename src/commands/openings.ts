@@ -29,7 +29,7 @@ export const addOpening = defineCommand<At & { opening: Opening; id?: OpeningId 
   },
 });
 
-type Extras = "style" | "grille" | "head" | "sidelights" | "transom";
+type Extras = "shutters" | "surround" | "style" | "grille" | "head" | "sidelights" | "transom";
 
 /** Null takes something away again. */
 export type OpeningChange = Partial<Omit<Opening, "host" | Extras>> & {

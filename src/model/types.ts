@@ -294,6 +294,25 @@ export interface TrimChoice {
 }
 export type TrimSet = Partial<Record<TrimPart, TrimChoice>>;
 
+export const SHUTTER_STYLES = ["louvered", "paneled", "board"] as const;
+export type ShutterStyle = (typeof SHUTTER_STYLES)[number];
+export const SURROUND_STYLES = ["entablature", "pediment", "arched"] as const;
+export type SurroundStyle = (typeof SURROUND_STYLES)[number];
+
+/** Trim on the outside of a building. What's left out isn't there [TRIM-06]. */
+export interface OutsideTrim {
+  casing?: TrimChoice;
+  /** The widths of boards: up the corners, at the foot of the first floor, and between floors. */
+  corners?: number;
+  base?: number;
+  belt?: number;
+  /** Under the eaves, with a profile of `CROWNS` or "none" at its top. */
+  frieze?: { size: number; molding: string; dentils?: true };
+  shutters?: ShutterStyle;
+  /** Around the front door. */
+  entry?: SurroundStyle;
+}
+
 export const WALL_TREATMENT_KINDS = [
   "chair",
   "wainscot",
@@ -343,6 +362,7 @@ export interface Building {
   platforms: Record<PlatformId, Platform>;
   /** What differs from the usual trim [TRIM-01]. */
   trim?: TrimSet;
+  outside?: OutsideTrim;
   /** The style of the cabinets [FIX-02]. */
   cabinets?: CabinetStyle;
 }
@@ -771,6 +791,9 @@ export interface Opening {
   transom?: true;
   /** Of a bay window: how far out it goes, and the angle of its sides to the wall [OPEN-08]. */
   bay?: { depth: number; angle: number };
+  /** If it differs from the other windows, or doors, of the building [TRIM-06]. */
+  shutters?: ShutterStyle | "none";
+  surround?: SurroundStyle | "none";
   /** Of its own: "trim" or "fill", a slash, and the wall's side [COLOR-10]. */
   finishes?: Record<string, Finish>;
 }
