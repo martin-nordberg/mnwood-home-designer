@@ -538,7 +538,7 @@ A new window shows one large plan [UI-08]. An **interior elevation** [VIEW-03] (
 - **Orbit** works as in Emmenwood Designer [VIEW-04]. **Outside pictures** are two ready-made cameras, eye level from the street and bird's eye, exported as PNG [VIEW-07]. They look at the front of the chosen building from a little to the right, and fit it as it looks in perspective (`fitAround`).
 - In an **interior elevation**, doors and windows are dragged as in the exterior ones, and so are cabinets and fixtures: along the wall, an end, or a line between two cabinets, by the plan's own tools with the pointer put where it would be in the plan; and up and down, one way at a time (`tools/wallItems.ts`) [VIEW-11].
 - A **human figure**, 5′ 8″ tall, stands beside the front door when it's turned on (View menu), and is dragged along an elevation or over the floors and the ground in 3-D. It's a flat outline that turns to face each view, and it's also in pictures, printed elevations and saved views. It's part of the view, not the design [FIX-08].
-- **Two variants side by side** [FILE-11] are two plan viewports with linked pan and zoom. The second is read-only and is derived on the main thread, so the worker still holds one variant.
+- **Two variants side by side** [FILE-11]: the second of two views becomes another variant's plan. All plans share a frame, so they pan and zoom together. It's only to look at, and derived on the main thread, so the worker still holds one variant. It shows the same building and level by ID, or else the same kind of building and as many floors up (`app/twin.ts`).
 
 ### 10.2 The plan drawing
 

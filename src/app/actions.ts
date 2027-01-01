@@ -292,6 +292,11 @@ const DEFS: Def[] = [
     shortcut: "Shift+V",
     hint: "Flip through the variants",
   },
+  {
+    id: "variant.compare",
+    label: "Compare side by side",
+    hint: "This variant's plan beside another's. They move and zoom together",
+  },
   { id: "variant.duplicate", label: "Duplicate variant", hint: "Try a change on a full copy" },
   { id: "variant.rename", label: "Rename variant…" },
   { id: "variant.delete", label: "Delete variant" },
@@ -935,6 +940,18 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
       const next = variantOrder[(n + 1) % variantOrder.length];
       if (next) store.switchVariant(next);
     },
+    enabled: () => store.model().variantOrder.length > 1,
+  });
+  bind("variant.compare", {
+    run: () => {
+      const { variantOrder } = store.current();
+      const now = variantOrder.indexOf(store.currentVariant());
+      const other = variantOrder[(now + 1) % variantOrder.length];
+      if (ui.compare() === undefined && prefs.current().layout.viewports !== "side")
+        get("view.layout.side").run();
+      ui.setCompare(ui.compare() === undefined ? other : undefined);
+    },
+    checked: () => ui.compare() !== undefined,
     enabled: () => store.model().variantOrder.length > 1,
   });
   bind("variant.rename", {

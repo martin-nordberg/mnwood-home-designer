@@ -23,6 +23,7 @@ import type {
   SectionLine,
   StairShape,
   UnitId,
+  VariantId,
   ViewLook,
   WallKind,
   WindowType,
@@ -218,6 +219,9 @@ export interface UiState {
   /** Rooms have the color of their suite in the plan [SUITE-02]. */
   suiteTints: Accessor<boolean>;
   setSuiteTints(on: boolean): void;
+  /** The variant whose plan shows beside this one's [FILE-11]. */
+  compare: Accessor<VariantId | undefined>;
+  setCompare(id: VariantId | undefined): void;
   /** Or of who they're for [FLOW-06]. */
   privacyTints: Accessor<boolean>;
   setPrivacyTints(on: boolean): void;
@@ -323,6 +327,7 @@ export function createUiState(): UiState {
   );
   const [section, setSection] = createSignal<Section>({ on: false });
   const [suiteTints, setSuiteTints] = createSignal(true);
+  const [compare, setCompare] = createSignal<VariantId | undefined>(undefined);
   const [privacyTints, setPrivacyTints] = createSignal(false);
   const [trafficShown, setTrafficShown] = createSignal(false);
   const [wall, setWall] = createSignal<WallRef | undefined>(undefined);
@@ -363,6 +368,8 @@ export function createUiState(): UiState {
     section,
     suiteTints,
     setSuiteTints: (on) => setSuiteTints(on),
+    compare,
+    setCompare: (id) => setCompare(() => id),
     privacyTints,
     setPrivacyTints: (on) => setPrivacyTints(on),
     trafficShown,

@@ -40,6 +40,7 @@ export const MENUS: MenuDef[] = [
       "#Variants",
       "variant.all",
       "variant.next",
+      "variant.compare",
       "variant.duplicate",
       "variant.add",
       "variant.rename",

@@ -88,6 +88,28 @@ test("parts of one variant are brought into another [FILE-08]", async ({ page })
   await expect(variant.locator("option").nth(1)).toHaveText("With a garage");
 });
 
+test("two variants show side by side [FILE-11]", async ({ page }) => {
+  await menu(page, "Edit", "Duplicate variant");
+  await menu(page, "Edit", "Compare side by side");
+  const other = page.getByRole("img", { name: "Plan of Variant 1", exact: true });
+  await expect(other).toBeVisible();
+  await expect(page.locator(".plan-view")).toHaveCount(2);
+  // Flipping changes sides, so the one that's edited is always on the left.
+  await page.locator("body").press("Shift+V");
+  await expect(page.getByRole("img", { name: "Plan of Variant 1 copy" })).toBeVisible();
+  // A click on the other side draws nothing.
+  await page.locator("body").press("o");
+  const box = await page.locator(".plan-view.compare").boundingBox();
+  if (!box) throw new Error("no view");
+  await page.mouse.move(box.x + 100, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 250, box.y + 250, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator(".plan-view.compare ~ .plan-room, .plan-floor")).toHaveCount(0);
+  await menu(page, "Edit", "Compare side by side");
+  await expect(page.locator(".plan-view")).toHaveCount(1);
+});
+
 test("the theme switches and is remembered [UI-02]", async ({ page }) => {
   const root = page.locator("html");
   await expect(root).toHaveAttribute("data-theme", "dark");

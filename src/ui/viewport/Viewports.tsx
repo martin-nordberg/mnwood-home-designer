@@ -59,6 +59,7 @@ import {
 } from "../../tools/shared.ts";
 import type { ToolPointer } from "../../tools/tool.ts";
 import { type FaceWall, unitOver } from "../../tools/wallItems.ts";
+import { ComparePlan } from "./ComparePlan.tsx";
 import { FacadeView, RIM } from "./FacadeView.tsx";
 import { PlanView } from "./PlanView.tsx";
 import { SiteView } from "./SiteView.tsx";
@@ -107,7 +108,7 @@ const PLAN_MARGIN = 70;
 
 export function Viewports() {
   const session = useContext(SessionContext);
-  const { prefs, ui, selection, place, tools, walker } = session;
+  const { prefs, store, ui, selection, place, tools, walker } = session;
   const actions = useContext(ActionsContext);
   const [views, setViews] = createSignal<ViewInfo[]>([]);
   const [active, setActive] = createSignal(0);
@@ -126,6 +127,9 @@ export function Viewports() {
     const wall = wallNow(place().variant, ui.wall());
     return wall && { right: wall.view.line.u, wall };
   };
+  /** The view of another variant, which is only to look at [FILE-11]. */
+  const comparing = (v: { id: number; kind: ViewKind }) =>
+    v.id === 1 && v.kind === "plan" && ui.compare() !== undefined && !place().site;
   let container: HTMLDivElement | undefined;
   let canvas: HTMLCanvasElement | undefined;
 
@@ -334,7 +338,7 @@ export function Viewports() {
     };
     const pick = (x: number, y: number): SelItem | undefined => {
       const vp = r.viewportAt(x, y);
-      if (!vp) return undefined;
+      if (!vp || comparing(vp)) return undefined;
       if (vp.kind === "plan") {
         const { level, levelId, buildingId } = place();
         const p = r.worldAt(vp, x, y);
@@ -590,7 +594,7 @@ export function Viewports() {
     ) => {
       // While panning and zooming, Ctrl is for that and not for the tool.
       if (!navigating) ctrl = e.ctrlKey || e.metaKey;
-      if (vp?.kind !== "plan") return undefined;
+      if (vp?.kind !== "plan" || comparing(vp)) return undefined;
       const at = r.worldAt(vp, x, y);
       const out: ToolPointer = {
         p: [at.x, at.y],
@@ -1144,6 +1148,27 @@ export function Viewports() {
     (v) => ui.setActiveView(v && { index: v.id, kind: v.kind, perspective: v.perspective }),
   );
 
+  // The second view becomes the other variant's plan, and 3-D again afterwards.
+  createEffect(
+    () => ({
+      l: live(),
+      wanted: ui.compare(),
+      now: store.variant(),
+      all: store.model().variantOrder,
+      side: prefs.prefs().layout.viewports === "side",
+    }),
+    ({ l, wanted, now, all, side }, before) => {
+      if (wanted !== undefined && (!side || !all.includes(wanted))) return ui.setCompare(undefined);
+      if (wanted === now) return ui.setCompare(before?.now ?? all.find((id) => id !== now));
+      const vp = l?.r.getViewports()[1];
+      if (!l || !vp || (wanted === undefined) === (before?.wanted === undefined)) return;
+      if (wanted !== undefined) {
+        l.r.setView(vp, "plan", false);
+        l.r.fitPlans();
+      } else if (side && vp.kind === "plan") l.r.setView(vp, "iso");
+    },
+  );
+
   const pickView = (id: number, kind: PickableView) => {
     const r = live()?.r;
     const vp = r?.getViewports()[id];
@@ -1245,7 +1270,10 @@ export function Viewports() {
             }}
             data-view={v().kind}
           >
-            <Show when={v().kind === "plan" && projections()[v().id]}>
+            <Show when={comparing(v()) && projections()[v().id]}>
+              {(proj) => <ComparePlan proj={proj()} />}
+            </Show>
+            <Show when={v().kind === "plan" && !comparing(v()) && projections()[v().id]}>
               {(proj) => (
                 <Show when={place().site} fallback={<PlanView proj={proj()} />}>
                   <SiteView proj={proj()} />
@@ -1265,7 +1293,9 @@ export function Viewports() {
             <Show when={v().kind === "wall"}>
               <WallBar />
             </Show>
-            <span class="viewport-label">{v().id === walkIn() ? "Walk" : label(v().kind)}</span>
+            <span class="viewport-label">
+              {v().id === walkIn() ? "Walk" : comparing(v()) ? "" : label(v().kind)}
+            </span>
             <Show when={v().id === walkIn()}>
               <WalkMap />
             </Show>

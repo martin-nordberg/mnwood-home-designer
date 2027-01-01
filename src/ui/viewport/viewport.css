@@ -263,3 +263,16 @@
   min-height: 2rem;
   font-size: 1.2rem;
 }
+
+/* The other variant's name, where a view has its own [FILE-11]. */
+.compare-choice {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.4rem;
+  width: auto;
+  pointer-events: auto;
+}
+
+.plan-view.compare {
+  opacity: 0.92;
+}
