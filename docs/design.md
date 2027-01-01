@@ -175,7 +175,7 @@ interface Building {
   levels: Record<LevelId, Level>; levelOrder: LevelId[]; firstFloor: LevelId;
   roofs: Record<RoofId, Roof>; dormers: Record<DormerId, Dormer>;
   stairs: Record<StairId, Stair>; platforms: Record<PlatformId, Platform>; // decks, porches, balconies
-  trimStyle: StyleId;                    // [TRIM-03]
+  style?: StyleId;                       // the last one applied [TRIM-03]
 }
 
 interface Level {
@@ -476,7 +476,7 @@ Steps = floor-to-floor height ÷ 7 3/4″, rounded up, which gives the exact ste
 - **Wall treatments** (chair rail, wainscoting with raised or flat panels, board and batten, beadboard, tile, picture rail) are sweeps plus boards laid out evenly between doors, and lower under windows (`derive/treatments.ts`) [TRIM-04]. A room has one, up to a height, and any of its walls can have another or none. Boards are plain blocks, made without cutting (`geometry/boards.ts`).
 - **Ceilings** (`derive/ceilingWork.ts`): beams evenly across or along the room, coffers in both directions with half a beam at the walls, and a tray, whose lowered edge follows the walls [TRIM-05]. Crown and wall treatments then end under the edge. Under a vault or an arch, beams tie the walls together, and there are no coffers or trays.
 - **Exterior trim** (corner boards, frieze, eave moldings, shutters, columns, entry surround) follows the outline, the eaves and the openings [TRIM-06].
-- A **style preset** is one data entry naming profiles, sizes, door and window styles and colors by role [TRIM-03].
+- A **style preset** is one data entry (`data/styles.ts`) naming profiles, sizes, door, window, cabinet and column styles, outdoor materials and colors by role, and the shape of the roof [TRIM-03]. The `style.apply` command puts the chosen parts of it on a building in one step. The colors become a scheme with the name of the style, so that the user's own is kept. The roofs change only when asked for, since that starts their edges over; porch, glass and flat roofs stay. The building remembers its `style`, and the doors, windows, porches and roofs drawn later start out in it.
 
 **Outside** (`derive/outsideTrim.ts`) [TRIM-06]. A building has an optional `outside`: the casings outdoors, the widths of corner boards, of a water table at the foot of the first floor and of a belt course between floors, a frieze with a molding and dentils, shutters, and the surround of the entry. What's left out isn't there. Boards follow the outlines of each level. The frieze follows the roofs: level with a molding along the eaves, and along a gable as a board that goes up with the slope. Shutters are half as wide as their window, so that they could close, and a window has them only where there is room on both sides; windows over 4′-6″ have none. The entry is the outer door on the front of the first floor that is nearest to the middle; under a porch roof it keeps a plain casing. One window or door can differ (`Opening.shutters`, `Opening.surround`).
 

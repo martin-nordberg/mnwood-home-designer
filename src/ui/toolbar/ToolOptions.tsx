@@ -379,7 +379,7 @@ function CabinetOptions() {
 
 /** Which door or window, and how wide [OPEN-02 to OPEN-04]. */
 function OpeningOptions() {
-  const { ui } = useContext(SessionContext);
+  const { ui, place } = useContext(SessionContext);
   const door = () => ui.tool() === "door";
   const type = (): OpeningType =>
     door() ? ui.drawing().door : ui.tool() === "window" ? ui.drawing().window : "cased";
@@ -388,6 +388,11 @@ function OpeningOptions() {
     const { width } = ui.drawing();
     const list = openingKind(type()).widths;
     return width && !list.includes(width) ? [...list, width].sort((a, b) => a - b) : list;
+  };
+  /** The house has a style, which says what its windows are like [TRIM-03]. */
+  const styled = () => {
+    const { variant, buildingId } = place();
+    return !!(buildingId && variant.buildings[buildingId]?.style);
   };
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
@@ -467,7 +472,7 @@ function OpeningOptions() {
             }
           >
             <option value="" selected={!ui.drawing().grille}>
-              None
+              {styled() ? "As the style" : "None"}
             </option>
             <For each={Object.entries(GRILLE_NAMES)}>
               {([value, name]) => (
@@ -489,7 +494,7 @@ function OpeningOptions() {
             }
           >
             <option value="" selected={!ui.drawing().head}>
-              Flat
+              {styled() ? "As the style" : "Flat"}
             </option>
             <For each={Object.entries(HEAD_NAMES)}>
               {([value, name]) => (

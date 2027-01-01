@@ -34,6 +34,7 @@ import {
   SINK_TYPES,
   STAIR_SHAPES,
   STAIR_SIDES,
+  STYLE_IDS,
   SUITE_TINTS,
   SURROUND_STYLES,
   WALL_KINDS,
@@ -430,6 +431,7 @@ const building = v.pipe(
     stairs: v.record(id, stair),
     roofs: v.record(id, roof),
     dormers: v.record(id, dormer),
+    style: v.optional(v.picklist(STYLE_IDS)),
     trim: v.optional(trim),
     outside: v.optional(
       v.object({

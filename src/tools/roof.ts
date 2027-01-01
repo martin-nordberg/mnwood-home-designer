@@ -17,6 +17,7 @@ import {
   ROOF_STYLES,
   ROOF_THICKNESS,
 } from "../data/roofs.ts";
+import { STYLES } from "../data/styles.ts";
 import { chimneyOutline } from "../derive/chimneys.ts";
 import { inside, type Region, type RegionEdge } from "../derive/regions.ts";
 import {
@@ -109,16 +110,17 @@ export function roofTool(session: Session): Tool {
       "points" in outline &&
       edges.some((e) => e.against) &&
       !overRoom(on.model, regionPolygon({ edges }));
+    const like = b.style && !porch ? STYLES[b.style].roof : undefined;
     const roof: Roof = {
       name: count ? `Roof ${count + 1}` : "Roof",
       level: on.level,
       outline,
-      overhang: ROOF_OVERHANG,
+      overhang: like?.overhang ?? ROOF_OVERHANG,
       levelEaves: true,
       thickness: ROOF_THICKNESS,
       raise: 0,
       kind: "solid",
-      ...styled(edges, style, ROOF_PITCH),
+      ...styled(edges, style, like?.pitch ?? ROOF_PITCH),
       ...(porch ? { pitch: PORCH_PITCH, raise: -PORCH_DROP } : {}),
     };
     if (run(session, addRoof, { building: h.at.building, id, roof }))

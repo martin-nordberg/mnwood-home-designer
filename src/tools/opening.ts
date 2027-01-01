@@ -7,10 +7,18 @@ import { createSignal } from "solid-js";
 import type { Session } from "../app/session.ts";
 import type { ToolId } from "../app/ui.ts";
 import { addOpening } from "../commands/openings.ts";
+import { styledOpening } from "../commands/styles.ts";
 import { stylesOf, takesGrille, takesHead, usualStyle } from "../data/openingStyles.ts";
 import { isWindow, openingKind, usualSize } from "../data/openings.ts";
 import { levelGraph } from "../derive/levelGraph.ts";
-import { clearSpan, onWall, openingOutline, toWall, wallAxes } from "../derive/openings.ts";
+import {
+  clearSpan,
+  onWall,
+  openingOutline,
+  outward,
+  toWall,
+  wallAxes,
+} from "../derive/openings.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { newId } from "../model/ids.ts";
 import type { Level, Opening, OpeningType, Wall, WallId } from "../model/types.ts";
@@ -19,6 +27,7 @@ import { distanceTo } from "../plan/pick.ts";
 import { pathData, polygonOps } from "../plan/primitives.ts";
 import { roundTo, stepFor } from "../plan/snap.ts";
 import { feet, here, run, segment } from "./shared.ts";
+import { buildingHere } from "./stairs.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
 
 /** The nearest wall that can hold an opening. */
@@ -96,10 +105,12 @@ const openingTool =
     let last: ToolPointer | undefined;
 
     /** The style, grille and top chosen for what comes next, as far as it can have them. */
-    const finish = (t: OpeningType): Pick<Opening, "style" | "grille" | "head"> => {
-      const { style, grille, head } = session.ui.drawing();
+    const finish = (t: OpeningType, outer: boolean): Pick<Opening, "style" | "grille" | "head"> => {
+      const house = buildingHere(session)?.style;
+      const usual = house ? styledOpening(house, t, outer) : {};
+      const { style, grille = usual.grille, head = usual.head } = session.ui.drawing();
       const styles = stylesOf(t);
-      const own = style && styles && style in styles ? style : usualStyle(t);
+      const own = style && styles && style in styles ? style : (usual.style ?? usualStyle(t));
       return {
         ...(own ? { style: own } : {}),
         ...(grille && takesGrille(t) ? { grille } : {}),
@@ -138,7 +149,7 @@ const openingTool =
         type: t,
         hinge: nearStart !== flipped ? "start" : "end",
         swing,
-        ...finish(t),
+        ...finish(t, !!outward(level, { host: { wall }, at })),
       };
     };
     const look = (p: ToolPointer | undefined) => {

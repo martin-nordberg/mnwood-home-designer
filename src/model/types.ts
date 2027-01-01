@@ -294,6 +294,10 @@ export interface TrimChoice {
 }
 export type TrimSet = Partial<Record<TrimPart, TrimChoice>>;
 
+export const STYLE_IDS = ["farmhouse", "french", "craftsman", "colonial", "plain"] as const;
+/** What a house is like as a whole [TRIM-03]. */
+export type StyleId = (typeof STYLE_IDS)[number];
+
 export const SHUTTER_STYLES = ["louvered", "paneled", "board"] as const;
 export type ShutterStyle = (typeof SHUTTER_STYLES)[number];
 export const SURROUND_STYLES = ["entablature", "pediment", "arched"] as const;
@@ -360,6 +364,8 @@ export interface Building {
   dormers: Record<DormerId, Dormer>;
   chimneys: Record<ChimneyId, Chimney>;
   platforms: Record<PlatformId, Platform>;
+  /** The style it was last given. What's drawn next goes by it. */
+  style?: StyleId;
   /** What differs from the usual trim [TRIM-01]. */
   trim?: TrimSet;
   outside?: OutsideTrim;

@@ -48,3 +48,16 @@ test("trim on the outside of a house [TRIM-06]", async ({ page }) => {
     entry: "pediment",
   });
 });
+
+test("a style for the whole house [TRIM-03]", async ({ page }) => {
+  await openPlan(page, "&demo=house");
+  await page.locator(".parts-tree").getByText("House", { exact: true }).click();
+  const pane = page.locator(".props");
+  await pane.getByRole("combobox", { name: "Style", exact: true }).selectOption("french");
+  await pane.getByRole("checkbox", { name: "Shape of the roofs" }).check();
+  await pane.getByRole("button", { name: "Apply style" }).click();
+  await expect(pane.getByRole("combobox", { name: "Baseboard" })).toHaveValue("french");
+  await expect(pane.getByRole("combobox", { name: "Shutters" })).toHaveValue("board");
+  await page.keyboard.press("Control+z");
+  await expect(pane.getByRole("combobox", { name: "Baseboard" })).toHaveValue("classic");
+});

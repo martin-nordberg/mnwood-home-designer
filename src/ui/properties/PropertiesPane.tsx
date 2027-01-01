@@ -50,6 +50,7 @@ import { PlatformProperties } from "./PlatformProperties.tsx";
 import { ChimneyProperties, DormerProperties } from "./RoofPartProperties.tsx";
 import { RoofEdgeProperties, RoofProperties } from "./RoofProperties.tsx";
 import { StairProperties } from "./StairProperties.tsx";
+import { StyleFields } from "./StyleFields.tsx";
 import { TrimFields } from "./TrimFields.tsx";
 
 export function PropertiesPane() {
@@ -269,6 +270,8 @@ function BuildingProperties(props: { id: BuildingId }) {
           </Row>
           <AreaRows building={building()} levels={building().levelOrder} />
           <GroundFields id={props.id} />
+          <h3>Style</h3>
+          <StyleFields building={props.id} own={building().style} />
           <h3>Trim</h3>
           <TrimFields building={props.id} own={building().trim} />
           <h3>Outside trim</h3>

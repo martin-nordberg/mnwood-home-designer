@@ -8,6 +8,7 @@ import type { Session } from "../app/session.ts";
 import { addPlatform, updatePlatform } from "../commands/platforms.ts";
 import { PLATFORMS } from "../data/platforms.ts";
 import { PORCH_DROP, PORCH_PITCH, ROOF_OVERHANG, ROOF_THICKNESS } from "../data/roofs.ts";
+import { STYLES } from "../data/styles.ts";
 import { ccw, spots } from "../derive/features.ts";
 import { groundBy } from "../derive/ground.ts";
 import { platformPlans } from "../derive/platforms.ts";
@@ -124,7 +125,10 @@ export function platformTool(session: Session): Tool {
       thickness: usual.thickness,
       // Where a fall would be more than a step or two.
       railing: kind === "balcony" || ground < -24,
-      columns: { ...usual.columns },
+      columns: {
+        ...usual.columns,
+        ...(b.style && kind === "porch" ? STYLES[b.style].columns : {}),
+      },
     };
     const roof =
       kind === "porch" && porchRoof !== "none"
