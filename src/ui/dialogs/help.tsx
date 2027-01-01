@@ -56,6 +56,22 @@ const DRAWING: { title: string; rows: [string, string][] }[] = [
     ],
   },
   {
+    title: "Outdoors",
+    rows: [
+      ["Click from place to place", "A path, a fence or a bed; Enter ends it"],
+      ["Shift+Y", "The site plan, to move buildings and what's between them"],
+      ["Drag a porch or deck", "It goes against the house; its roof and columns come along"],
+    ],
+  },
+  {
+    title: "Seeing how a home works",
+    rows: [
+      ["Routes: click two places", "How far it is, and where it gets tight"],
+      ["Sightlines: click or drag", "What's in sight; Enter looks from the front door"],
+      ["Click a room in the room graph", "Go to it"],
+    ],
+  },
+  {
     title: "Walking",
     rows: [
       ["Click a place, or a door", "Go there, or through it"],

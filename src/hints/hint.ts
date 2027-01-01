@@ -6,7 +6,7 @@
 import { type Beside, besideLevel } from "../derive/beside.ts";
 import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { type Thing, thingsIn } from "../derive/roomContents.ts";
-import type { RoomArea, WallGraph } from "../derive/wallGraph.ts";
+import type { P2, RoomArea, WallGraph } from "../derive/wallGraph.ts";
 import type { Building, HintSettings, Level, RoomId, Variant } from "../model/types.ts";
 
 /** What a hint is about; the same as in a selection. */
@@ -109,3 +109,19 @@ export const hintId = (h: Hint): string =>
     h.about ?? "",
     ...h.items.map((i) => ("id" in i ? i.id : `${i.building}/${i.level}`)).sort(),
   ].join(":");
+
+/** Around some points: least and most along x and y. */
+export type Box = readonly [number, number, number, number];
+export function boxAround(points: readonly P2[]): Box {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of points) {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  return [x0, y0, x1, y1];
+}
+/** Whether two are no farther apart than this. Most things are, and need no closer look. */
+export const near = (a: Box, b: Box, reach = 0): boolean =>
+  a[0] <= b[2] + reach && b[0] <= a[2] + reach && a[1] <= b[3] + reach && b[1] <= a[3] + reach;

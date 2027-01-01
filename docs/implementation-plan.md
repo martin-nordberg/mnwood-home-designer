@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.6: Phases 0, 1 and 2 are done. Phase 3 is built, and waits for your check of the kitchen |
+| **Status** | Draft v0.7: Phases 0, 1 and 2 are done. Phases 3 and 4 are built, and wait for your checks: the kitchen, the colonial, and the combined round for Phase 4 |
 | **Implements** | `docs/requirements.md` v0.6, following `docs/design.md` |
-| **Last updated** | 2026-12-31 |
+| **Last updated** | 2027-01-01 |
 
 ## 1. Approach
 
@@ -193,8 +193,8 @@ Small commits straight to `main` [DEV-05]. Tags `phase-0` to `phase-4`, then `v1
 
 **Exit criteria**
 
-- The **farmhouse**, **colonial** and **homestead** are drawn from start to finish and kept as test files. ✋ *You judge whether the colonial looks like a colonial.*
-- Every Must is done, and each Should is done or listed as left over.
+- The **farmhouse**, **colonial** and **homestead** are drawn from start to finish and kept as test files (`tests/homes/`), and as files to open (`samples/`). ✋ *You judge whether the colonial looks like a colonial.*
+- Every Must is done, and each Should is done or listed as left over. *None is left over. Frames per second on a real graphics card, the feel of the pen and a printed scale can only be checked by you.*
 - Tag `phase-4` and `v1.0.0`, and deploy.
 
 ---

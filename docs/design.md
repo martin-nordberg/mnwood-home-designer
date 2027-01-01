@@ -724,6 +724,8 @@ A generated benchmark at the size of NFR-02 is checked in each phase [NFR-01, NF
 
 **At the end of Phase 2**, with five houses of 80 × 40 ft (65 rooms, 690 doors and windows, 230,000 triangles) in a test browser without a graphics card: opening took about a quarter of a second, a roof 1 ms, and moving a window 10–40 ms of the program's own time until the 3-D view had it, or up to 100 ms with the test browser's slow drawing. Doors and windows of one kind share their description, and how far each piece reaches is remembered. The program's own work for a frame that shows everything is about 10 ms of the 16.7 there are. Frames per second can only be judged on a real computer.
 
+**At the end of Phase 4**, at the full size of NFR-02 (5 buildings, 100 rooms, 500 walls, and 1,000 doors, windows, cabinets and fixtures), which `?demo=large` opens: with the plan alone, opening took 0.3 s, and moving a window or a wall, changing a roof and undo 50 to 95 ms until they showed. With 3-D beside it, opening took 1.5 s, and an edit 0.6 to 0.75 s in the same test browser without a graphics card. About 60 to 90 ms of that is the program's own work, and the rest is the browser drawing in software. Hints took 160 ms after each edit, until they looked only at what's near each other. A file with three such variants has 2 MB, and is written and read in under 0.1 s. `e2e/fullSize.spec.ts` measures this again on each run.
+
 ---
 
 ## 17. Testing

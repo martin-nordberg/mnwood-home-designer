@@ -8,7 +8,7 @@ import { acrossRoom } from "../derive/roomSides.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
 import type { CabinetKind } from "../model/types.ts";
-import type { Hint, LevelRule } from "./hint.ts";
+import { boxAround, type Hint, type LevelRule, near } from "./hint.ts";
 
 const LEAST = 36;
 /** Nearer than this it's a corner or a filler, and not a way. */
@@ -42,15 +42,22 @@ export const passageHints: LevelRule = ({ level, areas, graph, item }) => {
         items: [item("room", r)],
       });
   }
-  const walls = graph.segments.flatMap((s) => (s.polygon.length > 2 ? [s.polygon] : []));
+  const walls = graph.segments.flatMap((s) =>
+    s.polygon.length > 2 ? [{ polygon: s.polygon, box: boxAround(s.polygon) }] : [],
+  );
   const things = Object.entries(level.items).flatMap(([id, i]) =>
-    i.type === "size" || i.z > LEAST ? [] : runAreas(i).map((polygon) => ({ id, polygon })),
+    i.type === "size" || i.z > LEAST
+      ? []
+      : runAreas(i).map((polygon) => ({ id, polygon, box: boxAround(polygon) })),
   );
   const said = new Set<string>();
   for (const [id, run] of Object.entries(level.items)) {
     if (!isRun(run) || !KINDS.includes(run.kind) || run.z > LEAST) continue;
     const { v } = runAxes(run);
     const ahead: P2 = [-v[0], -v[1]];
+    const own = boxAround([onRun(run, 0, 0), onRun(run, run.width, 0)]);
+    const wallsHere = walls.filter((w) => near(own, w.box, LEAST));
+    const thingsHere = things.filter((t) => t.id !== id && near(own, t.box, LEAST));
     const count = new Map<string, { n: number; least: number }>();
     // What goes around a corner has the other wall's cabinets beside it, not in front.
     const around = placedUnits(run).filter(({ unit }) => unit.shape?.corner);
@@ -61,9 +68,9 @@ export const passageHints: LevelRule = ({ level, areas, graph, item }) => {
         const q = acrossRoom({ polygon, holes: [] }, p, ahead);
         return q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : Number.POSITIVE_INFINITY;
       };
-      let [least, what] = [Math.min(...walls.map(far)), ""];
-      for (const t of things) {
-        const d = t.id === id ? Number.POSITIVE_INFINITY : far(t.polygon);
+      let [least, what] = [Math.min(...wallsHere.map((w) => far(w.polygon))), ""];
+      for (const t of thingsHere) {
+        const d = far(t.polygon);
         if (d < least) [least, what] = [d, t.id];
       }
       if (least < TOUCHING || least > LEAST - 0.1) continue;

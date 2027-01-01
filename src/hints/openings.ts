@@ -12,7 +12,7 @@ import { inSwing, swingPoints, swingsOf } from "../derive/swing.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import { floorHeights } from "../model/levels.ts";
 import type { CabinetRun, Fixture, Item, Level } from "../model/types.ts";
-import type { Hint, LevelRule } from "./hint.ts";
+import { boxAround, type Hint, type LevelRule, near } from "./hint.ts";
 
 type Solid = CabinetRun | Fixture;
 const solids = (level: Level) =>
@@ -27,17 +27,27 @@ const STEP = 18;
 
 export const doorHints: LevelRule = ({ level, item }) => {
   const out: Hint[] = [];
-  const things = solids(level).map(([id, i]) => ({ id, i, areas: runAreas(i) }));
+  const things = solids(level).map(([id, i]) => {
+    const areas = runAreas(i);
+    return { id, i, areas, box: boxAround(areas.flat()) };
+  });
   const doors = Object.entries(level.openings).flatMap(([id, o]) =>
     isWindow(o.type) || o.sill > 20 ? [] : [{ id, o, swings: swingsOf(level, o) }],
   );
-  doors.forEach(({ id, o, swings }, n) => {
-    const name = openingKind(o.type).name;
+  const swept = doors.map(({ swings }) => {
     const points = swings.flatMap(swingPoints);
+    return { points, box: boxAround(points) };
+  });
+  doors.forEach(({ id, o }, n) => {
+    const name = openingKind(o.type).name;
+    const { points, box } = swept[n] as (typeof swept)[number];
     const hits = (areas: P2[][], list: readonly P2[]) =>
       list.some((p) => areas.some((a) => inPolygon(p, a)));
-    for (const other of doors.slice(0, n))
-      if (points.some((p) => other.swings.some((s) => inSwing(s, p))))
+    for (const [k, other] of doors.slice(0, n).entries())
+      if (
+        near(box, (swept[k] as (typeof swept)[number]).box, 3) &&
+        points.some((p) => other.swings.some((s) => inSwing(s, p)))
+      )
         out.push({
           kind: "door",
           message: `${name}: opens into another door`,
@@ -51,8 +61,9 @@ export const doorHints: LevelRule = ({ level, item }) => {
           onWall(w, o.at - o.width / 2 + x, w.left + d),
           onWall(w, o.at - o.width / 2 + x, w.right - d),
         );
-    for (const { id: other, i, areas } of things) {
-      if (i.z > o.height) continue;
+    const around = boxAround([...points, ...front]);
+    for (const { id: other, i, areas, box: its } of things) {
+      if (i.z > o.height || !near(around, its)) continue;
       const swung = hits(areas, points);
       if (!swung && !hits(areas, front)) continue;
       out.push({

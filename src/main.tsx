@@ -25,8 +25,13 @@ if (trial) {
 } else {
   const prefs = createPrefsStore(await loadPrefs());
   showTheme(prefs.current().theme); // before anything is drawn
+  const asked = params.get("demo");
   const demo =
-    params.get("demo") === "house" ? (await import("./app/demo.ts")).demoHouse() : undefined;
+    asked === "house"
+      ? (await import("./app/demo.ts")).demoHouse()
+      : asked === "large"
+        ? (await import("./trials/fullSize.ts")).fullSizeDesign()
+        : undefined;
   const session = createSession(prefs, demo);
   render(() => <App session={session} />, root);
   ignorePenHold(window);
