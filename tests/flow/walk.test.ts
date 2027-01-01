@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { demoHouse } from "../../src/app/demo.ts";
+import { placeBuilding, setGround } from "../../src/commands/structure.ts";
 import { heightAt, type Sheet, walkGrid } from "../../src/flow/grid.ts";
 import { findRoute, type Spot, spotNear, walk } from "../../src/flow/route.ts";
 import type { Variant } from "../../src/model/types.ts";
+import { drawCabin } from "../homes/cabin.test.ts";
 import { drive } from "../tools/drive.ts";
 
 const demo = () => {
@@ -134,4 +136,19 @@ describe("walking [VIEW-12]", () => {
     expect(grid.sheets[at.sheet]?.kind).toBe("outside");
     expect(z(at)).toBe(-12);
   });
+});
+
+test("outdoor steps can be climbed wherever they stand", () => {
+  const stuck: string[] = [];
+  for (const above of [12, 24, 36])
+    for (let shift = 0; shift < 6; shift++) {
+      const h = drawCabin();
+      const { store, building } = h;
+      store.dispatch(setGround, { id: building, above });
+      const [id] = Object.keys(h.b().stairs) as [string];
+      store.dispatch(placeBuilding, { id: building, place: { x: shift, y: shift * 1.7 } });
+      if (h.b().stairs[id]?.drop !== above) stuck.push(`drop ${above}`);
+      if (!h.walkTo([12, 9], 0, [12, -14])) stuck.push(`${above}″ high, moved ${shift}″`);
+    }
+  expect(stuck).toEqual([]);
 });

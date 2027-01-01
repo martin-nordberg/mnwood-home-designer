@@ -2,6 +2,7 @@
 
 import type { Session } from "../app/session.ts";
 import { updateChimney, updateDormer } from "../commands/roofParts.ts";
+import { STYLES } from "../data/styles.ts";
 import { dormerPlan, newDormer } from "../derive/dormers.ts";
 import { againstFaces, backToWall, facesOf } from "../derive/items.ts";
 import { roofHeight } from "../derive/roofLines.ts";
@@ -86,10 +87,14 @@ export function dormerAt(
     if (up <= room.up) break;
     Object.assign(room, { up, back: d });
   }
+  const made = newDormer(type, s.pitch, room);
+  const style = session.place().building?.style;
+  const grille = style && STYLES[style].grille;
   const dormer: Dormer = {
     roof: r.id,
     edge: s.edge,
-    ...newDormer(type, s.pitch, room),
+    ...made,
+    windows: { ...made.windows, ...(grille ? { grille } : {}) },
     ...spot,
   };
   const plan = dormerPlan(r, "new", dormer);

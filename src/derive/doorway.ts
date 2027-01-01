@@ -4,6 +4,7 @@ import { isWindow } from "../data/openings.ts";
 import type { Level, Opening } from "../model/types.ts";
 import type { Beside } from "./beside.ts";
 import { openingAxes, toWall } from "./openings.ts";
+import { lowPart } from "./stairs.ts";
 import type { P2 } from "./wallGraph.ts";
 
 /** Kept free in front of a door, and the least width to pass. */
@@ -27,7 +28,7 @@ export function behindStairs(level: Level, o: Opening, beside: Beside): boolean 
     });
   const parts = [
     ...(beside.stairs ?? []).flatMap((s) =>
-      s.stair.drop !== undefined || leads(s.path) ? [] : s.outline,
+      s.stair.drop !== undefined || leads(s.path) ? [] : lowPart(s),
     ),
     ...(beside.wells ?? []).flatMap((s) => (leads(s.path) ? [] : s.well)),
   ].map((ring) => ring.map((p) => toWall(w, p)));

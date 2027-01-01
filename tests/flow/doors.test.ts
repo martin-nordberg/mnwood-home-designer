@@ -86,7 +86,7 @@ describe("doors", () => {
     const { d, first, building } = h;
     h.go(first);
     // From the kitchen, onto the side of the stairs.
-    h.clicks("door", [[22, 17]]);
+    h.clicks("door", [[22, 13]]);
     const id = Object.keys(d.level().openings).at(-1) as string;
     expect(h.problems()).toEqual(["Hinged door: the stairs are in the way"]);
     const { walker } = d.session;

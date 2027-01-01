@@ -15,7 +15,7 @@ import { onWall, openingAxes, openingOutline, outward } from "../derive/openings
 import { type PlatformPlan, platformsOn } from "../derive/platforms.ts";
 import { chimneysOn } from "../derive/roofs.ts";
 import { fromSite, toSite } from "../derive/section.ts";
-import { flightBox, levelStairs, type StairPlan, stairPlan } from "../derive/stairs.ts";
+import { flightBox, levelStairs, lowPart, type StairPlan, stairPlan } from "../derive/stairs.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import { landHeight } from "../geometry/land.ts";
 import { floorHeights } from "../model/levels.ts";
@@ -258,7 +258,8 @@ function levelSheet(
   const { stairs, wells } = levelStairs(b, id);
   const platforms = platformsOn(b, id);
   const closed = [
-    ...stairs.flatMap((s) => s.outline),
+    // One walks under the high end of a stair.
+    ...stairs.flatMap(lowPart),
     ...wells.flatMap((s) => s.well),
     ...levelChimneys(b, id, chimneysOn(b, id)).map((c) => c.outline),
   ];
@@ -374,15 +375,17 @@ function stairSheet(b: Building, building: BuildingId, plan: StairPlan, base: nu
   const hit = known.get(raw);
   if (hit?.key === key) return hit.sheet;
   const { width: w, tread } = plan.stair;
+  // The yard's cells are larger, and both need room for a body in the same place.
+  const before = RUN_ON + (plan.stair.drop === undefined ? 0 : 2 * OUTDOOR_CELL);
   const s = sheet(
     { kind: "stair", building, stair: plan.id, level: plan.from, place: b.place },
     plan.outline.flat(),
-    RUN_ON + CELL,
+    before + CELL,
   );
   const [first, last] = [plan.flights[0], plan.flights.at(-1)];
   if (!first || !last) return s;
   const length = (f: typeof first) => (f.risers - 1) * tread;
-  fill(s, [flightBox(first, w, -RUN_ON, 0)], base + plan.bottom);
+  fill(s, [flightBox(first, w, -before, 0)], base + plan.bottom);
   fill(s, [flightBox(last, w, length(last), length(last) + RUN_ON)], base + plan.top);
   for (const t of plan.treads) if (t.landing) fill(s, [t.corners], base + t.z);
   // A ramp up the middles of the treads.

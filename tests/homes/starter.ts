@@ -1,4 +1,4 @@
-/** The starter house [FILE-06]: a small cottage with a porch. `scripts/starter.ts` saves it. */
+/** The starter house [FILE-06]: a small cottage with a porch. `scripts/homes.ts` saves it. */
 
 import { updateOpening } from "../../src/commands/openings.ts";
 import { setMeta } from "../../src/commands/structure.ts";

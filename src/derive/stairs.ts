@@ -52,6 +52,13 @@ export interface StairPlan {
   flush?: true;
 }
 
+/** There's room to walk beneath a step that's as high as this over the floor. */
+const UNDER = 90;
+
+/** What of a stair is in the way on the level it starts from. */
+export const lowPart = (s: Pick<StairPlan, "treads">): P2[][] =>
+  s.treads.filter((t) => t.z < UNDER).map((t) => t.corners);
+
 /** A stair that follows the one above has its place and shape. */
 export function resolveStair(b: Building, id: StairId): Stair | undefined {
   const own = b.stairs[id];

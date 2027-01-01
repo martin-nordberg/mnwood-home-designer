@@ -40,6 +40,11 @@ export function styledOpening(
 }
 
 function restyle(b: Draft<Building>, id: StyleId): void {
+  const { grille } = STYLES[id];
+  for (const { windows } of Object.values(b.dormers)) {
+    if (grille) windows.grille = grille;
+    else delete windows.grille;
+  }
   for (const level of Object.values(b.levels)) {
     const before = plain(level) as Building["levels"][string];
     for (const [key, o] of Object.entries(level.openings)) {

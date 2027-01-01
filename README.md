@@ -13,6 +13,8 @@ Much of the infrastructure is copied from
 [Emmenwood Designer](https://github.com/martin-nordberg/mnwood-designer). Copied files name
 their origin in their first line.
 
+`samples/` has three finished homes to open: a colonial, a modern farmhouse and a homestead.
+
 ## Development
 
 Tools are pinned in `mise.toml`. With [mise](https://mise.jdx.dev) installed:

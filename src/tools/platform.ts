@@ -29,7 +29,7 @@ import type { Shape, Tool, ToolPointer } from "./tool.ts";
 const rect = (a: P2, b: P2): P2[] => [a, [b[0], a[1]], b, [a[0], b[1]]];
 const same = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01;
 const toSpots = (o: readonly P2[]) =>
-  o.map(([x, y]) => ({ x: Math.round(x * 1e4) / 1e4, y: Math.round(y * 1e4) / 1e4 }));
+  o.map(([x, y]) => ({ x: Math.round(x * 1e4) / 1e4 || 0, y: Math.round(y * 1e4) / 1e4 || 0 }));
 
 /** A roof that follows an outline beside the house. */
 export function roofOver(

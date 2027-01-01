@@ -591,7 +591,7 @@ On screen, elevations are ordinary 3-D views. For paper, `outputs/hiddenLines.ts
 
 ## 11. Flow
 
-One structure serves routes, walking, tight spots and the traffic map: a **walk grid** per level with 3″ cells [FLOW-01]. A 60′ × 40′ level is about 38,000 cells, which is small.
+One structure serves routes, walking, tight spots and the traffic map: a **walk grid** per level with 3″ cells [FLOW-01]. A 60′ × 40′ level is about 38,000 cells, which is small. One can walk beneath the steps of a stair that are 7′ 6″ or more over the floor, which matters where a basement stair comes up under the main one.
 
 - A cell is open if it's on a floor and not in a wall, cabinet, fixture or size rectangle. Doors are open. One that's narrower than a body with some room is passed sideways, along its middle, and one with stairs across it is listed as a problem (`derive/doorway.ts`). Each cell also stores its distance to the nearest obstacle, which is the **clearance**.
 - Every stair has a grid of its own, with some of the floor before and after it, and so has the ground outside (6″ cells or larger, to 40′ round the buildings). They're linked at one place each: before and after a stair, and outside each outer door that's near the ground. So one route can climb, leave by the back door and end in the workshop.
@@ -662,7 +662,7 @@ Things that are actually **broken** (an opening off the end of its wall, a roof 
 
 ### 14.1 Files
 
-Opening, saving, atomic writes, changed-on-disk checks, recent files, windows, autosave and recovery are copied [FILE-01 to FILE-04, NFR-03]. New files start blank or from a starter house, which is an ordinary bundled `.mnhd` file, `public/templates/starter.mnhd` [FILE-06]. `scripts/starter.ts` draws it with the tools and saves it. It opens as a new design, in this window if nothing is drawn yet, and like any older file it's migrated when the format changes. Files are plain JSON, with optional gzip. A design with large tracing images is saved compressed by default.
+Opening, saving, atomic writes, changed-on-disk checks, recent files, windows, autosave and recovery are copied [FILE-01 to FILE-04, NFR-03]. New files start blank or from a starter house, which is an ordinary bundled `.mnhd` file, `public/templates/starter.mnhd` [FILE-06]. `scripts/homes.ts` draws it with the tools and saves it. It opens as a new design, in this window if nothing is drawn yet, and like any older file it's migrated when the format changes. Files are plain JSON, with optional gzip. A design with large tracing images is saved compressed by default.
 
 The format is validated by Valibot and migrated step by step [FILE-02]. The promise that **old files keep opening** starts at the `phase-1` tag, which is when you might first draw something worth keeping (R-12). A sample file is frozen at each format version from then on.
 
@@ -736,6 +736,7 @@ A generated benchmark at the size of NFR-02 is checked in each phase [NFR-01, NF
 | Drawings | Plan and elevation SVG snapshots of the reference homes |
 | Files | One frozen sample per format version |
 | End to end | Playwright with real pointer and pen events, as in Emmenwood Designer |
+| Reference homes | All six are drawn with the tools in `tests/homes/`: nothing may be broken, no hint may be left, everything has to build, and one has to be able to walk into the rooms. `scripts/homes.ts` saves the last three in `samples/` |
 | By hand | Pen feel, printing, and whether a house **looks right**, which only you can judge |
 
 [NFR-05]
