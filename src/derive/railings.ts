@@ -55,6 +55,20 @@ export function levelRail(length: number): Prism[] {
   return out;
 }
 
+/** The same without posts, from one thing to another. */
+export function railBetween(length: number): Prism[] {
+  const out = [
+    block([0, length], [-1.25, 1.25], [GUARD_HEIGHT - 4, GUARD_HEIGHT - 2]),
+    block([0, length], [-0.75, 0.75], [3, 4.5]),
+  ];
+  const n = Math.max(1, Math.ceil(length / EVERY));
+  for (let j = 1; j < n; j++) {
+    const at = (length * j) / n;
+    out.push(block([at - 0.5, at + 0.5], [-0.5, 0.5], [4.5, GUARD_HEIGHT - 4]));
+  }
+  return out;
+}
+
 /** Up a flight, between two distances along it. Heights are above the flight's start. */
 export function slopingRail(x0: number, x1: number, rise: number, tread: number): Prism[] {
   const h = POST_WIDTH / 2;

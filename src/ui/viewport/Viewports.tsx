@@ -266,9 +266,17 @@ export function Viewports() {
           for (const e of plan?.edges ?? []) box.expandByPoint(new Vector3(e.a[0], e.a[1], 0));
           continue;
         }
-        if ((s.kind === "dormer" || s.kind === "chimney") && s.building === buildingId) {
-          const { roofs, chimneys } = roofsHere(session);
-          const all = s.kind === "dormer" ? roofs.flatMap((r) => r.dormers) : chimneys;
+        if (
+          (s.kind === "dormer" || s.kind === "chimney" || s.kind === "platform") &&
+          s.building === buildingId
+        ) {
+          const { roofs, chimneys, platforms } = roofsHere(session);
+          const all: { id: string; outline: readonly (readonly [number, number])[] }[] =
+            s.kind === "dormer"
+              ? roofs.flatMap((r) => r.dormers)
+              : s.kind === "chimney"
+                ? chimneys
+                : platforms;
           for (const [x, y] of all.find((o) => o.id === s.id)?.outline ?? [])
             box.expandByPoint(new Vector3(x, y, 0));
           continue;
@@ -823,6 +831,7 @@ export function Viewports() {
               ...stairsHere(session),
               roofs: roofsHere(session).roofs,
               chimneys: roofsHere(session).chimneys,
+              platforms: roofsHere(session).platforms,
               ...headroomHere(session),
             })
           : sitePrims(place().variant);

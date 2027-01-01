@@ -19,7 +19,7 @@ import type {
 
 /** One thing's own surface: where a finish just for it is kept. */
 export interface Own {
-  kind: "wall" | "opening" | "stair" | "roof" | "dormer" | "chimney" | "item";
+  kind: "wall" | "opening" | "stair" | "roof" | "dormer" | "chimney" | "platform" | "item";
   id: string;
   key: string;
 }

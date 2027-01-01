@@ -111,6 +111,7 @@ export function roomList(design: Design, v: Variant): RoomList {
     own(b.roofs, () => "Single roofs");
     own(b.dormers, () => "Dormers");
     own(b.chimneys, () => "Chimneys");
+    own(b.platforms, () => "Porches");
   }
   return {
     rooms,

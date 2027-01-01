@@ -10,8 +10,16 @@ import { isWindow } from "../data/openings.ts";
 import { STAIR_WIDTH, STEP_TREAD } from "../data/stairs.ts";
 import { groundBy } from "../derive/ground.ts";
 import { againstFaces, facesOf } from "../derive/items.ts";
-import { onWall, toWall, wallAxes } from "../derive/openings.ts";
-import { inStair, resolveStair, type StairPlan, stairBox, stairPlan } from "../derive/stairs.ts";
+import { onWall, openingAxes, toWall, wallAxes } from "../derive/openings.ts";
+import { openSide, type PlatformPlan, platformsOn } from "../derive/platforms.ts";
+import {
+  inStair,
+  resolveStair,
+  type StairPlan,
+  stairBox,
+  stairPlan,
+  stepsUp,
+} from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { newId } from "../model/ids.ts";
 import { floorHeights } from "../model/levels.ts";
@@ -186,6 +194,8 @@ function usualDrop(v: Variant, b: Building, id: string, level: Level, p: P2): nu
 
 /** Outdoor steps go up to the outside of the nearest wall, in the middle of a door if it's near. */
 function toDoor(b: Building, level: Level, plain: Stair, p: ToolPointer): Stair {
+  const near = p.shift ? undefined : toEdge(b, plain, p.p);
+  if (near) return near;
   const id = p.shift ? undefined : hostAt(level, p.p, 60);
   const wall = id === undefined ? undefined : level.walls[id];
   const w = wall && wallAxes(level, wall);
@@ -201,6 +211,41 @@ function toDoor(b: Building, level: Level, plain: Stair, p: ToolPointer): Stair 
   const run = planOf(b, { ...plain, width }).treads.length * plain.tread;
   const [x, y] = onWall(w, door ? door.at : along, (side > 0 ? w.left : w.right) + run * side);
   return { ...plain, width, x, y, angle: (Math.round(angle * 1000) / 1000 + 360) % 360 };
+}
+
+/** To the open edge of a porch or a deck, in front of the door if that's near. */
+function toEdge(b: Building, plain: Stair, p: P2): Stair | undefined {
+  let best:
+    | { side: NonNullable<ReturnType<typeof openSide>>; z: number; plan: PlatformPlan }
+    | undefined;
+  for (const plan of platformsOn(b, plain.from)) {
+    const side = openSide(plan, p, 60);
+    if (side) best = { side, z: plan.platform.z, plan };
+  }
+  if (!best || plain.drop === undefined) return undefined;
+  const { side, z } = best;
+  const width = Math.min(side.to - side.from, Math.max(plain.width, 60));
+  const level = b.levels[plain.from] as Level;
+  const doors = Object.values(level.openings).flatMap((o) => {
+    const w = isWindow(o.type) ? undefined : openingAxes(level, o);
+    if (!w) return [];
+    const [x, y] = onWall(w, o.at, 0);
+    const across = Math.abs(w.u[0] * side.out[0] + w.u[1] * side.out[1]) < 0.01;
+    return across ? [(x - side.a[0]) * side.u[0] + (y - side.a[1]) * side.u[1]] : [];
+  });
+  const middle = (side.from + side.to) / 2;
+  const t = [...doors, middle].find((d) => Math.abs(d - side.t) < 24) ?? Math.round(side.t / 6) * 6;
+  const on = Math.min(side.to - width / 2, Math.max(side.from + width / 2, t));
+  const run = (stepsUp(plain.drop + z) - 1) * plain.tread;
+  return {
+    ...plain,
+    width,
+    x: side.a[0] + side.u[0] * on + side.out[0] * run,
+    y: side.a[1] + side.u[1] * on + side.out[1] * run,
+    angle:
+      (Math.round((Math.atan2(-side.out[1], -side.out[0]) * 180 * 1000) / Math.PI) / 1000 + 360) %
+      360,
+  };
 }
 
 export function moveStair(

@@ -11,6 +11,8 @@ import { type Surface, surface } from "./finishes.ts";
 import { groundAt, groundBy, landOf } from "./ground.ts";
 import { levelGraph } from "./levelGraph.ts";
 import { type Piece, piece, r3 } from "./pieces.ts";
+import { platformPieces } from "./platformPieces.ts";
+import { platformsOn } from "./platforms.ts";
 import { toSite } from "./section.ts";
 import { type Box, boxCorners, siteBox } from "./site.ts";
 import type { P2 } from "./wallGraph.ts";
@@ -150,23 +152,17 @@ const corners = (o: readonly P2[]): P2[] =>
     return Math.abs(cross) > 0.01 * Math.hypot(b[0] - a[0], b[1] - a[1]);
   });
 
-const foundations = new WeakMap<Building, { key: string; pieces: readonly Piece[] }>();
-
-/** From under the lowest floor down to the ground, in the level's coordinates [SITE-08]. */
-function foundation(v: Variant, b: Building, id: LevelId): readonly Piece[] {
-  const level = b.levels[id];
-  if (!level || b.levelOrder[0] !== id) return [];
-  const floor = floorHeights(b).get(id) ?? 0;
-  const top = -level.floorThickness;
+/** Walls from the ground up to something, in a level's coordinates. */
+function wallsDown(
+  v: Variant,
+  b: Building,
+  floor: number,
+  name: string,
+  edges: readonly (readonly [P2, P2])[],
+  top: number,
+): Piece[] {
   const land = landOf(v);
-  const key = JSON.stringify([id, b.place, floor, land]);
-  const hit = foundations.get(b);
-  if (hit?.key === key) return hit.pieces;
-  const edges = levelGraph(level).outlines.flatMap((o) => {
-    const ring = corners(ccw(o));
-    return ring.map((a, i) => [a, ring[(i + 1) % ring.length] as P2] as const);
-  });
-  const pieces = edges.flatMap(([a, c], i): Piece[] => {
+  return edges.flatMap(([a, c], i): Piece[] => {
     const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
     if (l < 1) return [];
     const n = land.parts.length ? Math.ceil(l / 48) : 1;
@@ -191,7 +187,7 @@ function foundation(v: Variant, b: Building, id: LevelId): readonly Piece[] {
     const loop = [...ground, [r3(l), top] as P2, [0, top] as P2];
     return [
       piece({
-        id: `foundation:${i}`,
+        id: `${name}:${i}`,
         spec: {
           prisms,
           loops: [loop.map(([x, z]) => [x, 0, z] as const)],
@@ -203,10 +199,42 @@ function foundation(v: Variant, b: Building, id: LevelId): readonly Piece[] {
       }),
     ];
   });
+}
+
+const foundations = new WeakMap<Building, { key: string; pieces: readonly Piece[] }>();
+
+/** From under the lowest floor down to the ground, in the level's coordinates [SITE-08]. */
+function foundation(v: Variant, b: Building, id: LevelId): readonly Piece[] {
+  const level = b.levels[id];
+  if (!level || b.levelOrder[0] !== id) return [];
+  const floor = floorHeights(b).get(id) ?? 0;
+  const key = JSON.stringify([id, b.place, floor, landOf(v)]);
+  const hit = foundations.get(b);
+  if (hit?.key === key) return hit.pieces;
+  const edges = levelGraph(level).outlines.flatMap((o) => {
+    const ring = corners(ccw(o));
+    return ring.map((a, i) => [a, ring[(i + 1) % ring.length] as P2] as const);
+  });
+  const pieces = wallsDown(v, b, floor, "foundation", edges, -level.floorThickness);
   foundations.set(b, { key, pieces });
   return pieces;
 }
 
 /** What a level has outdoors that depends on the ground, in its own coordinates. */
-export const outdoorPieces = (v: Variant, b: Building, id: LevelId): readonly Piece[] =>
-  foundation(v, b, id);
+export function outdoorPieces(v: Variant, b: Building, id: LevelId): readonly Piece[] {
+  const platforms = platformsOn(b, id);
+  if (!platforms.length) return foundation(v, b, id);
+  const floor = floorHeights(b).get(id) ?? 0;
+  const state = JSON.stringify([b.place, floor, landOf(v)]);
+  return [
+    ...foundation(v, b, id),
+    ...platforms.flatMap((p) =>
+      platformPieces(
+        p,
+        (at) => groundBy(v, b, at) - floor,
+        (name, edges, top) => wallsDown(v, b, floor, `${name}:wall`, edges, top),
+        state,
+      ),
+    ),
+  ];
+}

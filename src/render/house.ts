@@ -49,7 +49,8 @@ export type HouseItem = Extract<
       | "dormer"
       | "chimney"
       | "item"
-      | "feature";
+      | "feature"
+      | "platform";
   }
 >;
 

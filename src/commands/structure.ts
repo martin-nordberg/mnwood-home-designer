@@ -3,6 +3,7 @@
 import { current, type Draft, original } from "immer";
 import { groundOf } from "../derive/ground.ts";
 import { boxOf, hasWalls, siteBox, siteOutlines } from "../derive/site.ts";
+import { stairPlan, stepsUp } from "../derive/stairs.ts";
 import { newBuilding } from "../model/factory.ts";
 import type {
   Building,
@@ -108,8 +109,17 @@ export const setGround = defineCommand<{
     const by = v.site.ground + above - b.place.floorZ;
     b.place.floorZ += by;
     // Outdoor steps still come down to the ground.
-    for (const s of Object.values(b.stairs))
-      if (s.drop !== undefined) s.drop = Math.max(4, s.drop + by);
+    for (const [id, s] of Object.entries(b.stairs)) {
+      if (s.drop === undefined) continue;
+      const top = stairPlan(original(b) as Building, id)?.top ?? 0;
+      const before = stepsUp(s.drop + top);
+      s.drop = Math.max(4, s.drop + by);
+      // Their top stays at the door, and they start farther out.
+      const a = (s.angle * Math.PI) / 180;
+      const more = (stepsUp(s.drop + top) - before) * s.tread;
+      s.x -= Math.cos(a) * more;
+      s.y -= Math.sin(a) * more;
+    }
   },
 });
 
@@ -217,6 +227,7 @@ export const deleteLevel = defineCommand<{ building: BuildingId; id: LevelId }>(
     for (const [id, r] of Object.entries(b.roofs))
       if (r.level === a.id) removeRoof(b as Building, id);
     for (const [id, c] of Object.entries(b.chimneys)) if (c.from === a.id) delete b.chimneys[id];
+    for (const [id, p] of Object.entries(b.platforms)) if (p.level === a.id) delete b.platforms[id];
     delete b.levels[a.id];
     b.levelOrder = b.levelOrder.filter((x) => x !== a.id);
     // The next level up becomes the first floor, or the one below if there is none.

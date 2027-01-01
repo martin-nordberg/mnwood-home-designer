@@ -92,6 +92,10 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
     Object.entries(place().variant.buildings[props.building]?.chimneys ?? {}).flatMap(([id, c]) =>
       c.from === props.id ? [id] : [],
     );
+  const platforms = () =>
+    Object.entries(place().variant.buildings[props.building]?.platforms ?? {}).flatMap(([id, p]) =>
+      p.level === props.id ? [id] : [],
+    );
   const numbered = (name: string, list: readonly string[], i: number) =>
     list.length > 1 ? `${name} ${i + 1}` : name;
   const stairName = (id: string, i: number) => {
@@ -123,6 +127,7 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
         stairs().length +
         dormers().length +
         chimneys().length +
+        platforms().length +
         roofs().length
       }
       holds={(s) => "level" in s && s.level === props.id && s.building === props.building}
@@ -145,6 +150,15 @@ function LevelRow(props: { building: BuildingId; id: LevelId }) {
             item={{ kind: "roof", ...at(), id }}
             name={place().variant.buildings[props.building]?.roofs[id]?.name ?? "Roof"}
             holds={(s) => s.kind === "roofEdge" && s.id.startsWith(`${id}/`)}
+            rename
+          />
+        )}
+      </For>
+      <For each={platforms()}>
+        {(id) => (
+          <Row
+            item={{ kind: "platform", ...at(), id }}
+            name={place().variant.buildings[props.building]?.platforms[id]?.name ?? "Porch"}
             rename
           />
         )}

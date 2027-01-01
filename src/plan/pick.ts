@@ -9,6 +9,7 @@ import type { Dim } from "../derive/dimensions.ts";
 import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openingOutline } from "../derive/openings.ts";
+import type { PlatformPlan } from "../derive/platforms.ts";
 import type { RoofPlan } from "../derive/roofs.ts";
 import { type StairPlan, stairAt } from "../derive/stairs.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
@@ -19,6 +20,7 @@ import type {
   LevelId,
   NoteId,
   OpeningId,
+  PlatformId,
   RoofId,
   RoomId,
   StairId,
@@ -34,6 +36,7 @@ import {
   noteBox,
   roomLabel,
 } from "./labels.ts";
+import { platformAt } from "./platformShapes.ts";
 import { pathData, polygonOps } from "./primitives.ts";
 import { dormerNear, type RoofHit, roofAt, roofEdgeAt } from "./roofShapes.ts";
 
@@ -47,6 +50,7 @@ export type PlanItem =
   | { kind: "item"; id: ItemId }
   /** It starts on this level, which isn't always the one that's shown. */
   | { kind: "stair"; id: StairId; level: LevelId }
+  | { kind: "platform"; id: PlatformId; level: LevelId }
   | RoofHit;
 
 /** From a point to a line between two others. */
@@ -113,6 +117,7 @@ export interface PickOptions {
   wells?: readonly StairPlan[];
   roofs?: readonly RoofPlan[];
   chimneys?: readonly ChimneyPlan[];
+  platforms?: readonly PlatformPlan[];
   /** Working on roofs, they come first. */
   roofFirst?: boolean;
   /** This one's edges can be picked. */
@@ -129,6 +134,7 @@ export function pickPlan(
     manual = false,
     roofs = [],
     chimneys = [],
+    platforms = [],
     roofFirst,
     roof,
     ...stairs
@@ -179,6 +185,8 @@ export function pickPlan(
   if (item) return { kind: "item", id: item[0] };
   const stair = stairAt(p, stairs);
   if (stair) return { kind: "stair", id: stair.id, level: stair.from };
+  const platform = platformAt(p, platforms);
+  if (platform) return { kind: "platform", id: platform.id, level: platform.platform.level };
   const room = roomAt(level, p);
   return room === undefined ? undefined : { kind: "room", id: room };
 }
@@ -303,6 +311,7 @@ export function itemPoints(level: Level, item: PlanItem, dims: readonly Dim[]): 
     case "roofEdge":
     case "dormer":
     case "chimney":
+    case "platform":
       return [];
     case "item": {
       const i = level.items[item.id];

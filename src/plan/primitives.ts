@@ -13,6 +13,7 @@ import type { Headroom } from "../derive/headroom.ts";
 import { itemCorners } from "../derive/items.ts";
 import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openEdges } from "../derive/openBelow.ts";
+import type { PlatformPlan } from "../derive/platforms.ts";
 import { POST_WIDTH, postsAlong } from "../derive/posts.ts";
 import type { RoofPlan } from "../derive/roofs.ts";
 import { turningPoints } from "../derive/roomSides.ts";
@@ -41,6 +42,7 @@ import {
   roomLabel,
 } from "./labels.ts";
 import { openingShapes } from "./openingShapes.ts";
+import { platformPrims } from "./platformShapes.ts";
 import { chimneyPrims, drawn, roofPrims } from "./roofShapes.ts";
 import { stairPrims } from "./stairShapes.ts";
 
@@ -90,6 +92,7 @@ export type PlanStyle =
   | "faint"
   /** On the site. */
   | "fence"
+  | "platform"
   | "plant"
   | "lot"
   | `ground-${GroundSurface}`
@@ -194,6 +197,7 @@ export interface PlanOptions {
   wells?: readonly StairPlan[];
   roofs?: readonly RoofPlan[];
   chimneys?: readonly ChimneyPlan[];
+  platforms?: readonly PlatformPlan[];
   /** In an attic. */
   headroom?: Headroom;
   /** Tints the rooms by suite [SUITE-02]. */
@@ -209,6 +213,7 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
   const out: Prim[] = [];
   const ids = new Map([...roomAreas(level)].map(([id, a]) => [a, id]));
   const blocks = labelBlocks(options);
+  out.push(...platformPrims(options.platforms ?? [], prefix));
   for (const [i, area] of graph.rooms.entries()) {
     const known = ids.get(area);
     const room = known === undefined ? undefined : level.rooms[known];

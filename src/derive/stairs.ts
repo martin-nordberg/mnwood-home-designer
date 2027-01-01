@@ -48,6 +48,8 @@ export interface StairPlan {
   well: P2[][];
   /** Along its middle, from the bottom to the top. */
   path: P2[];
+  /** Outdoor steps that end at the edge of a platform. */
+  flush?: true;
 }
 
 /** A stair that follows the one above has its place and shape. */
@@ -75,7 +77,7 @@ export function stairPlan(b: Building, id: StairId): StairPlan | undefined {
   if (!raw || !stair || !level) return undefined;
   const { drop } = stair;
   if (drop !== undefined) {
-    const base = { id, stair, from: stair.from, bottom: -drop, top: 0 };
+    const base = { id, stair, from: stair.from, bottom: -drop, top: 0, ...toPlatform(b, stair) };
     const key = JSON.stringify(base);
     const hit = known.get(raw);
     if (hit?.key === key) return hit.plan;
@@ -106,6 +108,23 @@ export function stairPlan(b: Building, id: StairId): StairPlan | undefined {
   return plan;
 }
 
+/** Outdoor steps that end at a porch or a deck go up to it, without a step of their own on top. */
+function toPlatform(b: Building, s: Stair): { top?: number; flush?: true } {
+  const a = (s.angle * Math.PI) / 180;
+  for (const p of Object.values(b.platforms)) {
+    if (p.level !== s.from || p.z <= -(s.drop ?? 0)) continue;
+    const run = (stepsUp(p.z + (s.drop ?? 0)) - 1) * s.tread + 3;
+    const end: P2 = [s.x + Math.cos(a) * run, s.y + Math.sin(a) * run];
+    const before: P2 = [end[0] - Math.cos(a) * 9, end[1] - Math.sin(a) * 9];
+    const outline = p.points.map((q): P2 => [q.x, q.y]);
+    if (inPolygon(end, outline) && !inPolygon(before, outline)) return { top: p.z, flush: true };
+  }
+  return {};
+}
+
+/** How many steps it takes outdoors. */
+export const stepsUp = (height: number) => Math.max(1, Math.ceil(height / STEP_RISE - 1e-6));
+
 /** The floor under its first step, which can be sunken. */
 function floorAt(level: Level, s: Stair): number {
   const a = (s.angle * Math.PI) / 180;
@@ -123,6 +142,7 @@ interface Base {
   bottom: number;
   top: number;
   ceiling?: number;
+  flush?: true;
 }
 
 export function layStair({ ceiling, ...base }: Base): StairPlan {
@@ -143,7 +163,7 @@ export function layStair({ ceiling, ...base }: Base): StairPlan {
   const straight = outdoors || stair.shape === "straight";
   // The last outdoor step is level with the floor, in front of the door.
   const split = straight
-    ? steps + (outdoors ? 1 : 0)
+    ? steps + (outdoors && !base.flush ? 1 : 0)
     : Math.min(steps - 1, Math.max(1, Math.round(stair.split ?? steps / 2)));
   const l1 = (split - 1) * tread;
   const flights: Flight[] = [{ at: at(0, 0), u, z: bottom, risers: split }];

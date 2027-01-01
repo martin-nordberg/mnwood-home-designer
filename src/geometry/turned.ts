@@ -8,18 +8,28 @@ export interface Turned {
   profile: Vec2[];
   segments: number;
   slot: number;
+  /** With flat sides along the axes: the outline is half its width. */
+  square?: true;
   at?: Vec3;
 }
 
 /** Parts of the outline that turn more than about 30° have a line between them. */
 const SHARP = Math.cos((30 * Math.PI) / 180);
 
-export function turnedMesh({ profile, segments, slot, at = [0, 0, 0] }: Turned): SolidMesh {
+export function turnedMesh({
+  profile: outline,
+  segments,
+  slot,
+  square,
+  at = [0, 0, 0],
+}: Turned): SolidMesh {
+  const wide = square ? 1 / Math.cos(Math.PI / segments) : 1;
+  const profile = outline.map(([r, z]): Vec2 => [r * wide, z]);
   const positions: number[] = [];
   const normals: number[] = [];
   const edges: number[] = [];
   const round = Array.from({ length: segments + 1 }, (_, i): Vec2 => {
-    const t = (2 * Math.PI * (i % segments)) / segments;
+    const t = (2 * Math.PI * ((i % segments) + (square ? 0.5 : 0))) / segments;
     return [Math.cos(t), Math.sin(t)];
   });
   const point = ([r, z]: Vec2, [c, s]: Vec2): Vec3 => [at[0] + r * c, at[1] + r * s, at[2] + z];
@@ -27,7 +37,7 @@ export function turnedMesh({ profile, segments, slot, at = [0, 0, 0] }: Turned):
   const faces = profile.slice(1).map((b, i): Vec2 => {
     const a = profile[i] as Vec2;
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+    return [(b[1] - a[1]) / l, -((b[0] - a[0]) / wide) / l];
   });
   const corner = (i: number, own: Vec2): Vec2 => {
     const [p, q] = [faces[i - 1], faces[i]];
@@ -40,9 +50,12 @@ export function turnedMesh({ profile, segments, slot, at = [0, 0, 0] }: Turned):
     const [na, nb] = [corner(i, own), corner(i + 1, own)];
     for (let k = 0; k < segments; k++) {
       const [u, v] = [round[k] as Vec2, round[k + 1] as Vec2];
+      const l = Math.hypot(u[0] + v[0], u[1] + v[1]);
+      const flat: Vec2 = [(u[0] + v[0]) / l, (u[1] + v[1]) / l];
       const put = (p: Vec2, n: Vec2, w: Vec2) => {
         positions.push(...point(p, w));
-        normals.push(n[0] * w[0], n[0] * w[1], n[1]);
+        const d = square ? flat : w;
+        normals.push(n[0] * d[0], n[0] * d[1], n[1]);
       };
       if (a[0] > 1e-6) {
         put(a, na, u);
@@ -62,6 +75,10 @@ export function turnedMesh({ profile, segments, slot, at = [0, 0, 0] }: Turned):
     for (let k = 0; k < segments; k++)
       edges.push(...point(p, round[k] as Vec2), ...point(p, round[k + 1] as Vec2));
   }
+  if (square)
+    for (const [i, b] of profile.slice(1).entries())
+      for (let k = 0; k < segments; k++)
+        edges.push(...point(profile[i] as Vec2, round[k] as Vec2), ...point(b, round[k] as Vec2));
   return {
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),

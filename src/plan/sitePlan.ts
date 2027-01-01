@@ -5,6 +5,7 @@
 
 import { awayFrom, coverOf, fenceLine, spots, stripShapes } from "../derive/features.ts";
 import { landOf } from "../derive/ground.ts";
+import { platformPlans } from "../derive/platforms.ts";
 import { roofLines } from "../derive/roofLines.ts";
 import { levelRoofs } from "../derive/roofs.ts";
 import { toSite } from "../derive/section.ts";
@@ -59,6 +60,17 @@ function buildingPrims(id: BuildingId, b: Building): Prim[] {
       d: pathData(siteOutlines(b).flatMap(polygonOps)),
     },
   ];
+  const platforms = [...platformPlans(b).values()].map((p) =>
+    p.outline.map((q) => toSite(b.place, q)),
+  );
+  if (platforms.length)
+    out.unshift({
+      id: `${key}:platforms`,
+      layer: "floors",
+      style: "platform",
+      kind: "path",
+      d: pathData(platforms.flatMap(polygonOps)),
+    });
   if (eaves.length)
     out.push(
       { id: `${key}:eaves`, layer: "roofs", style: "line", kind: "path", d: pathData(eaves) },

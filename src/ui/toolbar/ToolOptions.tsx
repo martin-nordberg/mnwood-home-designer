@@ -13,6 +13,7 @@ import {
   takesHead,
 } from "../../data/openingStyles.ts";
 import { openingKind } from "../../data/openings.ts";
+import { PLATFORMS } from "../../data/platforms.ts";
 import { ROOF_STYLES } from "../../data/roofs.ts";
 import { STAIR_NAMES } from "../../data/stairs.ts";
 import type { Choice } from "../../derive/cabinetPlaces.ts";
@@ -26,6 +27,8 @@ import {
   type FixtureKind,
   type Opening,
   type OpeningType,
+  PLATFORM_KINDS,
+  type PlatformKind,
   SINK_TYPES,
   STAIR_SHAPES,
   type StairShape,
@@ -72,6 +75,9 @@ export function ToolOptions() {
             <FixtureOptions chosen={ui.drawing().fixture} />
           </select>
         </label>
+      </Show>
+      <Show when={ui.tool() === "platform"}>
+        <PlatformOptions />
       </Show>
       <Show when={ui.tool() === "garden"}>
         <GardenOptions />
@@ -210,6 +216,58 @@ const CABINET_CHOICES: [string, [Choice, string][]][] = [
   ],
   ["Sinks", SINK_TYPES.map((s) => [`sink:${s}`, SINKS[s].name])],
   ["Appliances", APPLIANCE_TYPES.map((t) => [`appliance:${t}`, APPLIANCES[t].name])],
+];
+
+/** What's drawn, and its roof [SITE-07]. */
+function PlatformOptions() {
+  const { ui } = useContext(SessionContext);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
+    <div class="tool-options" role="group" aria-label="Tool options">
+      <label class="place-pick">
+        <span>Add</span>
+        <select
+          aria-label="Add"
+          onChange={(e) => ui.setDrawing({ platform: e.currentTarget.value as PlatformKind })}
+        >
+          <For each={PLATFORM_KINDS}>
+            {(k) => (
+              <option value={k} selected={k === ui.drawing().platform}>
+                {PLATFORMS[k].name}
+              </option>
+            )}
+          </For>
+        </select>
+      </label>
+      <Show when={ui.drawing().platform === "porch"}>
+        <label class="place-pick">
+          <span>Roof</span>
+          <select
+            aria-label="Roof"
+            onChange={(e) =>
+              ui.setDrawing({ porchRoof: e.currentTarget.value as Drawing["porchRoof"] })
+            }
+          >
+            <For each={PORCH_ROOFS}>
+              {([value, name]) => (
+                <option value={value} selected={value === ui.drawing().porchRoof}>
+                  {name}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+      </Show>
+    </div>
+  );
+}
+
+const PORCH_ROOFS: [Drawing["porchRoof"], string][] = [
+  ["hip", "Hip"],
+  ["shed", "Shed"],
+  ["gable", "Gable"],
+  ["flat", "Flat"],
+  ["none", "None"],
 ];
 
 /** Paths, beds, fences and plants [SITE-04 to SITE-06]. */

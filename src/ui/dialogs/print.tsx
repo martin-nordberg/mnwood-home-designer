@@ -6,6 +6,7 @@ import { wallNow } from "../../app/wallView.ts";
 import type { Side } from "../../derive/dimensions.ts";
 import { groundLine } from "../../derive/ground.ts";
 import { headroom } from "../../derive/headroom.ts";
+import { platformsOn } from "../../derive/platforms.ts";
 import { chimneysOn, roofsAt } from "../../derive/roofs.ts";
 import { levelStairs } from "../../derive/stairs.ts";
 import { furnished, refOf, type WallRef, wallViews } from "../../derive/wallViews.ts";
@@ -150,6 +151,7 @@ export async function openPrint(session: Session): Promise<void> {
       headroom: headroom(d.building, id),
       suites: ui.suiteTints() ? variant.suites : undefined,
       chimneys: chimneysOn(d.building, id),
+      platforms: platformsOn(d.building, id),
       north: variant.site.north - d.building.place.angle,
     };
   };

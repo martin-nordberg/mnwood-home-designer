@@ -6,6 +6,7 @@ import { SessionContext } from "../../app/session.ts";
 import { underlayLevel } from "../../app/underlay.ts";
 import { wallNow } from "../../app/wallView.ts";
 import { headroom } from "../../derive/headroom.ts";
+import { platformsOn } from "../../derive/platforms.ts";
 import { chimneysOn, roofsAt } from "../../derive/roofs.ts";
 import { type Cut, lineFromSite, looking } from "../../derive/section.ts";
 import { levelStairs, stairPlan } from "../../derive/stairs.ts";
@@ -72,6 +73,10 @@ export function PlanView(props: { proj: Projection }) {
     const [b, id] = [building(), place().levelId];
     return b && id ? chimneysOn(b, id) : [];
   };
+  const platforms = () => {
+    const [b, id] = [building(), place().levelId];
+    return b && id ? platformsOn(b, id) : [];
+  };
   /** Roofs are being worked on. */
   const roofing = () => {
     const kind = selection.one()?.kind;
@@ -89,6 +94,7 @@ export function PlanView(props: { proj: Projection }) {
             ...stairs(),
             roofs: roofs(),
             chimneys: chimneys(),
+            platforms: platforms(),
             headroom: high(),
             suites: ui.suiteTints() ? place().variant.suites : undefined,
             roofDetail: roofing(),
@@ -103,6 +109,10 @@ export function PlanView(props: { proj: Projection }) {
       const [id, edge] = s.id.split("/");
       const plan = s.building === buildingId && roofs().find((r) => r.id === id);
       return plan ? roofPath(plan, edge) : "";
+    }
+    if (s?.kind === "platform") {
+      const plan = s.building === buildingId && platforms().find((p) => p.id === s.id);
+      return plan ? pathData(polygonOps(plan.outline)) : "";
     }
     if (s?.kind === "dormer" || s?.kind === "chimney") {
       if (s.building !== buildingId) return "";

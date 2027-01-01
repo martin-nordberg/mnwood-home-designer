@@ -45,6 +45,7 @@ import {
   TracingProperties,
   WallProperties,
 } from "./PlanProperties.tsx";
+import { PlatformProperties } from "./PlatformProperties.tsx";
 import { ChimneyProperties, DormerProperties } from "./RoofPartProperties.tsx";
 import { RoofEdgeProperties, RoofProperties } from "./RoofProperties.tsx";
 import { StairProperties } from "./StairProperties.tsx";
@@ -103,6 +104,9 @@ export function PropertiesPane() {
         </Match>
         <Match when={one("dormer")}>
           {(s) => <DormerProperties item={s() as Extract<SelItem, { kind: "dormer" }>} />}
+        </Match>
+        <Match when={one("platform")}>
+          {(s) => <PlatformProperties item={s() as Extract<SelItem, { kind: "platform" }>} />}
         </Match>
         <Match when={one("chimney")}>
           {(s) => <ChimneyProperties item={s() as Extract<SelItem, { kind: "chimney" }>} />}

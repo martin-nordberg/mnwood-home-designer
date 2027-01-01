@@ -4,6 +4,7 @@
  * way. Sheets are linked where stairs and outside doors join them.
  */
 
+import { halfAtRail } from "../data/platforms.ts";
 import { runAreas } from "../derive/cabinetShape.ts";
 import { levelChimneys } from "../derive/chimneys.ts";
 import { fenceLine, stripShapes } from "../derive/features.ts";
@@ -11,10 +12,11 @@ import { groundAlong, groundBy, landOf } from "../derive/ground.ts";
 import { standingRoom } from "../derive/headroom.ts";
 import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { onWall, openingAxes, openingOutline, outward } from "../derive/openings.ts";
+import { type PlatformPlan, platformsOn } from "../derive/platforms.ts";
 import { chimneysOn } from "../derive/roofs.ts";
 import { fromSite, toSite } from "../derive/section.ts";
 import { flightBox, levelStairs, type StairPlan, stairPlan } from "../derive/stairs.ts";
-import type { P2 } from "../derive/wallGraph.ts";
+import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import { landHeight } from "../geometry/land.ts";
 import { floorHeights } from "../model/levels.ts";
 import {
@@ -223,6 +225,24 @@ function leadsOut(level: Level, o: Opening, floorZ: number, ground: (p: P2) => n
   return Math.abs(floorZ - ground([x + out[0] * 24, y + out[1] * 24])) <= DOORSTEP;
 }
 
+/** Does a door lead to a porch of its level? */
+function onPlatform(platforms: readonly PlatformPlan[], level: Level, o: Opening): boolean {
+  const w = platforms.length ? openingAxes(level, o) : undefined;
+  const out = w && outward(level, o);
+  if (!w || !out) return false;
+  const [x, y] = onWall(w, o.at, (w.left + w.right) / 2);
+  return platforms.some((p) => inPolygon([x + out[0] * 24, y + out[1] * 24], p.outline));
+}
+
+/** Where one can step off a platform onto the ground. */
+const stepsOff = (p: PlatformPlan, floorZ: number, ground: (p: P2) => number) =>
+  p.free.flatMap(({ a, b, out }) => {
+    const middle: P2 = [(a[0] + b[0]) / 2 + out[0] * 12, (a[1] + b[1]) / 2 + out[1] * 12];
+    if (Math.abs(floorZ + p.platform.z - ground(middle)) > STEP) return [];
+    const far = (q: P2): P2 => [q[0] + out[0] * DOOR_RUN, q[1] + out[1] * DOOR_RUN];
+    return [{ a, b, out, beyond: [a, b, far(b), far(a)] }];
+  });
+
 function levelSheet(
   b: Building,
   building: BuildingId,
@@ -236,6 +256,7 @@ function levelSheet(
   const g = levelGraph(level);
   if (!g.segments.length) return undefined;
   const { stairs, wells } = levelStairs(b, id);
+  const platforms = platformsOn(b, id);
   const closed = [
     ...stairs.flatMap((s) => s.outline),
     ...wells.flatMap((s) => s.well),
@@ -243,18 +264,42 @@ function levelSheet(
   ];
   const ways = Object.entries(level.openings).filter(([, o]) => isWay(o.type) && o.sill < STEP);
   /** The doors that lead out onto the ground. */
-  const outside = ways.flatMap(([door, o]) => (leadsOut(level, o, floorZ, ground) ? [door] : []));
+  const outside = ways.flatMap(([door, o]) =>
+    leadsOut(level, o, floorZ, ground) && !onPlatform(platforms, level, o) ? [door] : [],
+  );
   // An attic's roof can change without the level.
   const roofs = level.attic ? JSON.stringify([b.roofs, b.dormers]) : "";
-  const key = JSON.stringify([building, id, b.place, floorZ, outside, closed]) + roofs;
+  const key = JSON.stringify([building, id, b.place, floorZ, outside, closed, platforms]) + roofs;
   const hit = known.get(level);
   if (hit?.key === key) return hit.sheet;
 
   const s = sheet(
     { kind: "level", building, level: id, place: b.place },
-    g.segments.flatMap((x) => [...x.polygon, x.from, x.to]),
+    [
+      ...g.segments.flatMap((x) => [...x.polygon, x.from, x.to]),
+      ...platforms.flatMap((p) => p.outline),
+    ],
     DOOR_RUN + CELL,
   );
+  for (const p of platforms) {
+    const z = floorZ + p.platform.z;
+    fill(s, [p.outline], z);
+    for (const f of stepsOff(p, floorZ, ground)) fill(s, [f.beyond], z);
+    for (const { a, b: c } of p.rails) fill(s, stripShapes([a, c], 4), Number.NaN);
+    const half = p.platform.columns ? halfAtRail(p.platform.columns) : 0;
+    for (const { at } of p.columns)
+      fill(
+        s,
+        stripShapes(
+          [
+            [at[0] - half, at[1]],
+            [at[0] + half, at[1]],
+          ],
+          half * 2,
+        ),
+        Number.NaN,
+      );
+  }
   for (const [door, o] of ways) {
     const w = openingAxes(level, o);
     const out = w && outward(level, o);
@@ -401,6 +446,11 @@ export function walkGrid(v: Variant): WalkGrid {
       levelAt.set(`${id}/${level}`, sheets.push(s) - 1);
       const l = b.levels[level];
       if (!l) continue;
+      for (const p of platformsOn(b, level)) {
+        const outline = p.outline.map((q) => toSite(b.place, q));
+        const under = b.place.floorZ + z + p.platform.z - p.platform.thickness;
+        if (under < groundAlong(v, outline)[0] + 76) footprints.push(outline);
+      }
       for (const o of levelGraph(l).outlines) {
         const outline = o.map((p) => toSite(b.place, p));
         const [low, high] = groundAlong(v, outline);
@@ -463,11 +513,22 @@ export function walkGrid(v: Variant): WalkGrid {
       const l = b.levels[level];
       const n = levelAt.get(`${id}/${level}`);
       if (!l || n === undefined) continue;
+      const platforms = platformsOn(b, level);
+      for (const p of platforms)
+        for (const { a, b: c, out } of stepsOff(p, z, groundIn(b))) {
+          const long = Math.hypot(c[0] - a[0], c[1] - a[1]);
+          const places = Math.max(1, Math.floor(long / 48));
+          for (let k = 0; k < places; k++) {
+            const t = (k + 0.5) / places;
+            const at: P2 = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
+            join(n, outside, at, out, b.place);
+          }
+        }
       for (const { id: door } of (sheets[n] as Sheet).doors) {
         const o = l.openings[door];
         const w = o && openingAxes(l, o);
         const out = o && outward(l, o);
-        if (!w || !out || !leadsOut(l, o, z, groundIn(b))) continue;
+        if (!w || !out || !leadsOut(l, o, z, groundIn(b)) || onPlatform(platforms, l, o)) continue;
         const left = -w.u[1] * out[0] + w.u[0] * out[1] > 0;
         join(n, outside, onWall(w, o.at, left ? w.left : w.right), out, b.place);
       }

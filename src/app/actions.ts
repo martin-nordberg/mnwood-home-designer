@@ -9,6 +9,7 @@ import { ownWalls } from "../commands/clip.ts";
 import { changeDim, restoreDims } from "../commands/dims.ts";
 import { updateItem } from "../commands/items.ts";
 import { addLevel, duplicateLevel, moveLevel } from "../commands/levels.ts";
+import { deletePlatform, updatePlatform } from "../commands/platforms.ts";
 import { deleteChimney, deleteDormer } from "../commands/roofParts.ts";
 import { deleteRoof, updateRoof, updateRoofEdge } from "../commands/roofs.ts";
 import { updateRoom } from "../commands/roomEdits.ts";
@@ -97,6 +98,7 @@ const TOOLS: [ToolId, string, string?, string?][] = [
   ["fixture", "Fixtures", "V", "Fixtures: click where one goes. It turns its back to the wall"],
   ["furniture", "Size rectangle", "U", "Size rectangle: shows if a bed, sofa or car fits"],
   ["roof", "Roof", "Q", "Roof: click a part of the house, or an edge of a roof to change it"],
+  ["platform", "Porch or deck", "Shift+Q", "Porch, deck or balcony: drag it against the house"],
   ["paint", "Paint", "K", "Paint: choose a color, then click walls, trim, doors or siding in 3-D"],
   ["dimension", "Dimension", "E", "Dimension of your own: click two points, then where it goes"],
   ["note", "Note", "J", "Note: click where it goes, then type"],
@@ -423,7 +425,8 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
       s?.kind === "note" ||
       s?.kind === "item" ||
       s?.kind === "roof" ||
-      s?.kind === "feature"
+      s?.kind === "feature" ||
+      s?.kind === "platform"
       ? s
       : structural();
   };
@@ -487,6 +490,8 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
         return report(store.dispatch(deleteDormer, { building: one.building, id: one.id }));
       if (one?.kind === "chimney")
         return report(store.dispatch(deleteChimney, { building: one.building, id: one.id }));
+      if (one?.kind === "platform")
+        return report(store.dispatch(deletePlatform, { building: one.building, id: one.id }));
       if (one?.kind === "roofEdge") {
         const [id, edge] = one.id.split("/") as [string, string];
         return report(store.dispatch(updateRoofEdge, { building: one.building, id, edge }));
@@ -564,6 +569,7 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
             "chimney",
             "tracing",
             "feature",
+            "platform",
           ].includes(s.kind),
         ),
   });
@@ -935,6 +941,16 @@ export function renameItem(
   }
   if (item.kind === "item" && level && id) {
     const r = store.dispatch(updateItem, { building, level, id, change: { name: text } });
+    if (!r.ok) ui.notify(r.error, "error");
+    return;
+  }
+  if (item.kind === "platform" && id) {
+    const r = store.dispatch(updatePlatform, {
+      building,
+      id,
+      change: { name: text },
+      label: "Rename",
+    });
     if (!r.ok) ui.notify(r.error, "error");
     return;
   }

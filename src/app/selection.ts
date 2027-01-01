@@ -16,6 +16,7 @@ import type {
   LevelId,
   NoteId,
   OpeningId,
+  PlatformId,
   RoofId,
   RoomId,
   StairId,
@@ -42,6 +43,7 @@ export type SelItem =
   | { kind: "roof"; building: BuildingId; level: LevelId; id: RoofId }
   | { kind: "dormer"; building: BuildingId; level: LevelId; id: DormerId }
   | { kind: "chimney"; building: BuildingId; level: LevelId; id: ChimneyId }
+  | { kind: "platform"; building: BuildingId; level: LevelId; id: PlatformId }
   /** The roof's ID, a slash, and one of the edge's keys. */
   | { kind: "roofEdge"; building: BuildingId; level: LevelId; id: string }
   | { kind: "tracing"; building: BuildingId; level: LevelId };
@@ -63,6 +65,7 @@ function exists(v: Variant, s: SelItem): boolean {
   if (s.kind === "stair") return building?.stairs[s.id]?.from === s.level;
   if (s.kind === "roof") return building?.roofs[s.id]?.level === s.level;
   if (s.kind === "chimney") return building?.chimneys[s.id]?.from === s.level;
+  if (s.kind === "platform") return building?.platforms[s.id]?.level === s.level;
   if (s.kind === "dormer")
     return building?.roofs[building.dormers[s.id]?.roof as RoofId]?.level === s.level;
   if (s.kind === "roofEdge") {

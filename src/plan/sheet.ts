@@ -2,6 +2,7 @@
 
 import type { ChimneyPlan } from "../derive/chimneys.ts";
 import type { Headroom } from "../derive/headroom.ts";
+import type { PlatformPlan } from "../derive/platforms.ts";
 import type { RoofPlan } from "../derive/roofs.ts";
 import type { StairPlan } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
@@ -29,6 +30,7 @@ export interface PlanSheet {
   wells?: readonly StairPlan[];
   roofs?: readonly RoofPlan[];
   chimneys?: readonly ChimneyPlan[];
+  platforms?: readonly PlatformPlan[];
   headroom?: Headroom;
   /** Degrees counter-clockwise from the top of the drawing. Elevations have none. */
   north?: number;
@@ -111,6 +113,7 @@ export function layoutSheet(s: PlanSheet): Layout {
             wells: s.wells,
             roofs: s.roofs,
             chimneys: s.chimneys,
+            platforms: s.platforms,
             headroom: s.headroom,
             suites: s.suites,
           })

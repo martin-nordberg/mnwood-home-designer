@@ -17,6 +17,7 @@ import type {
   FixtureKind,
   LevelId,
   Opening,
+  PlatformKind,
   SavedView,
   SectionLine,
   StairShape,
@@ -49,7 +50,8 @@ export type ToolId =
   | "section"
   | "walk"
   /** What's outdoors, on the site plan. */
-  | "garden";
+  | "garden"
+  | "platform";
 
 /** "auto" draws exterior walls outdoors and interior ones inside a room [DP-02]. */
 export type DrawKind = "auto" | WallKind;
@@ -81,6 +83,8 @@ export interface Drawing {
   garden: GardenChoice;
   gardenWidth: number;
   roof: RoofStyle;
+  platform: PlatformKind;
+  porchRoof: RoofStyle | "none";
   roofPart: "roof" | "gable" | "shed" | "hip" | "chimney";
   /** The next door or window's width, if it isn't the usual one. */
   width?: number;
@@ -282,6 +286,8 @@ export function createUiState(): UiState {
     turn: "left",
     garden: "strip:concrete",
     gardenWidth: 120,
+    platform: "porch",
+    porchRoof: "hip",
     roof: "gable",
     roofPart: "roof",
   });

@@ -43,7 +43,17 @@ import { unitOf, unitSpec } from "./units.ts";
 import { inPolygon, type P2, type RoomArea, type Segment } from "./wallGraph.ts";
 
 export interface PieceItem {
-  kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney" | "item" | "feature";
+  kind:
+    | "wall"
+    | "opening"
+    | "room"
+    | "stair"
+    | "roof"
+    | "dormer"
+    | "chimney"
+    | "item"
+    | "feature"
+    | "platform";
   id: string;
   /** If it isn't the one it's drawn with. */
   level?: string;

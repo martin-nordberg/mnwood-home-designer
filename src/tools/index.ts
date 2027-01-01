@@ -9,6 +9,7 @@ import { dimensionTool, measureTool, noteTool } from "./measure.ts";
 import { casedTool, doorTool, windowTool } from "./opening.ts";
 import { paintTool } from "./paint.ts";
 import { placeTool } from "./place.ts";
+import { platformTool } from "./platform.ts";
 import { roofTool } from "./roof.ts";
 import { roomTool } from "./room.ts";
 import { scaleImageTool } from "./scaleImage.ts";
@@ -40,4 +41,5 @@ export const TOOLS: Partial<Record<ToolId, ToolFactory>> = {
   section: sectionTool,
   walk: walkTool,
   garden: gardenTool,
+  platform: platformTool,
 };

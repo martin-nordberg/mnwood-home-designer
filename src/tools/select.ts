@@ -47,6 +47,7 @@ import {
   resizeOpening,
   slideOpening,
 } from "./openingDrag.ts";
+import { movePlatform, platformHandles, resizePlatform } from "./platform.ts";
 import { moveChimney, moveDormer } from "./roofParts.ts";
 import {
   feet,
@@ -191,9 +192,20 @@ export function selectTool(session: Session): Tool {
     const dim = visibleDims(session, h.level).find((d) => d.key === s.id);
     return dim && { at: h.at, dim };
   };
+  /** The only thing selected, if it's a porch, deck or balcony of this level. */
+  const chosenPlatform = () => {
+    const s = selection.one();
+    const at = here(session)?.at;
+    const b = buildingHere(session);
+    return b && s?.kind === "platform" && s.building === at?.building && s.level === at.level
+      ? { b, id: s.id }
+      : undefined;
+  };
   const handles = () => {
     const c = chosen();
     const i = chosenItem();
+    const p = chosenPlatform();
+    if (p) return platformHandles(p.b, p.id);
     return c ? openingHandles(c.level, c.o) : i ? handlesOf(i.i) : [];
   };
 
@@ -229,7 +241,9 @@ export function selectTool(session: Session): Tool {
                   ? "Drag it along its slope, or up and down"
                   : selection.one()?.kind === "chimney"
                     ? "Drag it to move it. R: turn"
-                    : "",
+                    : chosenPlatform()
+                      ? "Drag it, or a side to resize it. Steps: point at its edge with the stairs tool"
+                      : "",
     highlights: true,
     onDown(p) {
       pressed = { item: p.hit(), p: p.p, handle: handleAt(handles(), p) };
@@ -251,6 +265,14 @@ export function selectTool(session: Session): Tool {
               : handle > 2
                 ? dragDivider(session, i.at, i.level, i.id, handle - 3)
                 : resizeRun(session, i.at, i.level, i.id, handle === 2 ? 3 : handle);
+        } else if (chosenPlatform() && handle >= 0) {
+          const c = chosenPlatform();
+          if (c) sliding = resizePlatform(session, h.at.building, c.b, h.level, c.id, handle);
+        } else if (item?.kind === "platform") {
+          const b = buildingHere(session);
+          const { building } = h.at;
+          if (b) sliding = movePlatform(session, building, b, h.level, item.id, pressed.p);
+          selection.set([{ ...item, building }]);
         } else if (item?.kind === "item") {
           sliding = moveItem(session, h.at, h.level, item.id, pressed.p);
           selection.set([{ kind: "item", ...h.at, id: item.id }]);
@@ -440,6 +462,8 @@ export function selectTool(session: Session): Tool {
         const clear = i.i.type === "fixture" ? clearSpace(i.i) : [];
         return [...triangleShapes(), ...clear, ...handlesOf(i.i), ...around];
       }
+      const p = dragging() ? undefined : chosenPlatform();
+      if (p) return platformHandles(p.b, p.id);
       const triangle = dragging() ? [] : triangleShapes();
       if (triangle.length) return triangle;
       const d = dragging() ? drag : undefined;

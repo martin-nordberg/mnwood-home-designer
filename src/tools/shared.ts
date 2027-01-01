@@ -6,6 +6,7 @@ import type { Command } from "../commands/command.ts";
 import type { At } from "../commands/walls.ts";
 import { type Dim, levelDims } from "../derive/dimensions.ts";
 import { type Headroom, headroom } from "../derive/headroom.ts";
+import { platformsOn } from "../derive/platforms.ts";
 import { chimneysOn, roofsAt } from "../derive/roofs.ts";
 import { levelStairs } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
@@ -133,6 +134,7 @@ export function roofsHere(session: Session) {
   return {
     roofs: b && levelId ? roofsAt(b, levelId) : [],
     chimneys: b && levelId ? chimneysOn(b, levelId) : [],
+    platforms: b && levelId ? platformsOn(b, levelId) : [],
     ...(roof ? { roof } : {}),
   };
 }
