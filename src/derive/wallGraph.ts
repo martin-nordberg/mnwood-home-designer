@@ -74,6 +74,9 @@ const EPS = 0.005;
 /** Corners sharper than about 20° are cut square instead of coming to a point (WALL-09). */
 const SHARP = Math.cos((20 * Math.PI) / 180);
 
+/** Walls at less than about 20° to each other are left as they are. */
+const SKEW = Math.sin((20 * Math.PI) / 180);
+
 type V = [number, number];
 const sub = (a: P2, b: P2): V => [a[0] - b[0], a[1] - b[1]];
 const along = (p: P2, d: P2, t: number): V => [p[0] + d[0] * t, p[1] + d[1] * t];
@@ -129,6 +132,69 @@ interface Piece {
   end: number;
 }
 
+/** A whole wall. Distances along it are from its first node, also where its ends were moved. */
+interface Run {
+  id: string;
+  wall: GraphWall;
+  p: V;
+  q: V;
+  from: number;
+  to: number;
+  dir: V;
+}
+
+const touches = (s: Run, p: P2) => {
+  const t = Math.max(0, Math.min(s.to, dot(sub(p, s.p), s.dir)));
+  return dist(along(s.p, s.dir, t), p) < EPS;
+};
+
+/**
+ * Ends that stop inside another wall's body, a little before or after its line, go to that line.
+ * So two walls whose ends nearly meet make one mitered corner, as they look like they should,
+ * and not a butt joint with a stub. An end that's on another wall's line already stays.
+ */
+function settle(runs: Run[]): void {
+  const ends = runs.flatMap((r) =>
+    ([-1, 1] as const).map((way) => ({ r, way, p: way < 0 ? r.p : r.q })),
+  );
+  const free = (e: (typeof ends)[0], but?: Run) =>
+    runs.every((s) => s === e.r || s === but || !touches(s, e.p));
+  const moves: (() => void)[] = [];
+  for (const end of ends) {
+    if (!free(end)) continue;
+    const { r, way, p } = end;
+    let best: number | undefined;
+    for (const s of runs) {
+      const c = cross(r.dir, s.dir);
+      if (s === r || Math.abs(c) < SKEW) continue;
+      const d = sub(s.p, p);
+      /** How far it is from the end to the other wall's line, ahead or back along this wall. */
+      const gap = (cross(d, s.dir) / c) * way;
+      const u = cross(d, r.dir) / c;
+      const own = (r.wall.left + r.wall.right) / Math.abs(c);
+      // At a corner the other wall ends here as well, also if that's a little too early or late.
+      const corner = ends.some(
+        (o) => o.r === s && Math.abs((o.way < 0 ? 0 : s.to) - u) <= own + EPS && free(o, r),
+      );
+      if (!corner && (u < -EPS || u > s.to + EPS)) continue;
+      // Past the line it's in the body on the far side, and before the line on the near side.
+      const { left, right } = s.wall;
+      const body = way * c < 0 === gap < 0 ? left : right;
+      if (Math.abs(gap) > (corner ? left + right : body) / Math.abs(c) + EPS) continue;
+      if (best === undefined || Math.abs(gap) < Math.abs(best)) best = gap;
+    }
+    const by = best;
+    // Not if hardly anything is left of it.
+    if (by === undefined || r.to - r.from + by < Math.abs(by) * 2) continue;
+    moves.push(() => {
+      if (way < 0) r.from -= by;
+      else r.to += by;
+    });
+  }
+  // All at once, so that their order doesn't matter.
+  for (const move of moves) move();
+}
+
 function split(input: GraphInput) {
   const points: V[] = [];
   const pointAt = (p: P2) => {
@@ -136,7 +202,7 @@ function split(input: GraphInput) {
     points.push([p[0], p[1]]);
     return points.length - 1;
   };
-  const runs = Object.entries(input.walls).flatMap(([id, w]) => {
+  const runs = Object.entries(input.walls).flatMap(([id, w]): Run[] => {
     const [a, b] = [input.nodes[w.a], input.nodes[w.b]];
     if (!a || !b) return [];
     const [p, q]: [V, V] = [
@@ -146,23 +212,32 @@ function split(input: GraphInput) {
     const length = dist(p, q);
     if (length < EPS) return [];
     return [
-      { id, wall: w, p, q, length, dir: [(q[0] - p[0]) / length, (q[1] - p[1]) / length] as V },
+      {
+        id,
+        wall: w,
+        p,
+        q,
+        from: 0,
+        to: length,
+        dir: [(q[0] - p[0]) / length, (q[1] - p[1]) / length] as V,
+      },
     ];
   });
+  settle(runs);
   // Ends first, so that they stay exactly where they are.
   for (const r of runs) {
-    pointAt(r.p);
-    pointAt(r.q);
+    pointAt(r.from ? along(r.p, r.dir, r.from) : r.p);
+    pointAt(r.to === dist(r.p, r.q) ? r.q : along(r.p, r.dir, r.to));
   }
   for (let i = 0; i < runs.length; i++)
     for (let j = i + 1; j < runs.length; j++) {
-      const [r, s] = [runs[i], runs[j]] as [(typeof runs)[0], (typeof runs)[0]];
+      const [r, s] = [runs[i], runs[j]] as [Run, Run];
       const c = cross(r.dir, s.dir);
       if (Math.abs(c) < 1e-9) continue;
       const d = sub(s.p, r.p);
       const t = cross(d, s.dir) / c;
       const u = cross(d, r.dir) / c;
-      if (t > -EPS && t < r.length + EPS && u > -EPS && u < s.length + EPS)
+      if (t > r.from - EPS && t < r.to + EPS && u > s.from - EPS && u < s.to + EPS)
         pointAt(along(r.p, r.dir, t));
     }
   const pieces: Piece[] = [];
@@ -173,7 +248,7 @@ function split(input: GraphInput) {
     points.forEach((p, i) => {
       const d = sub(p, r.p);
       const t = dot(d, r.dir);
-      if (t > -EPS && t < r.length + EPS && Math.abs(cross(r.dir, d)) < EPS) on.push({ t, i });
+      if (t > r.from - EPS && t < r.to + EPS && Math.abs(cross(r.dir, d)) < EPS) on.push({ t, i });
     });
     on.sort((x, y) => x.t - y.t);
     for (let k = 1; k < on.length; k++) {
@@ -184,7 +259,7 @@ function split(input: GraphInput) {
         continue;
       }
       taken.set(key, r.id);
-      pieces.push({ wall: r.id, a: x.i, b: y.i, start: Math.max(0, x.t), end: y.t });
+      pieces.push({ wall: r.id, a: x.i, b: y.i, start: Math.max(r.from, x.t), end: y.t });
     }
   }
   return { points, pieces, overlapping: [...overlapping] };

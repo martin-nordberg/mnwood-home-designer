@@ -89,14 +89,35 @@ export function stretches(
         const [from, to] = [Math.max(0, x), Math.min(length, y)];
         if (to - from > 0.05) free.push({ a, u, from, to, wall: s.wall });
       }
-      // The square end of a wall belongs to it too.
-      if (!free.length && length < 24) {
-        const near = sides.find(({ s }) =>
-          [a, b].every((p) => s.polygon.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.05)),
+      // The square end of a wall belongs to it too, and so does a step where a thicker one ends.
+      const bare = (x: number, y: number) =>
+        free.reduce(
+          (left, f) =>
+            left.flatMap(([p, q]): P2[] =>
+              f.to <= p || f.from >= q
+                ? [[p, q]]
+                : (
+                    [
+                      [p, f.from],
+                      [f.to, q],
+                    ] as P2[]
+                  ).filter(([m, n]) => n - m > 0.05),
+            ),
+          [[x, y]] as P2[],
         );
-        const wall = near && level.walls[near.s.wall];
-        if (near && wall && opts.wall(wall, near.s.wall))
-          free = [{ a, u, from: 0, to: length, wall: near.s.wall }];
+      const others = bare(0, length).length ? sides : [];
+      for (const { s, face } of others) {
+        const wall = level.walls[s.wall];
+        if (!wall || !opts.wall(wall, s.wall)) continue;
+        s.polygon.forEach((p, k) => {
+          const q = s.polygon[(k + 1) % s.polygon.length] as P2;
+          if (Math.abs(off(p)) > 0.05 || Math.abs(off(q)) > 0.05) return;
+          if (face.every((v) => Math.abs(off(v)) <= 0.05)) return;
+          const [x, y] = [along(p), along(q)].sort((m, n) => m - n) as [number, number];
+          const [from, to] = [Math.max(0, x), Math.min(length, y)];
+          if (to - from > 0.05)
+            for (const [m, n] of bare(from, to)) free.push({ a, u, from: m, to: n, wall: s.wall });
+        });
       }
       const cuts: P2[] = [];
       for (const { s, side, face } of sides) {

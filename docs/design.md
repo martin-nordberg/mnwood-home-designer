@@ -345,7 +345,7 @@ Copying collects the chosen items and what they depend on, and gives them new ID
 
 Each segment has exactly one room (or the outdoors) on each side. This settles which paint, trim and siding belong where [COLOR-05].
 
-**Wall outlines in plan** [WALL-02, WALL-09]: at each node, the left face of one segment is intersected with the right face of the next. The segments then meet in miters at any angle, with no overlap. Very sharp corners (under about 20°) are cut square, as a carpenter would.
+**Wall outlines in plan** [WALL-02, WALL-09]: at each node, the left face of one segment is intersected with the right face of the next. The segments then meet in miters at any angle, with no overlap. Very sharp corners (under about 20°) are cut square, as a carpenter would. A wall's loose end that stops inside another wall's body counts as meeting it at its line, and two ends that nearly meet make one mitered corner; the stored nodes don't change.
 
 ### 7.2 Keeping rooms' identities
 
@@ -470,7 +470,7 @@ Steps = floor-to-floor height ÷ 7 3/4″, rounded up, which gives the exact ste
 
 ### 9.4 Trim
 
-- A **profile** is a small 2-D outline in `data/profiles.ts`, drawn for a size. Trim is that outline swept along a path, mitered at corners (`geometry/sweep.ts`). It needs no solid cutting [TRIM-01].
+- A **profile** is a small 2-D outline in `data/profiles.ts`, drawn for a size. Trim is that outline swept along a path, mitered at corners (`geometry/sweep.ts`). It needs no solid cutting [TRIM-01]. It goes around the square ends of walls and the steps between thicker and thinner ones too.
 - `derive/trim.ts` walks around each room's inside edge and breaks the path at doors, dividers, stairs, openings in the floor and chimneys, and at cabinets [TRIM-02]. What a room has is its own choice, the home's, or the usual one: classic baseboards and casings, and no crown. Garages, porches and workshops have flat casings only. Crown needs a level edge, so vaulted, arched and attic rooms have none.
 - **Casings** belong to the door or window and differ by side, as the rooms do. Some have a header, or a sill board with an apron.
 - **Wall treatments** (chair rail, wainscoting with raised or flat panels, board and batten, beadboard, tile, picture rail) are sweeps plus boards laid out evenly between doors, and lower under windows (`derive/treatments.ts`) [TRIM-04]. A room has one, up to a height, and any of its walls can have another or none. Boards are plain blocks, made without cutting (`geometry/boards.ts`).
