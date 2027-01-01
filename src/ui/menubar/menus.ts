@@ -157,6 +157,8 @@ export const MENUS: MenuDef[] = [
       "tool.measure",
       "tool.section",
       "tool.route",
+      "tool.sight",
+      "tools.roomGraph",
       "tool.walk",
     ],
   },

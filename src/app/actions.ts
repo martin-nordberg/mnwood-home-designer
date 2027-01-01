@@ -106,6 +106,7 @@ const TOOLS: [ToolId, string, string?, string?][] = [
   ["section", "Section", "S", "Section: click or drag a line to cut the house open along it"],
   ["garden", "Outdoors", "Y", "Outdoors: paths, paving, beds, fences and trees on the site plan"],
   ["route", "Routes", "Shift+G", "Routes and routines: how far one walks, and where"],
+  ["sight", "Sightlines", "Shift+L", "Sightlines: click a place to see what's in sight from it"],
   ["walk", "Walk", "G", "Walk through the house: click where to go, drag to look around"],
 ];
 
@@ -310,6 +311,11 @@ const DEFS: Def[] = [
     id: "tools.hints",
     label: "Hints…",
     hint: "Which kinds of advice to show in the problems drawer",
+  },
+  {
+    id: "tools.roomGraph",
+    label: "Room graph…",
+    hint: "Rooms as bubbles, by how deep they lie from the front door",
   },
   {
     id: "tools.suites",
@@ -624,6 +630,9 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
 
   bind("tools.hints", {
     run: () => void import("../ui/dialogs/hints.tsx").then((m) => m.openHints(session)),
+  });
+  bind("tools.roomGraph", {
+    run: () => void import("../ui/dialogs/roomGraph.tsx").then((m) => m.openRoomGraph(session)),
   });
   bind("tools.suites", {
     run: () => void import("../ui/dialogs/suites.tsx").then((m) => m.openSuites(session)),

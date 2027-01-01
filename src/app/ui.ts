@@ -54,6 +54,8 @@ export type ToolId =
   | "walk"
   /** Picks routes, and stops for routines [FLOW-02]. */
   | "route"
+  /** What one sees from a place [FLOW-07]. */
+  | "sight"
   /** What's outdoors, on the site plan. */
   | "garden"
   | "platform";

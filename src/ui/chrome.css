@@ -612,3 +612,64 @@
 .routine-table thead th {
   text-align: right;
 }
+
+/* The room graph [FLOW-05]. */
+.bubbles {
+  max-height: 66vh;
+  overflow: auto;
+}
+
+.bubbles svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.bubble-link {
+  fill: none;
+  stroke: var(--text-faint);
+}
+
+.bubble-link.stairs {
+  stroke-dasharray: 6 5;
+}
+
+.bubble-row {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.bubble {
+  cursor: pointer;
+}
+
+.bubble circle {
+  fill: color-mix(in srgb, var(--suite) 30%, var(--surface));
+  stroke: var(--suite);
+  stroke-width: 2px;
+}
+
+.bubble:hover circle,
+.bubble:focus-visible circle {
+  stroke-width: 4px;
+}
+
+.bubble text {
+  fill: var(--text);
+  font-size: 12px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.bubble-legend {
+  position: sticky;
+  left: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.bubble-legend .suite-dot {
+  display: inline-block;
+  vertical-align: middle;
+}

@@ -41,3 +41,24 @@ test("public and private rooms are tinted [FLOW-06]", async ({ page }) => {
   await page.getByLabel("Meant for").selectOption("public");
   await expect(page.locator(".plan-privacy-private")).toHaveCount(0);
 });
+
+test("sightlines from the front door, and the room graph [FLOW-05, FLOW-07]", async ({ page }) => {
+  await openPlan(page, "&demo=house");
+  await page.keyboard.press("Shift+L");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByText(/In sight, with all doors open: Hall all, Living room/),
+  ).toBeVisible();
+  await expect(page.locator(".plan-view .tool-ghost")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.getByRole("menuitem", { name: "Tools", exact: true }).click();
+  await page.getByText("Room graph…", { exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".bubble")).toHaveCount(10);
+  // A room on another level.
+  await dialog.getByRole("button", { name: "Bath, Second floor" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Level", { exact: true })).toHaveValue("second");
+  await expect(page.getByLabel("Meant for")).toBeVisible();
+});

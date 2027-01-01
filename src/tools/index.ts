@@ -16,6 +16,7 @@ import { routeTool } from "./route.ts";
 import { scaleImageTool } from "./scaleImage.ts";
 import { sectionTool } from "./section.ts";
 import { selectTool } from "./select.ts";
+import { sightTool } from "./sight.ts";
 import { stairTool } from "./stairs.ts";
 import type { ToolFactory } from "./tool.ts";
 import { walkTool } from "./walk.ts";
@@ -42,6 +43,7 @@ export const TOOLS: Partial<Record<ToolId, ToolFactory>> = {
   section: sectionTool,
   walk: walkTool,
   route: routeTool,
+  sight: sightTool,
   garden: gardenTool,
   platform: platformTool,
 };
