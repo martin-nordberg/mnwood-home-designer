@@ -463,6 +463,10 @@ export function entryDoor(b: Building, id: LevelId): OpeningId | undefined {
   return best;
 }
 
+/** How wide the casing is around windows and doors outside. */
+export const outsideCasing = (t: OutsideTrim): number =>
+  t.casing?.profile === "none" ? 0 : (t.casing?.size ?? OUTSIDE_CASING.size);
+
 /** Shutters need their own width of free wall on both sides. */
 export function shutterWidth(level: Level, o: Opening, casing: number): number | undefined {
   if (!isWindow(o.type) || o.type === "bay") return undefined;
@@ -484,7 +488,7 @@ export function shutterWidth(level: Level, o: Opening, casing: number): number |
 }
 
 function* onOpenings(level: Level, beside: Beside, t: OutsideTrim): Generator<Piece> {
-  const casing = t.casing?.profile === "none" ? 0 : (t.casing?.size ?? OUTSIDE_CASING.size);
+  const casing = outsideCasing(t);
   for (const [id, o] of Object.entries(level.openings)) {
     const shutters = o.shutters ?? t.shutters;
     const surround = o.surround ?? (beside.entry === id ? t.entry : undefined);

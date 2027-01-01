@@ -578,6 +578,7 @@ const design = v.pipe(
         v.object({
           off: v.optional(v.literal(true)),
           kindsOff: v.optional(v.array(v.string())),
+          kindsOn: v.optional(v.array(v.string())),
           dismissed: v.optional(v.array(v.string())),
         }),
       ),

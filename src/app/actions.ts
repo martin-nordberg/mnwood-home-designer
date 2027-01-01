@@ -119,6 +119,11 @@ const NEW_BUILDINGS: [BuildingKind, string][] = [
 
 const DEFS: Def[] = [
   { id: "file.new", label: "New window", shortcut: "Ctrl+N" },
+  {
+    id: "file.starter",
+    label: "New from the starter house",
+    hint: "A small cottage with a porch, to change as you like",
+  },
   { id: "file.open", label: "Open…", shortcut: "Ctrl+O" },
   { id: "file.save", label: "Save", shortcut: "Ctrl+S" },
   { id: "file.saveAs", label: "Save As…", shortcut: "Ctrl+Shift+S" },
@@ -441,6 +446,7 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   };
 
   bind("file.new", { run: () => session.files.newWindow() });
+  bind("file.starter", { run: () => void session.files.newStarter() });
   bind("file.open", { run: () => void session.files.open() });
   bind("file.save", { run: () => void session.files.save() });
   bind("file.rooms", {

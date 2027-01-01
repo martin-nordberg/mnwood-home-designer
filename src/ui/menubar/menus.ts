@@ -12,6 +12,7 @@ export const MENUS: MenuDef[] = [
     label: "File",
     items: [
       "file.new",
+      "file.starter",
       "file.open",
       "@recent",
       "-",

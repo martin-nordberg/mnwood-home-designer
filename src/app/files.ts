@@ -7,8 +7,10 @@
 
 import { type Accessor, createSignal } from "solid-js";
 import { wrapFile } from "../model/factory.ts";
+import { newId } from "../model/ids.ts";
 import { EXTENSION } from "../model/schema.ts";
 import type { Design } from "../model/types.ts";
+import { decodeFile } from "../persistence/codec.ts";
 import {
   ensurePermission,
   fileSystemAccessSupported,
@@ -30,6 +32,9 @@ import { openInNewWindow, takeHandoff } from "../persistence/windows.ts";
 import type { Session } from "./session.ts";
 import { APP_NAME } from "./version.ts";
 
+/** In the address of a new window: what to start from. */
+const TEMPLATE_PARAM = "template";
+
 export interface FileOps {
   /** The file this window's design came from or was last saved to. */
   opened: Accessor<OpenedFile | undefined>;
@@ -43,7 +48,7 @@ export interface FileOps {
    * (one design per window).
    */
   openSomewhere(handle: FileSystemFileHandle): Promise<void>;
-  /** Load the file handed to this window by another one, if any. */
+  /** Load the file, or the template, handed to this window by another one, if any. */
   adoptHandoff(): Promise<void>;
   /** Take a recovered design as unsaved work, with the file it came from, if any. */
   adopt(design: Design, file?: OpenedFile): void;
@@ -54,6 +59,8 @@ export interface FileOps {
   clearRecent(): Promise<void>;
   /** An empty design in a new window. */
   newWindow(): void;
+  /** The starter house: here if this window is pristine, otherwise in a new one [FILE-06]. */
+  newStarter(): Promise<void>;
   save(): Promise<boolean>;
   saveAs(): Promise<boolean>;
   /** True when this window holds a new, untouched design, so a file can replace it. */
@@ -160,6 +167,12 @@ export function createFileOps(
   };
 
   const adoptHandoff = async () => {
+    const url = new URL(location.href);
+    if (url.searchParams.has(TEMPLATE_PARAM)) {
+      url.searchParams.delete(TEMPLATE_PARAM);
+      history.replaceState(history.state, "", url);
+      return useTemplate();
+    }
     const handle = await takeHandoff().catch(() => undefined);
     if (handle) await openHandle(handle);
   };
@@ -205,11 +218,42 @@ export function createFileOps(
     setOpened(file);
   };
 
-  const newWindow = () => {
+  const newWindow = (template?: string) => {
     const url = new URL("/", location.origin);
     for (const [k, v] of new URLSearchParams(location.search))
       if (k === "e2e") url.searchParams.set(k, v);
-    window.open(url, "_blank");
+    if (template) url.searchParams.set(TEMPLATE_PARAM, template);
+    return window.open(url, "_blank");
+  };
+
+  /** A file that comes with the app. The design is a new one, which was never saved. */
+  const useTemplate = async () => {
+    const failed = (details: string[]) =>
+      showError(
+        "Couldn't open the starter house",
+        "The file that comes with the app failed.",
+        details,
+      );
+    try {
+      const r = await fetch("/templates/starter.mnhd");
+      if (!r.ok) return void (await failed([`${r.status} ${r.statusText}`]));
+      const file = await decodeFile(new Uint8Array(await r.arrayBuffer()));
+      if (!file.ok) return void (await failed([file.message, ...(file.details ?? [])]));
+      const { design } = file.file;
+      const now = new Date().toISOString();
+      session.selection.clear();
+      store.reset({
+        ...design,
+        id: newId(),
+        meta: { ...design.meta, created: now, modified: now },
+      });
+    } catch (e) {
+      await failed([String(e)]);
+    }
+  };
+  const newStarter = async () => {
+    if (isPristine()) return useTemplate();
+    if (!newWindow("starter")) ui.notify("The browser blocked the new window");
   };
 
   const finish = (r: SaveResult & { ok: true }) => {
@@ -285,7 +329,8 @@ export function createFileOps(
     refreshRecent,
     openRecent,
     clearRecent: clearRecentFiles,
-    newWindow,
+    newWindow: () => void newWindow(),
+    newStarter,
     save,
     saveAs,
     isPristine,

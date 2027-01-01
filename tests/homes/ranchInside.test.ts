@@ -7,7 +7,6 @@ import { changeUnit } from "../../src/commands/cabinets.ts";
 import { type PaintTarget, paint } from "../../src/commands/finishes.ts";
 import { updateOpening } from "../../src/commands/openings.ts";
 import { addScheme, renameScheme } from "../../src/commands/schemes.ts";
-import type { Choice } from "../../src/derive/cabinetPlaces.ts";
 import { colorOf, lookOf } from "../../src/derive/finishes.ts";
 import { itemCorners } from "../../src/derive/items.ts";
 import { thingsIn } from "../../src/derive/roomContents.ts";
@@ -15,7 +14,7 @@ import { kitchenTriangle } from "../../src/derive/triangle.ts";
 import { furnished, wallViews } from "../../src/derive/wallViews.ts";
 import { hintsFor } from "../../src/hints/index.ts";
 import { wrapFile } from "../../src/model/factory.ts";
-import type { FixtureKind, Item, Role } from "../../src/model/types.ts";
+import type { Item, Role } from "../../src/model/types.ts";
 import { roomList } from "../../src/outputs/roomList.ts";
 import { decodeFile, encodeFile } from "../../src/persistence/codec.ts";
 import { home, type XY } from "./home.ts";
@@ -32,7 +31,7 @@ const SW = (number: string, name: string, hex: string) => ({
 export function finishRanch() {
   const h = home(drawRanch());
   const { d, store, building } = h;
-  const { ui, place } = d.session;
+  const { place } = d.session;
   const level = place().levelId as string;
   const at = { building, level };
   // The windows over the counter, and in the baths, are higher.
@@ -45,19 +44,7 @@ export function finishRanch() {
     .map(([id]) => id);
   store.dispatch(updateOpening, { ...at, ids: high, change: { sill: 44, height: 36 } });
 
-  const cabinet = (what: Choice, a: XY, b?: XY) => {
-    ui.setDrawing({ cabinet: what });
-    d.use("cabinet");
-    d.hover(a);
-    if (b) d.drag(a, b);
-    else d.click(a);
-  };
-  const fixture = (kind: FixtureKind, p: XY) => {
-    ui.setDrawing({ fixture: kind });
-    d.use("fixture");
-    d.hover(p);
-    d.click(p);
-  };
+  const { cabinet, fixture } = h;
   // The kitchen: along the back wall, with an island.
   cabinet("base", [1.5, 27], [18, 27]);
   cabinet("appliance:refrigerator", [3, 27]);

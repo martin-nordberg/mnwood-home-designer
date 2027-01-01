@@ -4,6 +4,7 @@ import { current, type Draft, original } from "immer";
 import { groundOf } from "../derive/ground.ts";
 import { boxOf, hasWalls, siteBox, siteOutlines } from "../derive/site.ts";
 import { stairPlan, stepsUp } from "../derive/stairs.ts";
+import { wantHint } from "../hints/hint.ts";
 import { newBuilding } from "../model/factory.ts";
 import type {
   Building,
@@ -11,6 +12,7 @@ import type {
   BuildingKind,
   Design,
   DesignSettings,
+  HintSettings,
   LevelId,
   Site,
   Variant,
@@ -18,6 +20,7 @@ import type {
 import { activeVariant, type CommandCtx, defineCommand } from "./command.ts";
 import { removeRoof } from "./roofs.ts";
 import { removeStairs } from "./stairs.ts";
+import { plain } from "./walls.ts";
 
 const GONE = { error: "That building or level isn't there anymore." };
 
@@ -51,15 +54,14 @@ export const changeHints = defineCommand<{
   label: (a) =>
     a.dismiss ? "Dismiss hint" : a.restore ? "Bring back hints" : "Change which hints show",
   apply({ settings }, { off, kind, dismiss, restore }) {
-    const { hints = {} } = settings;
-    const kinds = new Set(hints.kindsOff);
-    if (kind?.off) kinds.add(kind.id);
-    else if (kind) kinds.delete(kind.id);
+    const before = (settings.hints ? plain(settings.hints) : {}) as HintSettings;
+    const hints = kind ? wantHint(before, kind.id, !kind.off) : before;
     const gone = new Set(restore ? [] : hints.dismissed);
     if (dismiss) gone.add(dismiss);
     const next = {
       ...((off ?? hints.off) ? { off: true as const } : {}),
-      ...(kinds.size ? { kindsOff: [...kinds] } : {}),
+      ...(hints.kindsOff ? { kindsOff: hints.kindsOff } : {}),
+      ...(hints.kindsOn ? { kindsOn: hints.kindsOn } : {}),
       ...(gone.size ? { dismissed: [...gone] } : {}),
     };
     if (Object.keys(next).length) settings.hints = next;

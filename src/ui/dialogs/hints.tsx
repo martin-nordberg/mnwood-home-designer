@@ -3,7 +3,7 @@
 import { For, Show } from "solid-js";
 import type { Session } from "../../app/session.ts";
 import { changeHints } from "../../commands/structure.ts";
-import { HINT_KINDS } from "../../hints/hint.ts";
+import { HINT_KINDS, hintWanted } from "../../hints/hint.ts";
 
 function HintsForm(props: { session: Session }) {
   const { store } = props.session;
@@ -27,7 +27,7 @@ function HintsForm(props: { session: Session }) {
             <input
               type="checkbox"
               disabled={hints().off}
-              checked={!hints().kindsOff?.includes(id)}
+              checked={hintWanted(hints(), id)}
               onChange={(e) =>
                 store.dispatch(changeHints, { kind: { id, off: !e.currentTarget.checked } })
               }

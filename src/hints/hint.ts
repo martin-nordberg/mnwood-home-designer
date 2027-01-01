@@ -7,12 +7,12 @@ import { type Beside, besideLevel } from "../derive/beside.ts";
 import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { type Thing, thingsIn } from "../derive/roomContents.ts";
 import type { RoomArea, WallGraph } from "../derive/wallGraph.ts";
-import type { Building, Level, RoomId, Variant } from "../model/types.ts";
+import type { Building, HintSettings, Level, RoomId, Variant } from "../model/types.ts";
 
 /** What a hint is about; the same as in a selection. */
 export type HintItem = { building: string; level: string } & (
   | { kind: "level" }
-  | { kind: "room" | "opening" | "wall" | "item" | "stair"; id: string }
+  | { kind: "room" | "opening" | "wall" | "item" | "stair" | "roof" | "platform"; id: string }
 );
 
 /** In the order they're shown, with what they look for. */
@@ -30,8 +30,24 @@ export const HINT_KINDS = {
   suite: "What suites are missing",
   guests: "Guests who have to cross a private room",
   routine: "Daily routines that squeeze, or can't get there",
+  mcmansion: "“McMansion” looks: gables, windows, shutters and columns",
 } as const;
 export type HintKind = keyof typeof HINT_KINDS;
+
+/** Nobody is teased without asking for it [HINT-03]. */
+const OFF_AT_FIRST: readonly string[] = ["mcmansion"] satisfies HintKind[];
+
+export const hintWanted = ({ kindsOn, kindsOff }: HintSettings, kind: string): boolean =>
+  OFF_AT_FIRST.includes(kind) ? !!kindsOn?.includes(kind) : !kindsOff?.includes(kind);
+
+/** The settings with a kind on or off. */
+export function wantHint(hints: HintSettings, kind: string, on: boolean): HintSettings {
+  const key = OFF_AT_FIRST.includes(kind) ? "kindsOn" : "kindsOff";
+  const { [key]: before = [], ...rest } = hints;
+  const others = before.filter((k) => k !== kind);
+  const next = on === (key === "kindsOn") ? [...others, kind] : others;
+  return next.length ? { ...rest, [key]: next } : rest;
+}
 
 export interface Hint {
   kind: HintKind;

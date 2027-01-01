@@ -1,7 +1,7 @@
 /** Shows hints among the problems, a moment after the design changed [HINT-01, HINT-02]. */
 
 import { type Accessor, createEffect, createSignal } from "solid-js";
-import { type Hint, hintId } from "../hints/hint.ts";
+import { type Hint, hintId, hintWanted } from "../hints/hint.ts";
 import { hintsFor } from "../hints/index.ts";
 import type { Design, Variant } from "../model/types.ts";
 import type { Problem } from "./problems.ts";
@@ -20,8 +20,8 @@ const asProblem = (h: Hint): Problem => ({
 
 export function wantedHints(all: readonly Hint[], { hints = {} }: Design["settings"]): Hint[] {
   if (hints.off) return [];
-  const [kinds, gone] = [new Set<string>(hints.kindsOff), new Set(hints.dismissed)];
-  return all.filter((h) => !kinds.has(h.kind) && !gone.has(hintId(h)));
+  const gone = new Set(hints.dismissed);
+  return all.filter((h) => hintWanted(hints, h.kind) && !gone.has(hintId(h)));
 }
 
 export function createHints({

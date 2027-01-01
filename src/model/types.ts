@@ -146,6 +146,8 @@ export interface HintSettings {
   off?: true;
   /** Kinds, and single hints. Those that this version doesn't know are kept. */
   kindsOff?: string[];
+  /** Of those that are off until one asks for them [HINT-03]. */
+  kindsOn?: string[];
   dismissed?: string[];
 }
 

@@ -179,3 +179,25 @@ test("recent files: newest first, without repeats [FILE-03]", async ({ page }) =
   await open();
   await expect(items).toHaveCount(0);
 });
+
+test("the starter house opens here, or beside what's drawn, and offline too [FILE-06]", async ({
+  page,
+  context,
+}) => {
+  const starter = async (p: Page) => {
+    await p.getByRole("menuitem", { name: "File", exact: true }).click();
+    await p.getByRole("menuitem", { name: "New from the starter house" }).click();
+  };
+  const title = (p: Page) => expect(p).toHaveTitle(/^Starter house/);
+  await start(page, "");
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+  await starter(page);
+  await title(page);
+  await expect(page.getByText("Main bedroom").first()).toBeVisible();
+  const [other] = await Promise.all([context.waitForEvent("page"), starter(page)]);
+  await title(other);
+  expect(new URL(other.url()).searchParams.has("template")).toBe(false);
+});

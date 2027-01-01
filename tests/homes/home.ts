@@ -3,6 +3,7 @@
 import { planProblems } from "../../src/app/planProblems.ts";
 import { type RoomChange, updateRoom } from "../../src/commands/roomEdits.ts";
 import { besideLevel } from "../../src/derive/beside.ts";
+import type { Choice } from "../../src/derive/cabinetPlaces.ts";
 import { levelPieces } from "../../src/derive/pieces.ts";
 import { roofPlans } from "../../src/derive/roofs.ts";
 import { walkGrid } from "../../src/flow/grid.ts";
@@ -11,7 +12,7 @@ import { createManifoldKernel } from "../../src/geometry/kernel/manifold.ts";
 import { buildSolid } from "../../src/geometry/solids.ts";
 import { wrapFile } from "../../src/model/factory.ts";
 import { floorHeights } from "../../src/model/levels.ts";
-import type { Building, Level, Variant } from "../../src/model/types.ts";
+import type { Building, FixtureKind, Level, Variant } from "../../src/model/types.ts";
 import { decodeFile, encodeFile } from "../../src/persistence/codec.ts";
 import type { drive } from "../tools/drive.ts";
 
@@ -41,6 +42,20 @@ export function home(d: Drive) {
     clicks(tool: "door" | "window" | "opening", at: XY[]) {
       d.use(tool);
       for (const p of at) d.click(p);
+    },
+    /** A cabinet or what goes in one, by a click, or a run of them by a drag. */
+    cabinet(what: Choice, a: XY, b?: XY) {
+      ui.setDrawing({ cabinet: what });
+      d.use("cabinet");
+      d.hover(a);
+      if (b) d.drag(a, b);
+      else d.click(a);
+    },
+    fixture(kind: FixtureKind, p: XY) {
+      ui.setDrawing({ fixture: kind });
+      d.use("fixture");
+      d.hover(p);
+      d.click(p);
     },
     /** Chooses the room at a point and changes it. */
     room([x, y]: XY, change: RoomChange) {
