@@ -8,20 +8,25 @@ import {
   CABINET_KINDS,
   CAMERA_KINDS,
   CEILING_TREATMENT_KINDS,
+  COLUMN_STYLES,
   DOOR_LOOKS,
   DOOR_STYLES,
   DORMER_TYPES,
   EXTERIOR_ROLES,
+  FENCE_STYLES,
   FIXTURE_KINDS,
   FRONT_FILLS,
   type FrontNode,
   GARAGE_STYLES,
   GRILLES,
+  GROUND_SURFACES,
   INTERIOR_ROLES,
   ITEM_COLORS,
   type MnhdFile,
   OPENING_HEADS,
   OPENING_TYPES,
+  PLANT_KINDS,
+  PLATFORM_KINDS,
   ROOM_USES,
   SASH_TYPES,
   SIDELIGHTS,
@@ -36,7 +41,7 @@ import {
 export const MEDIA_TYPE = "application/vnd.emmenwood.mnhd+json";
 export const EXTENSION = ".mnhd";
 /** Goes up with every change that needs a migration. */
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 
 export const num = v.pipe(v.number(), v.finite());
 const nonNeg = v.pipe(num, v.minValue(0));
@@ -352,6 +357,57 @@ const chimney = v.object({
   finishes: ownFinishes,
 });
 
+const platform = v.object({
+  name: v.string(),
+  kind: v.picklist(PLATFORM_KINDS),
+  level: id,
+  points: v.pipe(v.array(spot), v.minLength(3)),
+  z: num,
+  thickness: positive,
+  railing: v.boolean(),
+  columns: v.nullable(
+    v.object({ style: v.picklist(COLUMN_STYLES), width: positive, spacing: positive }),
+  ),
+  finishes: ownFinishes,
+});
+
+const line = v.pipe(v.array(spot), v.minLength(2));
+const outline = v.pipe(v.array(spot), v.minLength(3));
+const feature = v.variant("type", [
+  v.object({
+    type: v.literal("strip"),
+    name: v.string(),
+    surface: v.picklist(GROUND_SURFACES),
+    width: positive,
+    points: line,
+  }),
+  v.object({
+    type: v.literal("area"),
+    name: v.string(),
+    surface: v.picklist(GROUND_SURFACES),
+    points: outline,
+  }),
+  v.object({
+    type: v.literal("fence"),
+    name: v.string(),
+    style: v.picklist(FENCE_STYLES),
+    height: positive,
+    points: line,
+    closed: v.optional(v.literal(true)),
+  }),
+  v.object({
+    type: v.literal("plant"),
+    name: v.string(),
+    kind: v.picklist(PLANT_KINDS),
+    x: num,
+    y: num,
+    width: positive,
+    height: positive,
+  }),
+  v.object({ type: v.literal("lot"), name: v.string(), points: outline }),
+]);
+const bank = v.union([num, v.literal("slope")]);
+
 /** The order lists every key once. */
 const inOrder = (record: object, order: readonly string[]) =>
   order.length === Object.keys(record).length &&
@@ -363,6 +419,7 @@ const building = v.pipe(
     name: v.string(),
     kind: v.picklist(BUILDING_KINDS),
     place: v.object({ x: num, y: num, angle: num, floorZ: num }),
+    ground: v.optional(v.object({ front: bank, right: bank, back: bank, left: bank })),
     levels: v.record(id, level),
     levelOrder: v.array(id),
     firstFloor: id,
@@ -372,6 +429,7 @@ const building = v.pipe(
     trim: v.optional(trim),
     cabinets: v.optional(cabinetStyle),
     chimneys: v.record(id, chimney),
+    platforms: v.record(id, platform),
   }),
   v.check(
     (b) => inOrder(b.levels, b.levelOrder) && b.firstFloor in b.levels,
@@ -388,8 +446,9 @@ const building = v.pipe(
     (b) =>
       Object.values(b.roofs).every((r) => b.levels[r.level]) &&
       Object.values(b.dormers).every((d) => b.roofs[d.roof]) &&
-      Object.values(b.chimneys).every((c) => b.levels[c.from]),
-    "A roof, a dormer or a chimney refers to something that isn't there.",
+      Object.values(b.chimneys).every((c) => b.levels[c.from]) &&
+      Object.values(b.platforms).every((p) => b.levels[p.level]),
+    "A roof, a dormer, a chimney or a porch refers to something that isn't there.",
   ),
 );
 
@@ -433,6 +492,8 @@ const variant = v.pipe(
     site: v.object({
       north: num,
       latitude: v.pipe(num, v.minValue(-90), v.maxValue(90)),
+      ground: v.optional(num),
+      features: v.record(id, feature),
     }),
     buildings: v.record(id, building),
     buildingOrder: v.array(id),

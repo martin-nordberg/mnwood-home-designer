@@ -41,7 +41,9 @@ export function ToolShapes(props: { shapes: readonly Shape[]; scale: number }) {
                       d={
                         s().icon === "hinge"
                           ? "M-6 -2H6M3 -5L6 -2M-6 3H6M-3 6L-6 3"
-                          : "M-2 -6V6M-5 3L-2 6M3 -6V6M6 -3L3 -6"
+                          : s().icon === "turn"
+                            ? "M5 2A5.5 5.5 0 1 1 4 -4M5 -7.5V-3.5H1"
+                            : "M-2 -6V6M-5 3L-2 6M3 -6V6M6 -3L3 -6"
                       }
                     />
                   </Show>

@@ -21,6 +21,7 @@ import { sideRight } from "../../derive/dimensions.ts";
 import { lookOf } from "../../derive/finishes.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
 import { intoSection, toSite } from "../../derive/section.ts";
+import { siteBox, siteOutlines } from "../../derive/site.ts";
 import { groundOf, sunken } from "../../flow/grid.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
@@ -32,6 +33,7 @@ import { PlanShapes } from "../../plan/PlanDrawing.tsx";
 import { itemPoints, type PlanItem, pickPlan, stairParts } from "../../plan/pick.ts";
 import { canvasPicture, svgPicture } from "../../plan/picture.tsx";
 import { levelPrimitives } from "../../plan/primitives.ts";
+import { pickSite, sitePrims } from "../../plan/sitePlan.ts";
 import { tracingCorners } from "../../plan/tracing.ts";
 import { Figure } from "../../render/figure.ts";
 import { House, type HouseItem, surfaceAt } from "../../render/house.ts";
@@ -58,6 +60,7 @@ import type { ToolPointer } from "../../tools/tool.ts";
 import { type FaceWall, unitOver } from "../../tools/wallItems.ts";
 import { FacadeView, RIM } from "./FacadeView.tsx";
 import { PlanView } from "./PlanView.tsx";
+import { SiteView } from "./SiteView.tsx";
 import { ViewCube } from "./ViewCube.tsx";
 import { WalkMap } from "./WalkMap.tsx";
 import { WallBar } from "./WallBar.tsx";
@@ -232,6 +235,10 @@ export function Viewports() {
     const offViewport = r.onViewport(cut);
     r.planBounds = () => {
       const box = new Box3();
+      if (place().site) {
+        const [x0, y0, x1, y1] = siteBox(place().variant) ?? [0, 0, 480, 360];
+        return box.setFromArray([x0, y0, 0, x1, y1, 0]);
+      }
       const level = place().level;
       for (const s of level ? levelGraph(level).segments : [])
         for (const [x, y] of [s.from, s.to, ...s.polygon]) box.expandByPoint(new Vector3(x, y, 0));
@@ -248,6 +255,12 @@ export function Viewports() {
       const box = new Box3();
       const { level, levelId, buildingId } = place();
       for (const s of selection.items()) {
+        if (s.kind === "building" && place().site) {
+          const b = place().variant.buildings[s.building];
+          for (const [x, y] of b ? siteOutlines(b).flat() : [])
+            box.expandByPoint(new Vector3(x, y, 0));
+          continue;
+        }
         if ((s.kind === "roof" || s.kind === "roofEdge") && s.building === buildingId) {
           const plan = roofsHere(session).roofs.find((r) => r.id === s.id.split("/")[0]);
           for (const e of plan?.edges ?? []) box.expandByPoint(new Vector3(e.a[0], e.a[1], 0));
@@ -286,7 +299,8 @@ export function Viewports() {
       const items = selection.items();
       const inside = (w: HouseItem) =>
         items.some((s) => {
-          if (s.kind === "site") return false;
+          if (s.kind === "site" || !("building" in w)) return false;
+          if (s.kind === "feature") return false;
           if (s.building !== w.building) return false;
           if (s.kind === "building") return true;
           return (
@@ -302,9 +316,10 @@ export function Viewports() {
       if (!vp) return undefined;
       if (vp.kind === "plan") {
         const { level, levelId, buildingId } = place();
-        if (!level || !levelId || !buildingId) return undefined;
         const p = r.worldAt(vp, x, y);
         const { unitsPerPx } = r.frameOf(vp);
+        if (place().site) return pickSite(place().variant, [p.x, p.y], PICK_PX * unitsPerPx);
+        if (!level || !levelId || !buildingId) return undefined;
         const item = pickPlan(
           level,
           [p.x, p.y],
@@ -526,6 +541,8 @@ export function Viewports() {
       return { x: box.left + x, y: box.top + y };
     };
     const choose = (item: SelItem | undefined) => {
+      // On the site, one stays there.
+      if (place().site) return;
       // A stair shows on two levels: stay on the one that's shown.
       const { buildingId, levelId } = place();
       const shown =
@@ -572,7 +589,7 @@ export function Viewports() {
         type: e.pointerType,
         hit: () => {
           const item = pick(x, y);
-          return item && "id" in item ? (item as PlanItem) : undefined;
+          return item && "id" in item && item.kind !== "feature" ? (item as PlanItem) : undefined;
         },
       };
       return out;
@@ -790,8 +807,8 @@ export function Viewports() {
       const pixels = Math.max(2 * width, 2400);
       const { title } = session.store.current().meta;
       const make = async () => {
-        const { level } = place();
-        if (vp.kind !== "plan" || !level) {
+        const { level, site } = place();
+        if (vp.kind !== "plan" || !(level || site)) {
           // Without the highlights.
           house.highlight({ selected: () => false, hovered: () => false }, "#000000");
           const canvas = r.picture(vp, pixels);
@@ -802,15 +819,17 @@ export function Viewports() {
         }
         const { center, unitsPerPx } = r.frameOf(vp);
         const { fullDims: full, dimTextSize } = session.store.current().settings;
-        const prims = levelPrimitives(level, {
-          text: dimTextSize * unitsPerPx,
-          dims: ui.dimensionsVisible(),
-          full,
-          ...stairsHere(session),
-          roofs: roofsHere(session).roofs,
-          chimneys: roofsHere(session).chimneys,
-          ...headroomHere(session),
-        });
+        const prims = level
+          ? levelPrimitives(level, {
+              text: dimTextSize * unitsPerPx,
+              dims: ui.dimensionsVisible(),
+              full,
+              ...stairsHere(session),
+              roofs: roofsHere(session).roofs,
+              chimneys: roofsHere(session).chimneys,
+              ...headroomHere(session),
+            })
+          : sitePrims(place().variant);
         const at = {
           x: width / 2 - center.x / unitsPerPx,
           y: height / 2 + center.y / unitsPerPx,
@@ -948,9 +967,11 @@ export function Viewports() {
   /** The point under the pointer on the current level's floor, in the building's coordinates. */
   const cursorAt = (r: Renderer, x: number, y: number): [number, number] | undefined => {
     const vp = r.viewportAt(x, y);
-    const { building, levelId } = place();
-    if (!vp || !building || !levelId) return undefined;
+    const { building, levelId, site } = place();
+    if (!vp) return undefined;
     const p = r.worldAt(vp, x, y);
+    if (site && vp.kind === "plan") return [p.x, p.y];
+    if (!building || !levelId) return undefined;
     if (vp.kind === "plan") return [p.x, p.y];
     const d = r.rayDir(vp, x, y);
     if (Math.abs(d.z) < 0.05) return undefined; // an elevation: edge-on to the floor
@@ -1144,7 +1165,11 @@ export function Viewports() {
   };
 
   const label = (kind: ViewKind) =>
-    kind === "plan" ? (place().level?.name ?? "Plan") : VIEW_LABELS[kind];
+    kind === "plan"
+      ? place().site
+        ? "Site plan"
+        : (place().level?.name ?? "Plan")
+      : VIEW_LABELS[kind];
 
   return (
     <div
@@ -1171,7 +1196,11 @@ export function Viewports() {
             data-view={v().kind}
           >
             <Show when={v().kind === "plan" && projections()[v().id]}>
-              {(proj) => <PlanView proj={proj()} />}
+              {(proj) => (
+                <Show when={place().site} fallback={<PlanView proj={proj()} />}>
+                  <SiteView proj={proj()} />
+                </Show>
+              )}
             </Show>
             <Show when={faceOf(v().kind)}>
               {(view) => (

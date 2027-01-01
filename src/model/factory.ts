@@ -47,6 +47,7 @@ export function newBuilding(name: string, kind: BuildingKind, ids: Ids = newId):
     roofs: {},
     dormers: {},
     chimneys: {},
+    platforms: {},
   };
 }
 
@@ -61,7 +62,7 @@ export function newVariant(name: string, ids: Ids = newId): Variant {
   const house = ids();
   return {
     name,
-    site: { north: 0, latitude: 42 },
+    site: { north: 0, latitude: 42, features: {} },
     buildings: { [house]: newBuilding("House", "house", ids) },
     buildingOrder: [house],
     schemes: { interior: oneScheme(), exterior: oneScheme() },

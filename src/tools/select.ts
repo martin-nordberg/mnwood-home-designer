@@ -59,6 +59,7 @@ import {
   stairsHere,
   visibleDims,
 } from "./shared.ts";
+import { siteSelect } from "./siteSelect.ts";
 import { buildingHere, moveStair, turnStair } from "./stairs.ts";
 import type { Shape, Tool, ToolPointer } from "./tool.ts";
 
@@ -206,7 +207,8 @@ export function selectTool(session: Session): Tool {
     sliding = undefined;
     pressed = undefined;
   };
-  return {
+  const site = siteSelect(session);
+  const inside: Tool = {
     id: "select",
     prompt: () =>
       dragging()
@@ -325,7 +327,8 @@ export function selectTool(session: Session): Tool {
       const c = chosen();
       const flips = handles()[pressed?.handle ?? -1]?.icon;
       if (drag || sliding) store.commit();
-      else if (click && c && flips && flips !== "size") flip(session, c.at, c.id, flips);
+      else if (click && c && (flips === "hinge" || flips === "swing"))
+        flip(session, c.at, c.id, flips);
       else if (click) {
         const [h, hit] = [here(session), p.hit()];
         const t = h?.level.tracing;
@@ -452,6 +455,24 @@ export function selectTool(session: Session): Tool {
       }
       return out;
     },
+  };
+  /** On the site plan, another set of things can be selected. */
+  const now = () => (session.place().site ? site : inside);
+  return {
+    id: "select",
+    highlights: true,
+    prompt: () => now().prompt(),
+    onDown: (p) => now().onDown?.(p),
+    onDrag: (p) => now().onDrag?.(p),
+    onUp: (p, click) => now().onUp?.(p, click),
+    onKey: (e) => now().onKey?.(e) ?? false,
+    onCancel() {
+      inside.onCancel?.();
+      site.onCancel?.();
+    },
+    entry: () => now().entry?.(),
+    onEntry: (v) => now().onEntry?.(v),
+    shapes: () => now().shapes?.() ?? [],
   };
 
   /** How far the wall goes: in line with another wall's end or face, or on the step. */

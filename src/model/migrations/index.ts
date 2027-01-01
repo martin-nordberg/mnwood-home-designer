@@ -49,6 +49,16 @@ export const migrations: Record<number, MigrationStep> = {
     }));
     return { ...file, design: { ...design, variants, colors: {} } };
   },
+  // What's outdoors, and porches.
+  4: (file) => {
+    const design = object(file.design);
+    const variants = mapValues(design.variants, (variant) => ({
+      ...variant,
+      site: { ...object(variant.site), features: {} },
+      buildings: mapValues(variant.buildings, (b) => ({ ...b, platforms: {} })),
+    }));
+    return { ...file, design: { ...design, variants } };
+  },
 };
 
 export type MigrationResult =

@@ -50,6 +50,7 @@ export const MENUS: MenuDef[] = [
     label: "View",
     items: [
       "view.plan",
+      "view.site",
       "view.front",
       "view.back",
       "view.left",
@@ -127,6 +128,7 @@ export const MENUS: MenuDef[] = [
       "building.garage",
       "building.workshop",
       "building.shed",
+      "building.duplicate",
     ],
   },
   {

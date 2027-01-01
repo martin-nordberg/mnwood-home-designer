@@ -41,6 +41,7 @@ export function PlanShapes(props: { prims: readonly Prim[] }) {
 export function PlanDrawing(props: {
   prims: readonly Prim[];
   place: PlanPlace;
+  label?: string;
   /** Drawn first, under everything. */
   under?: JSX.Element;
   /** CSS pixels. */
@@ -49,7 +50,7 @@ export function PlanDrawing(props: {
   children?: JSX.Element;
 }) {
   return (
-    <svg class="plan" role="img" aria-label="Floor plan">
+    <svg class="plan" role="img" aria-label={props.label ?? "Floor plan"}>
       <g
         transform={`translate(${props.place.x} ${props.place.y}) scale(${props.place.scale})`}
         font-size={String((props.textSize ?? TEXT_PX) / props.place.scale)}

@@ -6,6 +6,7 @@ import type { SelItem } from "../../app/selection.ts";
 import { type Session, SessionContext } from "../../app/session.ts";
 import { setCabinetStyle } from "../../commands/cabinets.ts";
 import {
+  placeBuilding,
   setMeta,
   setSettings,
   setSite,
@@ -25,6 +26,7 @@ import {
   type Level,
   type LevelId,
 } from "../../model/types.ts";
+import { turnedPlace } from "../../tools/siteSelect.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { CabinetStyleFields } from "./CabinetStyleFields.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
@@ -234,6 +236,22 @@ function BuildingProperties(props: { id: BuildingId }) {
               value={building().kind}
               options={BUILDING_KINDS.map((value) => ({ value, label: BUILDING_NAMES[value] }))}
               onChange={(kind) => edit.run(updateBuilding, { id: props.id, kind })}
+            />
+          </Row>
+          <Row label="Turned" hint="On the site, in degrees counter-clockwise">
+            <NumberField
+              label="Turned by"
+              value={Math.round(building().place.angle * 100) / 100}
+              min={-180}
+              max={180}
+              unit="°"
+              onCommit={(angle) =>
+                edit.run(placeBuilding, {
+                  id: props.id,
+                  place: turnedPlace(building(), angle),
+                  label: `Turn ${building().name}`,
+                })
+              }
             />
           </Row>
           <Row label="Levels">

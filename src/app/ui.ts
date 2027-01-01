@@ -159,6 +159,13 @@ export interface Notice {
   level: "info" | "error";
 }
 
+export interface Chosen {
+  building?: BuildingId;
+  level?: LevelId;
+  /** The site, instead of a building. */
+  site?: true;
+}
+
 export type Underlay = "none" | "below" | "above";
 
 export interface UiState {
@@ -167,8 +174,10 @@ export interface UiState {
   drawing: Accessor<Drawing>;
   setDrawing(change: Partial<Drawing>): void;
   /** The building and level last chosen. `Session.place` settles on ones that exist [UI-04]. */
-  chosen: Accessor<{ building?: BuildingId; level?: LevelId }>;
+  chosen: Accessor<Chosen>;
   choose(building: BuildingId, level?: LevelId): void;
+  /** The plan shows the whole site [SITE-03]. */
+  chooseSite(): void;
   dimensionsVisible: Accessor<boolean>;
   /** In 3-D. */
   roofsShown: Accessor<boolean>;
@@ -267,7 +276,7 @@ export function createUiState(): UiState {
     roofPart: "roof",
   });
   const [unit, setUnit] = createSignal<UnitId | undefined>(undefined);
-  const [chosen, setChosen] = createSignal<{ building?: BuildingId; level?: LevelId }>({});
+  const [chosen, setChosen] = createSignal<Chosen>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);
   const [roofsShown, setRoofsShown] = createSignal(true);
   const [dollhouse, setDollhouse] = createSignal({ above: false, walls: false });
@@ -317,6 +326,7 @@ export function createUiState(): UiState {
     setDrawing: (change) => setDrawing((d) => ({ ...d, ...change })),
     chosen,
     choose: (building, level) => setChosen(() => ({ building, level })),
+    chooseSite: () => setChosen(() => ({ site: true })),
     dimensionsVisible,
     setDimensionsVisible: (v) => setDimensionsVisible(v),
     lightTheme,

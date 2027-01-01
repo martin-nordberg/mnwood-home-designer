@@ -17,6 +17,7 @@ import {
   addBuilding,
   deleteBuilding,
   deleteLevel,
+  duplicateBuilding,
   setSettings,
   updateBuilding,
   updateLevel,
@@ -34,7 +35,8 @@ import type { Building, BuildingKind } from "../model/types.ts";
 import { figureSpot } from "./figure.ts";
 import { chooseImage } from "./images.ts";
 import { selKey } from "./selection.ts";
-import type { Session } from "./session.ts";
+import type { Place, Session } from "./session.ts";
+import { goToSite, ON_SITE } from "./site.ts";
 import { insertTracing } from "./tracing.ts";
 import type { ToolId, ViewName } from "./ui.ts";
 import { showWall, suggestWall } from "./wallView.ts";
@@ -144,6 +146,12 @@ const DEFS: Def[] = [
   { id: "edit.preferences", label: "Preferences…" },
   ...VIEWS.map(([view, label, shortcut]) => ({ id: `view.${view}`, label, shortcut })),
   {
+    id: "view.site",
+    label: "Site plan",
+    shortcut: "Shift+Y",
+    hint: "All buildings from above, to move and turn them, and what's around them",
+  },
+  {
     id: "view.wall",
     label: "Wall from inside",
     shortcut: "Shift+W",
@@ -246,6 +254,7 @@ const DEFS: Def[] = [
   { id: "view.underlay.below", label: "Level below, faintly" },
   { id: "view.underlay.above", label: "Level above, faintly" },
   ...NEW_BUILDINGS.map(([kind, label]) => ({ id: `building.${kind}`, label })),
+  { id: "building.duplicate", label: "Duplicate building", hint: "A full copy, beside the others" },
   { id: "variant.add", label: "New empty variant" },
   { id: "variant.duplicate", label: "Duplicate variant", hint: "Try a change on a full copy" },
   { id: "variant.rename", label: "Rename variant…" },
@@ -371,6 +380,8 @@ export function createActions(session: Session): ActionRegistry {
 
 function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   const { store, prefs, ui, selection, place, dialogs } = session;
+  /** Where one was before going to the site. */
+  let lastPlace: Partial<Place> = {};
   const report = (r: { ok: boolean; error?: string }) => {
     if (r.error) ui.notify(r.error, "error");
     return r.ok;
@@ -569,6 +580,19 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   });
   for (const [view] of VIEWS)
     bind(`view.${view}`, { run: () => ui.viewRequests.emit({ kind: "view", view }) });
+  bind("view.site", {
+    run: () => {
+      if (place().site) {
+        const id = lastPlace.buildingId ?? place().variant.buildingOrder[0];
+        return id && ui.choose(id, lastPlace.levelId);
+      }
+      lastPlace = place();
+      goToSite(session);
+      if (ui.activeView()?.kind !== "plan" && prefs.current().layout.viewports === "single")
+        ui.viewRequests.emit({ kind: "view", view: "plan" });
+    },
+    checked: () => !!place().site,
+  });
   bind("view.wall", {
     run: () => showWall(session, suggestWall(session)),
     enabled: () => !!place().level,
@@ -789,6 +813,22 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
       },
     });
 
+  bind("building.duplicate", {
+    run: () => {
+      const s = selection.one();
+      const from = s?.kind === "building" ? s.building : place().buildingId;
+      const old = from && place().variant.buildings[from];
+      if (!old) return;
+      const id = newId();
+      const names = Object.values(place().variant.buildings).map((b) => b.name);
+      const name = freeName(`${old.name} copy`, names);
+      if (!report(store.dispatch(duplicateBuilding, { from, id, name }))) return;
+      goToSite(session);
+      selection.set([{ kind: "building", building: id }]);
+    },
+    enabled: () => selection.one()?.kind === "building" || !!place().building,
+  });
+
   // Variants.
   const variantNames = () => Object.values(store.current().variants).map((v) => v.name);
   bind("variant.add", {
@@ -837,7 +877,8 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
           if (ui.activeView()?.kind === "plan") ui.viewRequests.emit({ kind: "view", view: "iso" });
       },
       checked: () => ui.tool() === tool,
-      enabled: () => tool === "select" || !!place().level,
+      enabled: () =>
+        tool === "select" || !!place().level || (!!place().site && ON_SITE.includes(tool)),
     });
   }
 }

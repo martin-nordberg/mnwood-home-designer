@@ -48,7 +48,9 @@ export function createClipboard(session: Session): Clipboard {
   const chosen = () => {
     const items = selection
       .items()
-      .flatMap((s: SelItem) => (s.kind in KINDS ? [s as Extract<SelItem, { id: string }>] : []));
+      .flatMap((s: SelItem) =>
+        s.kind in KINDS ? [s as Extract<SelItem, { kind: keyof typeof KINDS }>] : [],
+      );
     const [first] = items;
     if (!first) return undefined;
     // The clipboard holds things from one level.

@@ -2,6 +2,10 @@
 
 import { For, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
+import { goToSite } from "../../app/site.ts";
+
+/** In the list of buildings. Theirs are longer. */
+const SITE = "site";
 
 function Pick(props: {
   label: string;
@@ -31,7 +35,8 @@ function Pick(props: {
 }
 
 export function PlaceBar() {
-  const { store, ui, place } = useContext(SessionContext);
+  const session = useContext(SessionContext);
+  const { store, ui, place } = session;
   const named = <T extends { name: string }>(order: string[], items: Record<string, T>) =>
     order.map((id) => ({ id, name: items[id]?.name ?? "" }));
   const levels = () => {
@@ -50,10 +55,13 @@ export function PlaceBar() {
       />
       <Pick
         label="Building"
-        hint="The building you're drawing"
-        value={place().buildingId}
-        options={named(place().variant.buildingOrder, place().variant.buildings)}
-        onPick={(id) => ui.choose(id)}
+        hint="The building you're drawing, or the site with all of them"
+        value={place().site ? SITE : place().buildingId}
+        options={[
+          ...named(place().variant.buildingOrder, place().variant.buildings),
+          { id: SITE, name: "Site plan" },
+        ]}
+        onPick={(id) => (id === SITE ? goToSite(session) : ui.choose(id))}
       />
       <Pick
         label="Level"

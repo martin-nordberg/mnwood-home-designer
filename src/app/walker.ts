@@ -14,7 +14,7 @@ import { heightAt, type Sheet, walkGrid } from "../flow/grid.ts";
 import { findRoute, type Route, type Spot, spotNear, standBeyond, walk } from "../flow/route.ts";
 import { floorHeights } from "../model/levels.ts";
 import type { BuildingId, Level, LevelId, OpeningId, Variant } from "../model/types.ts";
-import type { Session } from "./session.ts";
+import { placeIn, type Session } from "./session.ts";
 
 /** 5′ 6″. */
 export const EYE = 66;
@@ -151,7 +151,13 @@ export function createWalker(session: Session): Walker {
 
   /** Just inside the front door, or in the middle of the largest room. */
   const entrance = (): { p: P2; z: number; yaw: number } | undefined => {
-    const { building: b, buildingId, level, levelId } = place();
+    const now = place();
+    const {
+      building: b,
+      buildingId,
+      level,
+      levelId,
+    } = now.building ? now : placeIn(session.store.current(), now.variantId, {});
     if (!b || !level || !buildingId || !levelId) return undefined;
     const z = b.place.floorZ + (floorHeights(b).get(levelId) ?? 0);
     const turn = (b.place.angle * Math.PI) / 180;

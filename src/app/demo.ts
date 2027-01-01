@@ -162,6 +162,7 @@ export function demoHouse(): Design {
     roofs: { main: gabled("second", 20, 14, ["w2", "w4"]) },
     dormers: {},
     chimneys: {},
+    platforms: {},
   };
   const garage: Building = {
     name: "Garage",
@@ -180,6 +181,7 @@ export function demoHouse(): Design {
     roofs: { main: gabled("first", 12, 11, ["w1", "w3"]) },
     dormers: {},
     chimneys: {},
+    platforms: {},
   };
   variant.buildings = { [id]: house, garage };
   variant.buildingOrder = [id, "garage"];

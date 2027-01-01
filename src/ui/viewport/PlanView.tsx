@@ -29,6 +29,21 @@ export function planPlace(proj: Projection): PlanPlace {
   return { ...project(proj, 0, 0, 0), scale: 1 / proj.unitsPerPx };
 }
 
+/** One-foot squares behind a plan when there's room for them, and always ten-foot ones. */
+export function planGrid({ x, y, scale }: PlanPlace) {
+  const steps = scale * 12 >= 9 ? [120, 12] : [120];
+  const line = (to: string, k: number) =>
+    `linear-gradient(to ${to}, var(--plan-grid${k ? "-fine" : ""}) 1px, transparent 1px)`;
+  return {
+    "background-image": steps.flatMap((_, k) => [line("right", k), line("bottom", k)]).join(", "),
+    "background-size": steps
+      .flatMap((s) => [`${s * scale}px ${s * scale}px`])
+      .flatMap((s) => [s, s])
+      .join(", "),
+    "background-position": `${x}px ${y}px`,
+  };
+}
+
 export function PlanView(props: { proj: Projection }) {
   const session = useContext(SessionContext);
   const { store, place, selection, ui, prefs, tools } = session;
@@ -114,21 +129,6 @@ export function PlanView(props: { proj: Projection }) {
       textSize() / at().scale,
     );
   };
-  const grid = () => {
-    const { x, y, scale } = at();
-    // One-foot squares when there's room for them, and always ten-foot ones.
-    const steps = scale * 12 >= 9 ? [120, 12] : [120];
-    const line = (to: string, k: number) =>
-      `linear-gradient(to ${to}, var(--plan-grid${k ? "-fine" : ""}) 1px, transparent 1px)`;
-    return {
-      "background-image": steps.flatMap((_, k) => [line("right", k), line("bottom", k)]).join(", "),
-      "background-size": steps
-        .flatMap((s) => [`${s * scale}px ${s * scale}px`])
-        .flatMap((s) => [s, s])
-        .join(", "),
-      "background-position": `${x}px ${y}px`,
-    };
-  };
   /** The section's line, with arrows the way you look [VIEW-09]. */
   const section = () => {
     const { line, on } = ui.section();
@@ -200,7 +200,7 @@ export function PlanView(props: { proj: Projection }) {
         "plan-view",
         { [style()]: style() !== "theme", measuring: measuring(), traced: !!tracing() },
       ]}
-      style={grid()}
+      style={planGrid(at())}
     >
       <PlanDrawing
         prims={prims()}

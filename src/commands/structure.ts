@@ -1,6 +1,7 @@
 /** The design's own settings, its site, buildings and levels [SITE-01, LEVEL-01, LEVEL-03]. */
 
-import type { Draft } from "immer";
+import { current, type Draft, original } from "immer";
+import { boxOf, hasWalls, siteBox, siteOutlines } from "../derive/site.ts";
 import { newBuilding } from "../model/factory.ts";
 import type {
   Building,
@@ -10,6 +11,7 @@ import type {
   DesignSettings,
   LevelId,
   Site,
+  Variant,
 } from "../model/types.ts";
 import { activeVariant, type CommandCtx, defineCommand } from "./command.ts";
 import { removeRoof } from "./roofs.ts";
@@ -71,12 +73,51 @@ export const setSite = defineCommand<Partial<Site>>({
   },
 });
 
+/** Moves or turns a building on the site [SITE-03]. */
+export const placeBuilding = defineCommand<{
+  id: BuildingId;
+  place: Partial<Building["place"]>;
+  label?: string;
+}>({
+  id: "building.place",
+  label: (a) => a.label ?? "Move building",
+  apply(draft, { id, place }, ctx) {
+    const b = building(draft, id, ctx);
+    if (!b) return GONE;
+    Object.assign(b.place, place);
+  },
+});
+
+/** A full copy, 10 ft to the right of everything. */
+export const duplicateBuilding = defineCommand<{ from: BuildingId; id: BuildingId; name: string }>({
+  id: "building.duplicate",
+  label: (a) => `Add ${a.name}`,
+  apply(draft, { from, id, name }, ctx) {
+    const v = activeVariant(draft, ctx);
+    const b = v.buildings[from];
+    if (!b) return GONE;
+    const copy = structuredClone(current(b)) as Building;
+    const own = boxOf(siteOutlines(copy).flat());
+    const all = siteBox(original(v) as Variant);
+    if (own && all) copy.place.x += all[2] + 120 - own[0];
+    v.buildings[id] = { ...copy, name };
+    v.buildingOrder.push(id);
+  },
+});
+
 export const addBuilding = defineCommand<{ id: BuildingId; name: string; kind: BuildingKind }>({
   id: "building.add",
   label: (a) => `Add ${a.name}`,
   apply(draft, { id, name, kind }, ctx) {
     const v = activeVariant(draft, ctx);
-    v.buildings[id] = newBuilding(name, kind, ctx.newId);
+    const b = newBuilding(name, kind, ctx.newId);
+    // Beside what's there, at the same height.
+    const was = original(v) as Variant;
+    const first = was.buildings[was.buildingOrder[0] as BuildingId];
+    const box = first && hasWalls(first) ? siteBox(was) : undefined;
+    if (box && first)
+      b.place = { x: box[2] + 240, y: box[1], angle: 0, floorZ: first.place.floorZ };
+    v.buildings[id] = b;
     v.buildingOrder.push(id);
   },
 });

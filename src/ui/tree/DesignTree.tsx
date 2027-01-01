@@ -9,6 +9,7 @@ import { createEffect, createSignal, For, Show, untrack, useContext } from "soli
 import { renameItem } from "../../app/actions.ts";
 import { type SelItem, selKey } from "../../app/selection.ts";
 import { SessionContext } from "../../app/session.ts";
+import { goToSite } from "../../app/site.ts";
 import { openingKind } from "../../data/openings.ts";
 import type { BuildingId, Item, LevelId } from "../../model/types.ts";
 import { Icon } from "../icons.tsx";
@@ -21,7 +22,7 @@ export function DesignTree() {
     <div class="parts-tree">
       <div class="tree-head">Design</div>
       <ul class="tree">
-        <Row item={{ kind: "site" }} name="Site" />
+        <Row item={{ kind: "site" }} name="Site" current={!!place().site} />
         <For each={place().variant.buildingOrder}>{(id) => <BuildingRow id={id} />}</For>
       </ul>
     </div>
@@ -314,6 +315,7 @@ function Row(props: {
   );
   const choose = () => {
     const s = props.item;
+    if (s.kind === "site" || s.kind === "feature") goToSite(session);
     if (s.kind === "building") ui.choose(s.building);
     if ("level" in s) ui.choose(s.building, s.level);
   };

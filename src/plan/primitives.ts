@@ -57,6 +57,8 @@ export type PlanLayer = (typeof PLAN_LAYERS)[number];
 
 export type PlanStyle =
   | "floor"
+  /** A whole building, from above. */
+  | "building"
   | "wall"
   | "interior"
   /** Something lower than a wall, or see-through: only its outline. */

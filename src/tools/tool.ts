@@ -41,7 +41,7 @@ export type Shape =
   /** Something to drag or click: `offset` is on screen, in px along the plan's axes. */
   | { kind: "handle"; at: P2; offset: P2; icon: HandleIcon };
 
-export type HandleIcon = "size" | "hinge" | "swing";
+export type HandleIcon = "size" | "hinge" | "swing" | "turn";
 
 export interface Tool {
   readonly id: ToolId;

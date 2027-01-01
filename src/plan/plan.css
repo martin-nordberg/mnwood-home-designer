@@ -100,6 +100,37 @@
   stroke-width: 0.8px;
 }
 
+.plan .plan-building {
+  fill: var(--plan-floor);
+  stroke: var(--plan-wall);
+  stroke-width: 2px;
+}
+
+.north-arrow {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 60px;
+  height: 60px;
+  pointer-events: none;
+}
+
+.north-arrow circle {
+  fill: none;
+  stroke: var(--plan-line);
+}
+
+.north-arrow path {
+  fill: var(--plan-wall);
+}
+
+.north-arrow text {
+  fill: var(--plan-text);
+  font-size: 11px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
 .plan .plan-clear {
   fill: var(--plan-floor);
 }

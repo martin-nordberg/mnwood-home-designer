@@ -27,6 +27,8 @@ export type ViewId = Id;
 export type ColorId = Id;
 export type SchemeId = Id;
 export type SuiteId = Id;
+export type FeatureId = Id;
+export type PlatformId = Id;
 
 export interface MnhdFile {
   format: "mnhd";
@@ -215,6 +217,64 @@ export interface Site {
   /** The direction of north, counter-clockwise from +Y. */
   north: number;
   latitude: number;
+  /** The height of the ground. Otherwise it follows from the first building [SITE-08]. */
+  ground?: number;
+  /** What's outdoors, from the bottom up [SITE-04 to SITE-06]. */
+  features: Record<FeatureId, SiteFeature>;
+}
+
+export interface Spot {
+  x: number;
+  y: number;
+}
+
+export const GROUND_SURFACES = [
+  "asphalt",
+  "concrete",
+  "gravel",
+  "brick",
+  "stone",
+  "lawn",
+  "bed",
+  "mulch",
+] as const;
+export type GroundSurface = (typeof GROUND_SURFACES)[number];
+export const FENCE_STYLES = ["picket", "privacy", "rail", "iron", "stone", "hedge"] as const;
+export type FenceStyle = (typeof FENCE_STYLES)[number];
+export const PLANT_KINDS = ["tree", "columnar", "evergreen", "shrub"] as const;
+export type PlantKind = (typeof PLANT_KINDS)[number];
+
+/** Something outdoors, in the site's coordinates. */
+export type SiteFeature = { name: string } & (
+  | { type: "strip"; surface: GroundSurface; width: number; points: Spot[] }
+  | { type: "area"; surface: GroundSurface; points: Spot[] }
+  | { type: "fence"; style: FenceStyle; height: number; points: Spot[]; closed?: true }
+  | { type: "plant"; kind: PlantKind; x: number; y: number; width: number; height: number }
+  /** The edge of the property. */
+  | { type: "lot"; points: Spot[] }
+);
+
+export const GROUND_SIDES = ["front", "right", "back", "left"] as const;
+export type GroundSide = (typeof GROUND_SIDES)[number];
+
+export const PLATFORM_KINDS = ["porch", "deck", "balcony"] as const;
+export type PlatformKind = (typeof PLATFORM_KINDS)[number];
+export const COLUMN_STYLES = ["post", "square", "round", "craftsman"] as const;
+export type ColumnStyle = (typeof COLUMN_STYLES)[number];
+
+/** A floor outdoors, with what stands on its edge [SITE-07]. */
+export interface Platform {
+  name: string;
+  kind: PlatformKind;
+  level: LevelId;
+  points: Spot[];
+  /** Over the level's floor. */
+  z: number;
+  thickness: number;
+  railing: boolean;
+  /** Up to its roof, or to the railing where there's none. */
+  columns: { style: ColumnStyle; width: number; spacing: number } | null;
+  finishes?: Record<string, Finish>;
 }
 
 export const BUILDING_KINDS = ["house", "garage", "workshop", "shed", "other"] as const;
@@ -261,6 +321,11 @@ export interface Building {
   kind: BuildingKind;
   /** On the site [SITE-01]. Everything inside the building uses its own coordinates. */
   place: { x: number; y: number; angle: number; floorZ: number };
+  /**
+   * The ground along each side, over the site's, or "slope" between its neighbors. Level all
+   * around if it's left out [SITE-08].
+   */
+  ground?: Record<GroundSide, number | "slope">;
   levels: Record<LevelId, Level>;
   /** From the bottom up. */
   levelOrder: LevelId[];
@@ -270,6 +335,7 @@ export interface Building {
   roofs: Record<RoofId, Roof>;
   dormers: Record<DormerId, Dormer>;
   chimneys: Record<ChimneyId, Chimney>;
+  platforms: Record<PlatformId, Platform>;
   /** What differs from the usual trim [TRIM-01]. */
   trim?: TrimSet;
   /** The style of the cabinets [FIX-02]. */

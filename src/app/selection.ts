@@ -11,6 +11,7 @@ import type {
   ChimneyId,
   DimId,
   DormerId,
+  FeatureId,
   ItemId,
   LevelId,
   NoteId,
@@ -24,6 +25,7 @@ import type {
 
 export type SelItem =
   | { kind: "site" }
+  | { kind: "feature"; id: FeatureId }
   | { kind: "building"; building: BuildingId }
   | { kind: "level"; building: BuildingId; level: LevelId }
   | { kind: "room"; building: BuildingId; level: LevelId; id: RoomId }
@@ -51,6 +53,7 @@ export const selKey = (s: SelItem): string =>
 
 function exists(v: Variant, s: SelItem): boolean {
   if (s.kind === "site") return true;
+  if (s.kind === "feature") return !!v.site.features[s.id];
   const building = v.buildings[s.building];
   if (s.kind === "building") return !!building;
   const level = building?.levels[s.level];

@@ -31,13 +31,15 @@ import { planProblems } from "./planProblems.ts";
 import type { PrefsStore } from "./prefs.ts";
 import { createProblems, type Problems } from "./problems.ts";
 import { createSelection, type Selection } from "./selection.ts";
-import { createUiState, type UiState } from "./ui.ts";
+import { type Chosen, createUiState, type UiState } from "./ui.ts";
 import { createWalker, type Walker } from "./walker.ts";
 
 /** What's being edited. A variant can be without buildings. */
 export interface Place {
   variantId: VariantId;
   variant: Variant;
+  /** The whole site, and no building. */
+  site?: true;
   buildingId?: BuildingId;
   building?: Building;
   levelId?: LevelId;
@@ -67,12 +69,9 @@ export interface Session {
 }
 
 /** The chosen building and level, or the nearest thing that exists. */
-export function placeIn(
-  design: Design,
-  variantId: VariantId,
-  chosen: { building?: BuildingId; level?: LevelId },
-): Place {
+export function placeIn(design: Design, variantId: VariantId, chosen: Chosen): Place {
   const variant = design.variants[variantId] as Variant;
+  if (chosen.site) return { variantId, variant, site: true };
   const buildingId =
     chosen.building && variant.buildings[chosen.building]
       ? chosen.building

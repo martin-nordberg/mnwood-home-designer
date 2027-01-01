@@ -501,6 +501,7 @@ Each kind has a data entry with its usual size (`data/fixtures.ts`) and a small 
 ### 9.8 Buildings, decks and porches
 
 - Every building goes through the same evaluation, so an outbuilding can do whatever the house can [SITE-01, SITE-02].
+- The **site plan** (**Shift Y**, or the list of buildings) is the plan view with the site's own coordinates and no level. Buildings are dragged, and turned about their middles; the gaps to the nearest ones show, and sides line up. A second click goes inside. The tree and properties work as usual (`tools/siteSelect.ts`, `plan/sitePlan.ts`) [SITE-03].
 - A **platform** (deck, porch or balcony) is an outline at a height, attached to a level. It gets a surface, a rim, posts down to the ground, and railings on edges that aren't against a wall or steps. A roofed porch adds an ordinary `Roof` that follows the platform's outline, with columns in place of posts [SITE-07].
 
 ---
