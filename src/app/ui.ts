@@ -9,6 +9,7 @@ import type { PaintTarget } from "../commands/finishes.ts";
 import type { GardenChoice } from "../data/garden.ts";
 import type { Choice } from "../derive/cabinetPlaces.ts";
 import type { SchemeTrial } from "../derive/finishes.ts";
+import { SUN_START, type SunTime } from "../derive/sun.ts";
 import type { WallRef } from "../derive/wallViews.ts";
 import type { RoofStyle } from "../geometry/roofs/roof.ts";
 import type {
@@ -22,6 +23,7 @@ import type {
   SectionLine,
   StairShape,
   UnitId,
+  ViewLook,
   WallKind,
   WindowType,
 } from "../model/types.ts";
@@ -100,6 +102,8 @@ export type ViewRequest =
   | { kind: "wall" }
   /** Save the active view as a picture [OUT-02]. */
   | { kind: "picture" }
+  /** Looks at the house from outdoors [VIEW-07]. */
+  | { kind: "outside"; from: "eye" | "bird" }
   | { kind: "perspective"; on: boolean }
   /** The active perspective view's distance, a step closer or farther. */
   | { kind: "distance"; step: -1 | 1 }
@@ -198,6 +202,12 @@ export interface UiState {
    * that face you. */
   dollhouse: Accessor<{ above: boolean; walls: boolean }>;
   setDollhouse(change: Partial<{ above: boolean; walls: boolean }>): void;
+  /** How 3-D views and elevations are drawn [VIEW-08]. */
+  look: Accessor<ViewLook>;
+  setLook(look: ViewLook): void;
+  /** When the sun of the shaded look shines [VIEW-10]. */
+  sun: Accessor<SunTime>;
+  setSun(sun: SunTime): void;
   /** Elevations show only the chosen building [VIEW-02]. */
   oneBuilding: Accessor<boolean>;
   setOneBuilding(v: boolean): void;
@@ -298,6 +308,8 @@ export function createUiState(): UiState {
   const [roofsShown, setRoofsShown] = createSignal(true);
   const [dollhouse, setDollhouse] = createSignal({ above: false, walls: false });
   const [oneBuilding, setOneBuilding] = createSignal(false);
+  const [look, setLook] = createSignal<ViewLook>("clean");
+  const [sun, setSun] = createSignal<SunTime>(SUN_START);
   const [figure, setFigure] = createSignal<readonly [number, number, number] | undefined>(
     undefined,
   );
@@ -331,6 +343,10 @@ export function createUiState(): UiState {
     dollhouse,
     setDollhouse: (c) => setDollhouse((d) => ({ ...d, ...c })),
     oneBuilding,
+    look,
+    setLook: (l) => setLook(l),
+    sun,
+    setSun: (s) => setSun(() => s),
     setOneBuilding: (v) => setOneBuilding(v),
     figure,
     setFigure: (at) => setFigure(() => at),

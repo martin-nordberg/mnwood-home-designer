@@ -19,6 +19,7 @@ import {
 } from "three";
 import { PATTERN_IDS, PATTERNS } from "../data/materials.ts";
 import type { Skin } from "../derive/finishes.ts";
+import { type DaylightUniforms, skyGlsl } from "./daylight.ts";
 
 const WIDTH = 64;
 /** Surfaces a piece can have. Each takes two entries: its color and mark, and its pattern's. */
@@ -93,7 +94,7 @@ export class SlotTable {
   }
 }
 
-export interface SurfaceUniforms {
+export interface SurfaceUniforms extends DaylightUniforms {
   table: IUniform<DataTexture>;
   accent: IUniform<Color>;
   slotBase: IUniform<number>;
@@ -141,6 +142,26 @@ const fragmentShader = /* glsl */ `
     uniform vec4 section;
   #endif
   #define gl_FragColor color
+  #ifdef SHADED
+    ${skyGlsl}
+    uniform vec3 skyColor, groundColor;
+    uniform highp sampler2DShadow shadowMap;
+    uniform mat4 shadowMatrix;
+    uniform float shadowDot;
+    /** How much of the sun gets here, with soft edges. */
+    float sunlit(vec3 p, vec3 n, float facing) {
+      // A little off the surface, so that it doesn't shade itself.
+      vec3 q = (shadowMatrix * vec4(p + n * (0.15 + 1.6 * shadowDot * sqrt(1.0 - facing * facing)) + sunDir * (0.1 + shadowDot), 1.0)).xyz;
+      if (q.x <= 0.0 || q.y <= 0.0 || q.x >= 1.0 || q.y >= 1.0) return 1.0;
+      q.z = min(q.z, 1.0);
+      float near = max(0.7, shadowDot), s = 0.0;
+      vec2 dot_ = vec2(near / shadowDot) / vec2(textureSize(shadowMap, 0));
+      for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++)
+          s += texture(shadowMap, vec3(q.xy + vec2(x, y) * dot_, q.z));
+      return s / 9.0;
+    }
+  #endif
   const vec4 PATTERNS[${PATTERN_IDS.length}] = vec4[](${PATTERN_IDS.map((p) => `vec4(${PATTERNS[p].map((n) => n.toFixed(3)).join()})`).join()});
   float chance(vec2 p) {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -279,6 +300,30 @@ const fragmentShader = /* glsl */ `
       vec2 p = pattern(PATTERNS[which - 1], uv, px);
       own = mix(own * p.y, vPattern.rgb, p.x);
     }
+    #ifdef SHADED
+      vec3 toEye = isOrthographic
+        ? normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]))
+        : normalize(cameraPosition - vWorld);
+      if (vSurface.a < 0.25 && opacity < 0.9) {
+        // Glass: the sky in it, more so at a slant, and darker behind it.
+        float slant = 0.08 + 0.92 * pow(1.0 - abs(dot(n, toEye)), 4.0);
+        vec3 back_ = reflect(-toEye, n);
+        vec3 seen_ = back_.z > 0.0 ? skyAt(back_) : mix(horizon, groundColor * 0.5, min(1.0, -back_.z * 6.0));
+        color = vec4(mix(own * 0.45 * (skyColor + 0.2), seen_, 0.35 + 0.65 * slant), mix(0.38, 0.92, slant));
+        #include <colorspace_fragment>
+        return;
+      }
+      float facing = dot(n, sunDir);
+      vec3 lit = mix(groundColor, skyColor, 0.5 + 0.5 * n.z) * (0.94 + 0.1 * n.x + 0.06 * n.y);
+      if (facing > 0.0 && sunColor.r > 0.001) lit += sunColor * facing * sunlit(vWorld, n, facing);
+      vec3 shown = mix(own, accent, vSurface.a > 0.75 ? 0.6 : vSurface.a > 0.25 ? 0.25 : 0.0) * lit;
+      // Very light things keep their shape in the sun.
+      shown = mix(shown, 1.0 - 0.28 * exp(-(shown - 0.72) / 0.28), step(0.72, shown));
+      if (!isOrthographic) shown = mix(shown, horizon, 0.9 * smoothstep(2200.0, 7600.0, distance(cameraPosition, vWorld)));
+      color = vec4(shown, opacity);
+      #include <colorspace_fragment>
+      return;
+    #endif
     vec3 base = mix(own, accent, vSurface.a > 0.75 ? 0.6 : vSurface.a > 0.25 ? 0.25 : 0.0);
     color = vec4(base * min(light, 1.1), vSurface.a > 0.25 ? max(opacity, 0.55) : opacity);
     #include <colorspace_fragment>
@@ -288,7 +333,7 @@ const fragmentShader = /* glsl */ `
 /** One for solid things and one for glass. Each mesh says where its run starts as it's drawn. */
 export function surfaceMaterial(
   shared: Omit<SurfaceUniforms, "slotBase" | "opacity">,
-  { glass = false, section = false } = {},
+  { glass = false, section = false, shaded = false } = {},
 ) {
   return new ShaderMaterial({
     glslVersion: GLSL3,
@@ -299,7 +344,7 @@ export function surfaceMaterial(
       slotBase: { value: 0 },
       opacity: { value: glass ? 0.35 : 1 },
     } satisfies SurfaceUniforms as unknown as Record<string, IUniform>,
-    defines: section ? { SECTION: 1 } : {},
+    defines: { ...(section ? { SECTION: 1 } : {}), ...(shaded ? { SHADED: 1 } : {}) },
     transparent: glass,
     depthWrite: !glass,
     ...(glass ? { side: DoubleSide } : {}),
@@ -313,6 +358,7 @@ export function surfaceMaterial(
 export function useSlots(mesh: Mesh, base: number): void {
   mesh.onBeforeRender = (_r, _s, _c, _g, material) => {
     const m = material as ShaderMaterial;
+    if (!m.uniforms?.slotBase) return; // drawing shadows
     (m.uniforms.slotBase as IUniform<number>).value = base;
     m.uniformsNeedUpdate = true;
   };

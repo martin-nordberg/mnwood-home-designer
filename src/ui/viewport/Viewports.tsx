@@ -23,6 +23,7 @@ import { groundAt, groundOf, landOf, sunken } from "../../derive/ground.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
 import { intoSection, toSite } from "../../derive/section.ts";
 import { siteBox, siteOutlines } from "../../derive/site.ts";
+import { sunAt } from "../../derive/sun.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
@@ -61,6 +62,7 @@ import { type FaceWall, unitOver } from "../../tools/wallItems.ts";
 import { FacadeView, RIM } from "./FacadeView.tsx";
 import { PlanView } from "./PlanView.tsx";
 import { SiteView } from "./SiteView.tsx";
+import { SunBar } from "./SunBar.tsx";
 import { ViewCube } from "./ViewCube.tsx";
 import { WalkMap } from "./WalkMap.tsx";
 import { WallBar } from "./WallBar.tsx";
@@ -202,7 +204,9 @@ export function Viewports() {
     /** What a view shows of the house. */
     const cut = (vp: Viewport) => {
       figure.face(r.basisOf(vp).dir);
-      if (vp.eye) return house.cut({ whole: true });
+      // A wall from inside its room is a drawing, without the sun.
+      const shaded = ui.look() === "shaded" && vp.kind !== "wall";
+      if (vp.eye) return house.cut({ whole: true, shaded });
       const wall = vp.kind === "wall" ? wallNow(place().variant, ui.wall()) : undefined;
       if (wall)
         return house.cut({
@@ -230,9 +234,16 @@ export function Viewports() {
           : {}),
         ...(section.on && section.line ? { section: section.line } : {}),
         ...(inside && walls ? { facing: [-d.x, -d.y] as const } : {}),
+        shaded,
       });
     };
-    const offViewport = r.onViewport(cut);
+    const offViewport = r.onViewport((vp) => {
+      cut(vp);
+      const shaded = ui.look() === "shaded" && vp.kind !== "wall";
+      house.daylight.sky.visible = shaded;
+      if (shaded) house.shade(r.renderer);
+    });
+    r.scene.add(house.daylight.sky);
     r.planBounds = () => {
       const box = new Box3();
       if (place().site) {
@@ -869,7 +880,10 @@ export function Viewports() {
     };
     const offRequests = ui.viewRequests.on((req) => {
       // Choosing a view ends a walk.
-      if (walking && ["view", "wall", "perspective", "restoreCamera"].includes(req.kind)) {
+      if (
+        walking &&
+        ["view", "wall", "perspective", "outside", "restoreCamera"].includes(req.kind)
+      ) {
         endWalk();
         tools.set("select");
       }
@@ -883,6 +897,12 @@ export function Viewports() {
         setActive(to.id);
         // The signal for which wall lags behind.
         queueMicrotask(() => beginWall(to));
+      } else if (req.kind === "outside") {
+        const to =
+          vp.kind === "plan" ? (r.getViewports().find((v) => v.kind !== "plan") ?? vp) : vp;
+        activeView = to.id;
+        setActive(to.id);
+        r.outside(to, req.from, r.sideBounds(), (p) => groundAt(place().variant, [p.x, p.y]));
       } else if (req.kind === "picture") void savePicture(vp);
       else if (req.kind === "view") r.setView(vp, req.view);
       else if (req.kind === "fit") r.zoomToFit();
@@ -1023,6 +1043,19 @@ export function Viewports() {
     ({ live: l, look }) => {
       l?.house.setLook(look);
       l?.r.requestRender();
+    },
+  );
+  createEffect(
+    () => ({
+      live: live(),
+      shaded: ui.look() === "shaded",
+      sun: sunAt(ui.sun(), place().variant.site),
+    }),
+    ({ live: l, shaded, sun }) => {
+      if (!l) return;
+      l.r.shaded = shaded;
+      l.house.daylight.set(sun);
+      l.r.requestRender();
     },
   );
   createEffect(
@@ -1172,6 +1205,12 @@ export function Viewports() {
     ];
   };
 
+  /** The view with the time of day: the chosen one, or the first that has a sun. */
+  const sunIn = () => {
+    if (ui.look() !== "shaded") return undefined;
+    const sunny = views().filter((v) => v.kind !== "plan" && v.kind !== "wall");
+    return (sunny.find((v) => v.id === active()) ?? sunny[0])?.id;
+  };
   const label = (kind: ViewKind) =>
     kind === "plan"
       ? place().site
@@ -1216,6 +1255,9 @@ export function Viewports() {
                   {(proj) => <FacadeView proj={proj()} view={view()} />}
                 </Show>
               )}
+            </Show>
+            <Show when={v().id === sunIn()}>
+              <SunBar />
             </Show>
             <Show when={v().kind === "wall"}>
               <WallBar />

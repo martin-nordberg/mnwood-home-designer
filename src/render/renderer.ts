@@ -45,6 +45,7 @@ import {
   type FixedView,
   type Frame,
   fieldOfView,
+  fitAround,
   fitFrame,
   isElevation,
   isStandard,
@@ -130,6 +131,8 @@ export class Renderer {
   private gridShown = true;
   /** It would stick out of ground that slopes. */
   gridOn = true;
+  /** No grid: there is a sky and ground in its place [VIEW-08]. */
+  shaded = false;
   private gridHoles = "";
   private pending = false;
   /** The viewports the next frame draws; all of them when the scene or the layout changed. */
@@ -220,7 +223,7 @@ export class Renderer {
     return () => this.viewportListeners.delete(fn);
   }
   private enterViewport(vp: Viewport): void {
-    this.grid.visible = !vp.eye && this.gridShown && this.gridOn;
+    this.grid.visible = !vp.eye && this.gridShown && this.gridOn && !this.shaded;
     for (const fn of this.viewportListeners) fn(vp);
   }
   protected viewsChanged(): void {
@@ -595,6 +598,34 @@ export class Renderer {
     );
     this.raycaster.setFromCamera(ndc, vp.camera);
     return { vp, hits: this.raycaster.intersectObjects(objects, true) };
+  }
+
+  /**
+   * A picture from outdoors [VIEW-07]: from the street at eye level, or from the air. It looks at
+   * the front of the building, from a little to the right.
+   */
+  outside(vp: Viewport, from: "eye" | "bird", box: Box3, groundAt: (p: Vector3) => number): void {
+    vp.kind = "free";
+    vp.perspective = true;
+    const radius = this.boundingRadius();
+    const own = box.getBoundingSphere(new Sphere()).radius;
+    const away = from === "eye" ? Math.max(1.9 * own, 560) : 2.6 * own;
+    vp.distance = clampDistance(away / (2 * radius));
+    const reach = this.eyeOf(vp);
+    const a = this.turn + (from === "eye" ? 28 : 34) * (Math.PI / 180);
+    const dir = new Vector3(-Math.sin(a), Math.cos(a), 0);
+    const center = box.getCenter(new Vector3());
+    if (from === "eye") {
+      const eye = center.clone().addScaledVector(dir, -reach);
+      center.z = box.min.z + 0.42 * (box.max.z - box.min.z);
+      dir.z = (center.z - (groundAt(eye) + 66)) / reach;
+    } else dir.z = -0.55;
+    const b = levelBasis(dir);
+    vp.q.copy(basisToQuaternion(b));
+    const { width, height } = vp.rect;
+    const f = fitAround(box, b, center, reach, width, height, from === "bird");
+    vp.own = f;
+    this.viewsChanged();
   }
 
   /** A viewport's camera, to keep with a saved view [VIEW-09]. */

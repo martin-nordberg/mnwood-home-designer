@@ -91,6 +91,7 @@ const GROUPS: [string, [string, string][]][] = [
       ["view.dimensions", "dims"],
       ["view.roofs", "roofOff"],
       ["view.dollhouse", "dollhouse"],
+      ["view.look.shaded", "sun"],
       ["tool.section", "section"],
       ["tool.garden", "garden"],
       ["tool.walk", "walk"],

@@ -23,6 +23,8 @@ export function captureView(session: Session, name: string): SavedView | undefin
     roofs: ui.roofsShown(),
     dollhouse: { ...ui.dollhouse() },
     oneBuilding: ui.oneBuilding(),
+    ...(ui.look() !== "clean" ? { look: ui.look() } : {}),
+    ...(ui.look() === "shaded" ? { sun: { ...ui.sun() } } : {}),
     ...(line && on ? { section: line } : {}),
     ...(camera.kind === "wall" && wall
       ? { wall: { room: wall.room, at: [...wall.at], look: [...wall.look] } }
@@ -55,6 +57,8 @@ export function restoreView(session: Session, id: ViewId): boolean {
   // The line stays where it was if this view has none, to turn on again.
   ui.setSection(v.section ? { line: v.section, on: true } : { on: false });
   ui.setFigure(v.figure);
+  ui.setLook(v.look ?? "clean");
+  if (v.sun) ui.setSun(v.sun);
   if (v.wall && v.building && v.level)
     ui.setWall({ building: v.building, level: v.level, ...v.wall });
   ui.viewRequests.emit({ kind: "restoreCamera", camera: v.camera });

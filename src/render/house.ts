@@ -21,6 +21,7 @@ import {
   type ShaderMaterial,
   Vector3,
   Vector4,
+  type WebGLRenderer,
 } from "three";
 import type { SelItem } from "../app/selection.ts";
 import { besideLevel } from "../derive/beside.ts";
@@ -33,6 +34,7 @@ import { sliceSolid } from "../geometry/slice.ts";
 import { floorHeights } from "../model/levels.ts";
 import type { ColorId, PaintColor, SectionLine, Variant } from "../model/types.ts";
 import type { LinePart } from "../outputs/hiddenLines.ts";
+import { CASTS, Daylight } from "./daylight.ts";
 import type { SolidMaker } from "./solidSource.ts";
 import { SolidSource } from "./solidSource.ts";
 import { type Mark, SlotTable, surfaceMaterial, useSlots } from "./surfaces.ts";
@@ -93,6 +95,8 @@ export interface Cutaway {
   whole?: boolean;
   /** All on the far side of a cut [VIEW-09]. */
   section?: SectionLine;
+  /** With the sun and its shadows, and without lines [VIEW-08]. */
+  shaded?: boolean;
 }
 
 const planeOf = (s: SectionLine) => {
@@ -149,9 +153,12 @@ export class House {
   private readonly table: IUniform = { value: this.slots.texture };
   private readonly accent: IUniform<Color> = { value: new Color("#6fa8dc") };
   private readonly section: IUniform<Vector4> = { value: new Vector4(0, 0, 0, 1) };
-  /** Each as usual, and as cut by a section. */
-  private readonly solid: [ShaderMaterial, ShaderMaterial];
-  private readonly glass: [ShaderMaterial, ShaderMaterial];
+  /** In the clean look and as cut by a section, and the same in the shaded one. */
+  private readonly solid: ShaderMaterial[];
+  private readonly glass: ShaderMaterial[];
+  readonly daylight = new Daylight();
+  /** What casts shadows in the view that was last set up, and a number for its state. */
+  private casting = { sum: 0, version: 0, land: false };
   private readonly plane = new Plane();
   private readonly cutFace = new MeshBasicMaterial({
     color: CUT_COLOR,
@@ -185,13 +192,14 @@ export class House {
       table: this.table,
       accent: this.accent,
       section: this.section,
+      ...this.daylight.uniforms,
     };
-    const both = (glass: boolean): [ShaderMaterial, ShaderMaterial] => [
-      surfaceMaterial(shared, { glass }),
-      surfaceMaterial(shared, { glass, section: true }),
-    ];
-    this.solid = both(false);
-    this.glass = both(true);
+    const each = (glass: boolean) =>
+      [false, true].flatMap((shaded) =>
+        [false, true].map((section) => surfaceMaterial(shared, { glass, section, shaded })),
+      );
+    this.solid = each(false);
+    this.glass = each(true);
   }
 
   sync(variant: Variant, colors = this.colors): void {
@@ -269,13 +277,23 @@ export class House {
       this.section.value.set(x, y, 0, w);
       this.plane.set(new Vector3(x, y, 0), w);
     }
-    const as = c.section ? 1 : 0;
+    const as = (c.section ? 1 : 0) + (c.shaded ? 2 : 0);
+    let sum = 0;
+    const casts = (s: Shown) => {
+      s.lines.visible = !s.piece.glass && !c.shaded;
+      if (c.shaded && s.mesh.visible && !s.piece.glass && !s.piece.spec.land)
+        sum = (Math.imul(sum, 31) + s.mesh.id * 7 + s.mesh.geometry.id) | 0;
+    };
     this.edges.clippingPlanes = c.section ? [this.plane] : null;
     this.land.group.visible =
       c.whole || (this.landShown && c.only === undefined && c.level === undefined);
     for (const s of this.land.shown.values()) {
-      s.mesh.material = this.solid[as];
-      s.mesh.visible = s.ready && (!!c.whole || s.piece.id !== "far");
+      s.mesh.material = this.solid[as] as ShaderMaterial;
+      s.mesh.visible =
+        s.ready &&
+        (!!c.whole || !!c.shaded || s.piece.id !== "far") &&
+        !(c.section && s.piece.id === "far");
+      if (this.land.group.visible) casts(s);
       this.open(s, c.section && s.mesh.visible && s.piece.spec.land?.down !== undefined);
     }
     for (const [key, l] of this.levels) {
@@ -292,14 +310,40 @@ export class House {
       const [x, y] = c.facing ?? [0, 0];
       const f = [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)] as const;
       for (const { mesh, ready, piece } of l.shown.values()) {
-        mesh.material = (piece.glass ? this.glass : this.solid)[as];
+        mesh.material = (piece.glass ? this.glass : this.solid)[as] as ShaderMaterial;
         mesh.visible =
           ready &&
           !(doll?.top === level && (piece.id.startsWith("ceiling:") || isRoof(piece))) &&
           !(c.facing && piece.out && piece.out[0] * f[0] + piece.out[1] * f[1] > 0.05);
       }
-      for (const s of l.shown.values()) this.open(s, c.section && s.mesh.visible);
+      for (const s of l.shown.values()) {
+        this.open(s, c.section && s.mesh.visible);
+        if (!isRoof(s.piece) || l.roofs.visible) casts(s);
+      }
     }
+    this.casting = { ...this.casting, sum, land: this.land.group.visible };
+  }
+
+  /** Draws the shadows of what the last `cut` shows, if they changed. */
+  shade(renderer: WebGLRenderer): void {
+    const { sum, version } = this.casting;
+    this.daylight.shade(renderer, this.group, this.castBox(), `${sum}/${version}`);
+  }
+  private castFor = -1;
+  private castIn = new Box3();
+  /** Around all that could cast a shadow. */
+  private castBox(): Box3 {
+    if (this.castFor === this.casting.version) return this.castIn;
+    this.castFor = this.casting.version;
+    const box = new Box3();
+    for (const { shown } of this.scenes())
+      for (const { mesh, ready, piece } of shown.values()) {
+        if (!ready || piece.glass || piece.spec.land) continue;
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        box.union((mesh.geometry.boundingBox as Box3).clone().applyMatrix4(mesh.matrixWorld));
+      }
+    this.castIn = box;
+    return box;
   }
 
   /** Closes a solid where the section opens it. */
@@ -434,6 +478,7 @@ export class House {
     mesh.rotation.z = angle + p.turn;
     mesh.scale.z = p.high;
     mesh.updateMatrixWorld(true);
+    this.casting.version++;
   }
 
   highlight(state: House["state"], accent: string): void {
@@ -480,6 +525,7 @@ export class House {
     this.source.dispose();
     this.slots.dispose();
     for (const m of [...this.solid, ...this.glass]) m.dispose();
+    this.daylight.dispose();
     this.edges.dispose();
     this.cutFace.dispose();
     this.cutEdge.dispose();
@@ -516,6 +562,7 @@ export class House {
     const lines = new LineSegments(undefined, this.edges);
     lines.raycast = () => {};
     lines.visible = !piece.glass;
+    if (!piece.glass && !piece.spec.land) mesh.layers.enable(CASTS);
     mesh.add(lines);
     mesh.visible = false;
     if (piece.item)
@@ -563,6 +610,7 @@ export class House {
         this.source.release(piece.key);
       }
     this.group.updateMatrixWorld(true);
+    this.casting.version++;
   }
 
   private mark({ mesh, slots }: Shown): void {

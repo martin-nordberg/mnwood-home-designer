@@ -191,6 +191,10 @@ export const CAMERA_KINDS = [
 ] as const;
 
 /** A view as it was, with what it showed [VIEW-09]. */
+/** How 3-D views are drawn [VIEW-08]. */
+export const VIEW_LOOKS = ["clean", "shaded"] as const;
+export type ViewLook = (typeof VIEW_LOOKS)[number];
+
 export interface SavedView {
   name: string;
   camera: {
@@ -214,6 +218,9 @@ export interface SavedView {
   section?: SectionLine;
   /** The wall that was looked at, if any [VIEW-03]. */
   wall?: { room: RoomId; at: [number, number]; look: [number, number] };
+  /** Clean if left out, and when its sun shone: the day of the year and the hour [VIEW-08]. */
+  look?: ViewLook;
+  sun?: { day: number; hour: number };
   /** Where the human figure stood [FIX-08]. */
   figure?: [number, number, number];
 }

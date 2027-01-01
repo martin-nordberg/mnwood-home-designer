@@ -6,7 +6,9 @@ import {
   clampDistance,
   eyeDistance,
   fieldOfView,
+  fitAround,
   fitFrame,
+  levelBasis,
   MAX_DISTANCE,
   MIN_DISTANCE,
   orbit,
@@ -127,4 +129,27 @@ describe("perspective", () => {
     // The eye inside the box doesn't blow the fit up past four times.
     expect(perspectiveFitScale(box, b, new Vector3(), 5)).toBeCloseTo(4);
   });
+});
+
+test("a picture from outdoors just fits what it's of [VIEW-07]", () => {
+  const box = new Box3(new Vector3(100, 50, -10), new Vector3(700, 450, 300));
+  for (const lift of [false, true]) {
+    const b = levelBasis(new Vector3(-0.5, 0.8, lift ? -0.5 : 0.03));
+    const reach = 1100;
+    const f = fitAround(box, b, box.getCenter(new Vector3()), reach, 800, 500, lift, 1);
+    const seen = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+      const p = new Vector3(
+        i & 1 ? box.max.x : box.min.x,
+        i & 2 ? box.max.y : box.min.y,
+        i & 4 ? box.max.z : box.min.z,
+      ).sub(f.center);
+      const k = reach / (reach + p.dot(b.dir)) / f.unitsPerPx;
+      return [Math.abs(p.dot(b.right) * k) / 400, Math.abs(p.dot(b.up) * k) / 250] as const;
+    });
+    const [w, h] = [Math.max(...seen.map((s) => s[0])), Math.max(...seen.map((s) => s[1]))];
+    expect(Math.max(w, h)).toBeCloseTo(1, 1);
+    expect(Math.max(w, h)).toBeLessThan(1.02);
+    // Only from the air does the eye go up or down.
+    if (!lift) expect(f.center.z).toBeCloseTo(145, 0);
+  }
 });

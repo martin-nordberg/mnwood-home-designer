@@ -37,6 +37,7 @@ import {
   STYLE_IDS,
   SUITE_TINTS,
   SURROUND_STYLES,
+  VIEW_LOOKS,
   WALL_KINDS,
   WALL_TREATMENT_KINDS,
 } from "./types.ts";
@@ -494,6 +495,13 @@ const savedView = v.object({
   oneBuilding: v.boolean(),
   section: v.optional(v.object({ a: point, b: point })),
   wall: v.optional(v.object({ room: id, at: point, look: point })),
+  look: v.optional(v.picklist(VIEW_LOOKS)),
+  sun: v.optional(
+    v.object({
+      day: v.pipe(num, v.minValue(1), v.maxValue(366)),
+      hour: v.pipe(num, v.minValue(0), v.maxValue(24)),
+    }),
+  ),
   figure: v.optional(v.tuple([num, num, num])),
 });
 

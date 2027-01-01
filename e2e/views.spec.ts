@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openPlan } from "./plan-helpers.ts";
 
 // The app's own objects, for reading camera and selection state. See `?e2e` in Viewports.tsx.
 interface Hook {
@@ -278,4 +279,33 @@ test("light pen pressure makes zooming finer, once turned on [INPUT-03]", async 
   const fine = await zoom();
   expect(plain).toBeGreaterThan(0);
   expect(fine / plain).toBeCloseTo(0.25, 1);
+});
+
+test("the shaded look, with the sun by month and time [VIEW-07, VIEW-08, VIEW-10]", async ({
+  page,
+}) => {
+  await openPlan(page, "&demo=house");
+  await page.getByRole("button", { name: "Shaded" }).click();
+  await page.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.getByRole("menuitem", { name: "From the street" }).click();
+  const [view] = (await state(page)).views;
+  expect(view).toMatchObject({ kind: "free", perspective: true });
+  const bar = page.getByRole("group", { name: "Sun" });
+  await expect(bar.getByText("2:30 pm")).toBeVisible();
+  const sky = () =>
+    page.evaluate(() => {
+      const c = document.querySelector(".viewport-canvas") as HTMLCanvasElement;
+      const small = document.createElement("canvas");
+      small.width = small.height = 8;
+      const g = small.getContext("2d") as CanvasRenderingContext2D;
+      g.drawImage(c, 0, 0, 8, 8);
+      // The sky, at the top.
+      return (g.getImageData(4, 0, 1, 1).data[2] as number) ?? 0;
+    });
+  await expect.poll(sky).toBeGreaterThan(150);
+  await bar.getByRole("slider").fill("22");
+  await expect(bar.getByText("Sun is down")).toBeVisible();
+  await expect.poll(sky).toBeLessThan(90);
+  await page.getByRole("button", { name: "Shaded" }).click();
+  await expect(bar).toHaveCount(0);
 });

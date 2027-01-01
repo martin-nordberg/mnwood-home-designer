@@ -17,5 +17,3 @@ export const GROUND: Record<
   mulch: { name: "Mulch", color: "#7a5f4a", pattern: "gravel", second: "#65503f" },
 };
 export const EARTH = "#8a7460";
-/** Wild ground, beyond the lawn. */
-export const FIELD = { color: "#93a57f", pattern: "grass" as const, second: "#90a27c" };

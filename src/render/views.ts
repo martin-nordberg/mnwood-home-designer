@@ -252,3 +252,43 @@ export function perspectiveFitScale(box: Box3, b: Basis, center: Vector3, eye: n
         near = Math.max(near, -new Vector3(x, y, z).sub(center).dot(b.dir));
   return eye / Math.max(eye - near, eye * 0.25);
 }
+
+/**
+ * The frame that fits a box seen in perspective from `reach` away, as it really looks from there.
+ * The eye moves sideways to have it in the middle, and up or down only if it may.
+ */
+export function fitAround(
+  box: Box3,
+  b: Basis,
+  from: Vector3,
+  reach: number,
+  width: number,
+  height: number,
+  lift: boolean,
+  margin = 1.14,
+): Frame {
+  const center = from.clone();
+  let unitsPerPx = 1;
+  for (let round = 0; round < 4; round++) {
+    const [r, u] = [
+      [Infinity, -Infinity],
+      [Infinity, -Infinity],
+    ] as [[number, number], [number, number]];
+    for (const x of [box.min.x, box.max.x])
+      for (const y of [box.min.y, box.max.y])
+        for (const z of [box.min.z, box.max.z]) {
+          const p = new Vector3(x, y, z).sub(center);
+          const k = reach / Math.max(reach * 0.1, reach + p.dot(b.dir));
+          const [px, pu] = [p.dot(b.right) * k, p.dot(b.up) * k];
+          r[0] = Math.min(r[0], px);
+          r[1] = Math.max(r[1], px);
+          u[0] = Math.min(u[0], pu);
+          u[1] = Math.max(u[1], pu);
+        }
+    const high = lift ? u[1] - u[0] : 2 * Math.max(Math.abs(u[0]), Math.abs(u[1]));
+    unitsPerPx = Math.max((r[1] - r[0]) / width, high / height, 1e-6) * margin;
+    center.addScaledVector(b.right, (r[0] + r[1]) / 2);
+    if (lift) center.addScaledVector(b.up, (u[0] + u[1]) / 2);
+  }
+  return { center, unitsPerPx };
+}

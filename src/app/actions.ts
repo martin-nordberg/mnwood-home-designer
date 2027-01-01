@@ -33,7 +33,7 @@ import {
 } from "../commands/variants.ts";
 import { deleteItems } from "../commands/walls.ts";
 import { newId } from "../model/ids.ts";
-import type { Building, BuildingKind } from "../model/types.ts";
+import { type Building, type BuildingKind, VIEW_LOOKS } from "../model/types.ts";
 import { figureSpot } from "./figure.ts";
 import { chooseImage } from "./images.ts";
 import { selKey } from "./selection.ts";
@@ -182,6 +182,14 @@ const DEFS: Def[] = [
     shortcut: "H",
     hint: "Lift the roofs off to look into the rooms",
   },
+  { id: "view.look.clean", label: "Clean", hint: "Flat colors and lines" },
+  {
+    id: "view.look.shaded",
+    label: "Shaded",
+    hint: "Sunlight and shadows, by month and time of day",
+  },
+  { id: "view.eyeLevel", label: "From the street", hint: "The house as someone outdoors sees it" },
+  { id: "view.birdsEye", label: "From the air", hint: "The house and its site from above" },
   {
     id: "view.dollhouse",
     label: "Dollhouse",
@@ -702,6 +710,14 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
     checked: () => ui.section().on,
     enabled: () => !!ui.section().line,
   });
+  for (const look of VIEW_LOOKS)
+    bind(`view.look.${look}`, {
+      // From the toolbar, a second click goes back.
+      run: () => ui.setLook(ui.look() === look ? "clean" : look),
+      checked: () => ui.look() === look,
+    });
+  bind("view.eyeLevel", { run: () => ui.viewRequests.emit({ kind: "outside", from: "eye" }) });
+  bind("view.birdsEye", { run: () => ui.viewRequests.emit({ kind: "outside", from: "bird" }) });
   bind("view.saved", {
     run: () => void import("../ui/dialogs/savedViews.tsx").then((m) => m.openSavedViews(session)),
   });

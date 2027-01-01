@@ -85,6 +85,7 @@ describe("saved views [VIEW-09]", () => {
     expect(saveCurrentView(d.session, "Kitchen")).toBeUndefined();
     flush();
     const [id = ""] = Object.keys(place().variant.savedViews ?? {});
+    expect(place().variant.savedViews?.[id]?.look).toBeUndefined();
     const file = JSON.parse(JSON.stringify(wrapFile(store.current())));
     expect(validateFile(file).ok).toBe(true);
 

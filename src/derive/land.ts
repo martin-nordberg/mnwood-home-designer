@@ -1,6 +1,6 @@
 /** What stands and lies outdoors, as pieces for the 3-D views [SITE-04 to SITE-08]. */
 
-import { EARTH, FIELD, GROUND } from "../data/ground.ts";
+import { EARTH, GROUND } from "../data/ground.ts";
 import type { LandSpec } from "../geometry/land.ts";
 import type { Prism } from "../geometry/solids.ts";
 import { floorHeights } from "../model/levels.ts";
@@ -139,7 +139,9 @@ export function landPieces(v: Variant): readonly Piece[] {
     if (f.type === "plant") out.push(plantPiece(id, f, ground));
   }
   const far = boxCorners(grow(box, FAR));
-  out.push(sheet("far", { land, add: [far], less: [yard], step: 400 }, FIELD));
+  // It goes a little way in over the lawn, so that no seam shows.
+  const hole = boxCorners(grow(box, YARD - 3));
+  out.push(sheet("far", { land, add: [far], less: [hole], lift: 0.5, step: 400 }, GROUND.lawn));
   out.push(...retaining(v));
   return out;
 }

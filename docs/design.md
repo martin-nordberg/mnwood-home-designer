@@ -531,7 +531,7 @@ A new window shows one large plan [UI-08]. An **interior elevation** [VIEW-03] (
 
 - **Exterior elevations** face the chosen building's sides squarely, whatever its angle on the site. They show every building, or only that one [VIEW-02]. Doors and windows are dragged along and up, and catch on the lines of the others on that side, on every level; the chosen one has a handle on each side (`tools/facade.ts`) [VIEW-11].
 - **Looking inside** [VIEW-05] has two switches for 3-D views, which also go together: **Dollhouse** leaves out all that's above the chosen level with its ceilings, and **Hide walls facing you** leaves out the outer walls on the viewer's side as the view turns.
-- **Orbit** works as in Emmenwood Designer [VIEW-04]. **Outside pictures** are two ready-made cameras, eye level from the street and bird's eye, exported as PNG [VIEW-07].
+- **Orbit** works as in Emmenwood Designer [VIEW-04]. **Outside pictures** are two ready-made cameras, eye level from the street and bird's eye, exported as PNG [VIEW-07]. They look at the front of the chosen building from a little to the right, and fit it as it looks in perspective (`fitAround`).
 - In an **interior elevation**, doors and windows are dragged as in the exterior ones, and so are cabinets and fixtures: along the wall, an end, or a line between two cabinets, by the plan's own tools with the pointer put where it would be in the plan; and up and down, one way at a time (`tools/wallItems.ts`) [VIEW-11].
 - A **human figure**, 5′ 8″ tall, stands beside the front door when it's turned on (View menu), and is dragged along an elevation or over the floors and the ground in 3-D. It's a flat outline that turns to face each view, and it's also in pictures, printed elevations and saved views. It's part of the view, not the design [FIX-08].
 - **Two variants side by side** [FILE-11] are two plan viewports with linked pan and zoom. The second is read-only and is derived on the main thread, so the worker still holds one variant.
@@ -563,7 +563,7 @@ function planPrimitives(level: DerivedLevel, options: PlanOptions): Prim[];
 All three draw the same geometry with different shaders [VIEW-08]:
 
 - **Clean**: flat colors, light shading by direction, visible edges.
-- **Shaded**: sun, sky light and shadows, with computed patterns for clapboard, shingles, brick, stone, tile and wood (R-11) [ROOF-06, COLOR-06]. The sun's position comes from the date, time, latitude and north arrow [VIEW-10].
+- **Shaded**: sun, sky light and shadows, with computed patterns for clapboard, shingles, brick, stone, tile and wood (R-11) [ROOF-06, COLOR-06]. The sun's position comes from the date, time, latitude and north arrow [VIEW-10] (`derive/sun.ts`, by the sun's own time: it's highest at noon). `render/daylight.ts` keeps one shadow map of 4,096 dots a side, as seen from the sun and just large enough for all that casts shadows. It's drawn anew only when something that casts them, the sun, or what a view leaves out changes, so looking around costs nothing. Glass lets the sun in and shows the sky. There are no edge lines and no grid, and the ground goes on to the horizon. A wall seen from inside its room stays clean, since it's a drawing. The look, the month and the hour are the user's while they work, and a saved view keeps them.
 - **Sketch**: paper background, light washes, and edges drawn twice with a slight wobble that stays fixed to the house, so it doesn't shimmer as you move.
 
 ### 10.5 Walking
