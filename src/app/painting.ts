@@ -80,7 +80,11 @@ export function targetName(t: PaintTarget, v: Variant): string {
 export const finishName = (f: Finish | undefined, colors: Record<string, PaintColor>): string => {
   if (!f) return "Usual color";
   if (f.kind === "role") return ROLES[f.role].name;
-  if (f.kind === "material") return material(f.id)?.name ?? "Usual color";
+  if (f.kind === "material") {
+    const name = material(f.id)?.name ?? "Usual color";
+    const c = f.color && colors[f.color];
+    return c ? `${name}, ${colorLabel(c)}` : name;
+  }
   const c = colors[f.color];
   return c ? colorLabel(c) : "Paint";
 };
@@ -124,7 +128,7 @@ export function createPainter(session: Session): Painter {
         ui.setSampling(false);
         const { finishes, colors } = lookOf(variant(), store.current().colors);
         const f = s.set ?? (s.role && finishes[s.role]);
-        const color = f?.kind === "paint" ? colors[f.color] : undefined;
+        const color = f && "color" in f && f.color ? colors[f.color] : undefined;
         const plain = customColor(surfaceColor(s, { finishes, colors }));
         ui.setBrush(f ? { finish: f, ...(color ? { color } : {}) } : paintBrush(plain));
         return;

@@ -20,7 +20,7 @@ describe("materials", () => {
     expect(new Set(MATERIALS.map((m) => m.id)).size).toBe(MATERIALS.length);
     for (const m of MATERIALS) {
       expect(m.color).toMatch(/^#[0-9a-f]{6}$/);
-      if (m.pattern) expect(m.second).toMatch(/^#[0-9a-f]{6}$/);
+      if (m.pattern && !m.paint) expect(m.second).toMatch(/^#[0-9a-f]{6}$/);
     }
     for (const g of MATERIAL_GROUPS)
       expect(MATERIALS.filter((m) => m.group === g).length).toBeGreaterThan(4);

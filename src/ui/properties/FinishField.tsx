@@ -5,12 +5,12 @@ import { type Brush, finishName, paintBrush } from "../../app/painting.ts";
 import { SessionContext } from "../../app/session.ts";
 import { paint } from "../../commands/finishes.ts";
 import { floorRole, ROLES } from "../../data/looks.ts";
-import { groupOf } from "../../data/materials.ts";
+import { groupOf, MATERIALS } from "../../data/materials.ts";
 import { colorOf, lookOf, surfaceColor } from "../../derive/finishes.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
 import { roomOf } from "../../derive/pieces.ts";
 import type { Finish, Level, Role, Room, Wall } from "../../model/types.ts";
-import { Row, useEdit } from "./fields.tsx";
+import { Choice, Row, useEdit } from "./fields.tsx";
 import { PaintPicker } from "./PaintPicker.tsx";
 import { TreatmentFields } from "./TreatmentFields.tsx";
 
@@ -29,7 +29,7 @@ export function FinishField(props: {
   const colors = () => store.model().colors;
   const shown = () => colorOf(props.value, lookOf(place().variant, colors())) ?? props.usual;
   const name = () => (props.value ? finishName(props.value, colors()) : props.usualName);
-  const current = () => (props.value?.kind === "paint" ? props.value.color : undefined);
+  const current = () => (props.value && "color" in props.value ? props.value.color : undefined);
   return (
     <>
       <Row label={props.label} hint={props.hint}>
@@ -57,6 +57,22 @@ export function FinishField(props: {
           </Show>
         </div>
       </Row>
+      <Show when={open() && coverings(props.role)}>
+        {(list) => (
+          <Row label="Made of" hint="Another siding keeps the color">
+            <Choice
+              label={`${props.label}: made of`}
+              value={
+                (props.value?.kind === "material"
+                  ? props.value.id
+                  : props.role && ROLES[props.role].material) ?? ""
+              }
+              options={list()}
+              onChange={(id) => props.onChange({ finish: { kind: "material", id } })}
+            />
+          </Row>
+        )}
+      </Show>
       <Show when={open()}>
         <PaintPicker
           current={current()}
@@ -66,13 +82,22 @@ export function FinishField(props: {
           }}
           material={{
             current: props.value?.kind === "material" ? props.value.id : undefined,
-            first: groupOf(props.role),
+            // Siding has a list of its own.
+            first: coverings(props.role) ? undefined : groupOf(props.role),
             onPick: (id) => props.onChange({ finish: { kind: "material", id } }),
           }}
         />
       </Show>
     </>
   );
+}
+
+/** What siding can be. */
+function coverings(role: Role | undefined) {
+  if (role !== "siding" && role !== "siding2") return undefined;
+  return MATERIALS.filter(
+    (m) => m.group === "siding" || (m.group === "stone" && /brick|stone/.test(m.id)),
+  ).map((m) => ({ value: m.id, label: m.name }));
 }
 
 /** What a room has instead of the scheme's colors. */

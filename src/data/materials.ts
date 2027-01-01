@@ -24,13 +24,35 @@ export const PATTERNS = {
   gravel: [7, 1.6, 0.4, 0],
   grass: [7, 5, 0.45, 0],
   flowers: [7, 4, 0.3, 0],
+  // Outside coverings. Their rows run level, up walls and up the slopes of roofs [ROOF-06].
+  clapboard: [9, 5, 144, 0.55],
+  wideLap: [9, 7.5, 144, 0.6],
+  batten: [10, 16, 2.5, 0],
+  seam: [10, 17, 0.9, 0],
+  shingle: [11, 6, 5.5, 0.35],
+  asphalt: [11, 5.6, 12, 0.3],
+  slate: [11, 8, 10, 0.3],
+  shake: [11, 9, 7, 0.5],
+  stucco: [7, 1.3, 0.4, 0],
+  fieldstone: [12, 11, 0, 0.9],
+  ashlar: [13, 8, 15, 0.5],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 export type PatternId = keyof typeof PATTERNS;
 export const PATTERN_IDS = Object.keys(PATTERNS) as PatternId[];
 
-export const MATERIAL_GROUPS = ["wood", "tile", "stone", "carpet", "counter"] as const;
+export const MATERIAL_GROUPS = [
+  "siding",
+  "roofing",
+  "wood",
+  "tile",
+  "stone",
+  "carpet",
+  "counter",
+] as const;
 export type MaterialGroup = (typeof MATERIAL_GROUPS)[number];
 export const GROUP_NAMES: Record<MaterialGroup, string> = {
+  siding: "Siding",
+  roofing: "Roofing",
   wood: "Wood",
   tile: "Tile and vinyl",
   stone: "Stone and concrete",
@@ -46,6 +68,8 @@ export interface Material {
   /** Of the joints, the grains, or every other tile. */
   second?: string;
   pattern?: PatternId;
+  /** Paint changes its color and leaves the rest as it is. */
+  paint?: true;
 }
 
 /** Boards show only on floors and ceilings. */
@@ -85,6 +109,29 @@ export const MATERIALS: readonly Material[] = [
     ["oak-herringbone", "White oak, herringbone", "#c8a477", "#8d6f4a", "herringbone"],
     ["walnut-herringbone", "Walnut, herringbone", "#5c3a21", "#362011", "herringbone"],
   ]),
+  ...all("siding", [
+    ["clapboard", "Clapboard, 5 in", "#d3ccbe", undefined, "clapboard"],
+    ["wide-lap", "Lap siding, 7 1/2 in", "#d3ccbe", undefined, "wideLap"],
+    ["board-batten", "Board and batten", "#e4e1d8", undefined, "batten"],
+    ["shingles", "Shingles, painted", "#c3bba9", undefined, "shingle"],
+    ["cedar-shingles", "Shingles, cedar", "#a98159", "#5f4630", "shingle"],
+    ["cedar-weathered", "Shingles, weathered", "#9a958b", "#5b5750", "shingle"],
+    ["stucco", "Stucco", "#e0d6c3", "#cfc4b0", "stucco"],
+    ["smooth", "Smooth", "#d3ccbe"],
+  ]),
+  ...all("roofing", [
+    ["asphalt", "Asphalt shingles, gray", "#6e757e", "#4b5056", "asphalt"],
+    ["asphalt-black", "Asphalt shingles, charcoal", "#4a4d51", "#303235", "asphalt"],
+    ["asphalt-brown", "Asphalt shingles, brown", "#75665a", "#4e433a", "asphalt"],
+    ["asphalt-weathered", "Asphalt shingles, weathered", "#85807a", "#5e5a55", "asphalt"],
+    ["slate-roof", "Slate", "#5d6670", "#3c434a", "slate"],
+    ["slate-mixed", "Slate, gray-green", "#6b746c", "#444b45", "slate"],
+    ["wood-shakes", "Wood shakes", "#9b7a58", "#584330", "shake"],
+    ["wood-shakes-gray", "Wood shakes, weathered", "#958f86", "#56524c", "shake"],
+    ["metal-seam", "Standing seam metal", "#5a6066", undefined, "seam"],
+    ["metal-black", "Standing seam, black", "#35383b", "#1f2123", "seam"],
+    ["metal-copper", "Standing seam, aged copper", "#7ba394", "#557a6d", "seam"],
+  ]),
   ...all("tile", [
     ["tile-white-12", "White, 12 in", "#e6e7e3", "#b5b8b5", "tile12"],
     ["tile-gray-12", "Gray, 12 in", "#cdd2d1", "#a4aaa9", "tile12"],
@@ -109,6 +156,11 @@ export const MATERIALS: readonly Material[] = [
     ["flagstone", "Flagstone", "#9a9384", "#75705f", "flags"],
     ["marble-floor", "Marble, 12 in", "#ecebe8", "#c6c7c8", "tile12"],
     ["brick", "Brick", "#94594a", "#bcb0a2", "brick"],
+    ["brick-tan", "Tan brick", "#b89a7a", "#d8cfc0", "brick"],
+    ["brick-dark", "Dark brick", "#6d4338", "#9b8f82", "brick"],
+    ["fieldstone", "Fieldstone", "#9a948a", "#c9c3b6", "fieldstone"],
+    ["fieldstone-tan", "Fieldstone, tan", "#b5a58b", "#d9d0bf", "fieldstone"],
+    ["limestone", "Cut limestone", "#cfc6b2", "#b0a68f", "ashlar"],
     ["concrete", "Concrete", "#b9b9b5"],
     ["concrete-dark", "Dark concrete", "#7f807e"],
   ]),
@@ -136,17 +188,34 @@ export const MATERIALS: readonly Material[] = [
   ]),
 ];
 
+for (const id of [
+  "clapboard",
+  "wide-lap",
+  "board-batten",
+  "shingles",
+  "stucco",
+  "smooth",
+  "brick",
+  "asphalt",
+  "metal-seam",
+])
+  for (const m of MATERIALS) if (m.id === id) m.paint = true;
+
 const byId = new Map(MATERIALS.map((m) => [m.id, m]));
 export const material = (id: string): Material | undefined => byId.get(id);
 
 /** What a role is made of as a rule; the rest are painted. */
 export const groupOf = (role: Role | undefined): MaterialGroup | undefined =>
-  role === "floor" || role === "deck"
-    ? "wood"
-    : role === "wetFloor" || role === "tile"
-      ? "tile"
-      : role === "workFloor" || role === "foundation" || role === "masonry"
-        ? "stone"
-        : role === "counter"
-          ? "counter"
-          : undefined;
+  role === "siding" || role === "siding2"
+    ? "siding"
+    : role === "roof"
+      ? "roofing"
+      : role === "floor" || role === "deck"
+        ? "wood"
+        : role === "wetFloor" || role === "tile"
+          ? "tile"
+          : role === "workFloor" || role === "foundation" || role === "masonry"
+            ? "stone"
+            : role === "counter"
+              ? "counter"
+              : undefined;

@@ -189,6 +189,7 @@ describe("painting with a click", () => {
     );
     flush();
     expect(ui.brush()?.color).toEqual(RED);
+    expect(ui.brush()?.finish).toMatchObject({ kind: "material", id: "clapboard" });
   });
 
   test("glass and the cut tops of walls can't be painted", () => {

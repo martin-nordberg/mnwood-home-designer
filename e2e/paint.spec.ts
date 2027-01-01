@@ -84,7 +84,15 @@ test("two schemes to switch between, seen by pointing at them [COLOR-09]", async
   await outside.getByRole("button", { name: "New scheme" }).click();
   await outside.getByRole("button", { name: "Siding: Usual color" }).click();
   await outside.getByRole("button", { name: "Barn red" }).click();
-  await expect(outside.getByRole("button", { name: "Siding: Barn red" })).toBeVisible();
+  await expect(
+    outside.getByRole("button", { name: "Siding: Clapboard, 5 in, Barn red" }),
+  ).toBeVisible();
+  await outside
+    .getByRole("combobox", { name: "Siding: made of" })
+    .selectOption({ label: "Board and batten" });
+  await expect(
+    outside.getByRole("button", { name: "Siding: Board and batten, Barn red" }),
+  ).toBeVisible();
   const siding = () =>
     // biome-ignore lint/suspicious/noExplicitAny: test hook
     page.evaluate(() => (window as any).__mnhd.house.look.finishes.siding?.color);

@@ -51,7 +51,7 @@ const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
 const ROLES = [...INTERIOR_ROLES, ...EXTERIOR_ROLES] as const;
 const finish = v.variant("kind", [
   v.object({ kind: v.literal("paint"), color: id }),
-  v.object({ kind: v.literal("material"), id: v.string() }),
+  v.object({ kind: v.literal("material"), id: v.string(), color: v.optional(id) }),
   v.object({ kind: v.literal("role"), role: v.picklist(ROLES) }),
 ]);
 const finishes = v.object(

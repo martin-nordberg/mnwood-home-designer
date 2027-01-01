@@ -501,6 +501,8 @@ Each kind has a data entry with its usual size (`data/fixtures.ts`) and a small 
 - The 3-D views show a yard of 40 ft around everything, filled with earth, so that in an elevation the ground hides what's below it. **View → Ground** takes it away. While walking it goes on to the horizon. It's too steep to walk where it rises more than it goes along.
 - Foundation walls appear by themselves: the lowest level's walls continue down to the ground.
 
+**Siding and roofing** are materials too, with patterns computed in the shader (`render/surfaces.ts`) [ROOF-06]. Their rows run level: around the house by the height over the site, and up a roof along its slope. Kind and color are separate. A material marked `paint` keeps its pattern when paint is put on it, and another siding keeps the color (`over()` in `derive/finishes.ts`), so the finish `{kind: "material", id, color?}` can hold both. Siding is clapboard and roofs are asphalt shingles until something else is chosen.
+
 ### 9.8 Buildings, decks and porches
 
 - Every building goes through the same evaluation, so an outbuilding can do whatever the house can [SITE-01, SITE-02].

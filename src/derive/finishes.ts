@@ -102,14 +102,39 @@ function resolved(f: Finish | undefined, look: Look): Finish | undefined {
 }
 
 /** Darker, for the joints between boards. */
-const dark = (hex: string) =>
+const dark = (hex: string, to = 0.66) =>
   `#${[1, 3, 5]
     .map((i) =>
-      Math.round(Number.parseInt(hex.slice(i, i + 2), 16) * 0.66)
+      Math.round(Number.parseInt(hex.slice(i, i + 2), 16) * to)
         .toString(16)
         .padStart(2, "0"),
     )
     .join("")}`;
+
+/** Without shadows between its parts. */
+const SOFT: ReadonlySet<PatternId> = new Set(["stucco", "brick"]);
+
+/**
+ * One finish put on another. Paint on siding or brick changes its color and not what it is, and
+ * another siding keeps the color.
+ */
+export function over(top: Finish | undefined, under: Finish | undefined): Finish | undefined {
+  if (!top || !under) return top ?? under;
+  if (top.kind === "paint" && under.kind === "material" && material(under.id)?.paint)
+    return { ...under, color: top.color };
+  if (top.kind === "material" && !top.color) {
+    const m = material(top.id);
+    const color = under.kind === "role" ? undefined : under.color;
+    if (m?.paint && m.group === "siding" && color) return { ...top, color };
+  }
+  return top;
+}
+
+/** What something is made of before anything is said about it. */
+export const usualFinish = (role: Role | undefined): Finish | undefined => {
+  const id = role && ROLES[role].material;
+  return id ? { kind: "material", id } : undefined;
+};
 
 /** Boards are for floors, and ceilings; a cabinet of the same wood has none. */
 const BOARDS: readonly (Role | undefined)[] = ["floor", "wetFloor", "workFloor", "deck", "ceiling"];
@@ -123,6 +148,15 @@ function skinFor(f: Finish | undefined, look: Look, role?: Role): Skin | undefin
   if (r?.kind === "material") {
     const m = material(r.id);
     if (!m) return undefined;
+    const paint = r.color && m.paint ? look.colors[r.color]?.hex : undefined;
+    if (paint)
+      return m.pattern
+        ? {
+            color: paint,
+            pattern: m.pattern,
+            second: dark(paint, SOFT.has(m.pattern) ? 0.86 : 0.62),
+          }
+        : { color: paint };
     const pattern =
       m.pattern ?? (m.group === "wood" && BOARDS.includes(role) ? "planks" : undefined);
     return pattern
@@ -145,10 +179,13 @@ export const colorOf = (f: Finish | undefined, look: Look): string | undefined =
 export function skinOf(s: Surface, look: Look, brush?: Finish): Skin {
   const { role, base } = s;
   if (s.look) return s.look;
+  const own = role && base === ROLES[role].base ? usualFinish(role) : undefined;
+  const scheme = over(role && resolved(look.finishes[role], look), own);
+  const said = resolved(brush, look) ?? resolved(s.set, look);
   const skin =
-    skinFor(brush, look, role) ??
+    (said && skinFor(over(said, over(brush && resolved(s.set, look), scheme)), look, role)) ??
     skinFor(s.set, look, role) ??
-    (role && skinFor(look.finishes[role], look, role)) ??
+    (role && look.finishes[role] && skinFor(scheme, look, role)) ??
     (role && base === ROLES[role].base ? usual(role, look) : { color: base });
   // A step is one board.
   return skin.pattern === "planks" && s.own?.kind === "stair" ? { color: skin.color } : skin;

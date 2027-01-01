@@ -49,7 +49,10 @@ export function roomList(design: Design, v: Variant): RoomList {
   const scheme = { ...indoor?.finishes, ...outdoor?.finishes };
   const named = (f: Finish | undefined): string | undefined => {
     if (f?.kind === "role") return named(scheme[f.role]) ?? "Usual color";
-    if (f?.kind === "material") return material(f.id)?.name;
+    if (f?.kind === "material") {
+      const c = f.color && colors[f.color];
+      return [material(f.id)?.name, ...(c ? [colorLabel(c)] : [])].join(", ");
+    }
     const c = f && colors[f.color];
     return c && colorLabel(c);
   };
@@ -57,7 +60,7 @@ export function roomList(design: Design, v: Variant): RoomList {
   const used = new Map<ColorId, Set<string>>();
   const use = (f: Finish | undefined, where: string) => {
     const said = f?.kind === "role" ? scheme[f.role] : f;
-    if (said?.kind !== "paint" || !colors[said.color]) return;
+    if (!said || !("color" in said) || !said.color || !colors[said.color]) return;
     used.set(said.color, (used.get(said.color) ?? new Set()).add(where));
   };
   for (const [role, f] of Object.entries(scheme)) use(f, ROLES[role as Role].name);

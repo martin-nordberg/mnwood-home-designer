@@ -152,6 +152,55 @@ const fragmentShader = /* glsl */ `
       mix(chance(i), chance(i + vec2(1, 0)), f.x),
       mix(chance(i + vec2(0, 1)), chance(i + vec2(1, 1)), f.x), f.y);
   }
+  /** Siding, roofing and stone. Rows cast a shadow on the one below. */
+  vec2 outside(vec4 p, vec2 uv, float px) {
+    float seen = 1.0 - smoothstep(0.2, 0.55, px / p.y);
+    float line = max(p.w, px);
+    if (p.x > 9.5 && p.x < 10.5) {
+      // Strips over the joints, which are lighter on one side and throw a shadow on the other.
+      float x = mod(uv.x, p.y);
+      float w = max(px, 0.5);
+      float shade = smoothstep(p.z - px, p.z, x) * (1.0 - smoothstep(p.z + w, p.z + w + px, x));
+      float strip = 1.0 - smoothstep(p.z - px, p.z + px, x);
+      float fit = min(1.0, 0.9 / w);
+      return vec2(0.75 * shade * seen * fit, 1.0 + 0.05 * strip * seen);
+    }
+    if (p.x > 11.5 && p.x < 12.5) {
+      vec2 q = uv / vec2(p.y * 1.35, p.y), i = floor(q), f = fract(q);
+      float near = 9.0, next = 9.0, which = 0.0;
+      for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++) {
+          vec2 g = vec2(x, y), c = i + g;
+          vec2 d = g + 0.15 + 0.7 * vec2(chance(c), chance(c + 31.7)) - f;
+          float l = dot(d, d);
+          if (l < near) { next = near; near = l; which = chance(c + 7.3); }
+          else next = min(next, l);
+        }
+      float gap = (sqrt(next) - sqrt(near)) * p.y;
+      float joint = 1.0 - smoothstep(line * 0.7, line * 0.7 + max(px, 0.3), gap);
+      return vec2(joint * seen * 0.85, 1.0 + (which - 0.5) * 0.36 * seen);
+    }
+    float row = floor(uv.y / p.y), up = uv.y - row * p.y;
+    float shift = chance(vec2(row, 5.0));
+    if (p.x > 12.5) {
+      float x = uv.x / p.z + 0.5 * mod(row, 2.0) + 0.2 * shift;
+      float d = min(min(up, p.y - up), min(fract(x), 1.0 - fract(x)) * p.z);
+      float joint = 1.0 - smoothstep(line * 0.5, line * 0.5 + px, d);
+      return vec2(joint * seen * 0.9, 1.0 + (chance(vec2(floor(x), row)) - 0.5) * 0.16 * seen);
+    }
+    // The butt's shadow falls on the top of the row under it.
+    float shadow = smoothstep(p.y - line - px, p.y - line, up) * min(1.0, p.w / line * 1.3);
+    if (p.x < 9.5)
+      return vec2(shadow * seen * 0.8, 1.0 + 0.05 * (0.5 - up / p.y) * seen);
+    float x = uv.x / p.z + shift;
+    float cell = floor(x);
+    // No two are quite as wide.
+    float cut = 0.35 * (chance(vec2(cell, row)) - 0.5);
+    float side = abs(fract(x) - 0.5 - cut) * p.z;
+    float gap = (1.0 - smoothstep(0.12, 0.12 + px, side)) * min(1.0, 0.24 / max(px, 0.24));
+    float mine = chance(vec2(fract(x) - 0.5 < cut ? cell : cell + 1.0, row + 0.5));
+    return vec2(max(shadow * 0.85, gap * 0.7) * seen, 1.0 + (mine - 0.5) * 0.17 * seen);
+  }
   /** How much of the other color there is, and how light this board or tile is. */
   vec2 pattern(vec4 p, vec2 uv, float px) {
     float kind = p.x;
@@ -159,7 +208,7 @@ const fragmentShader = /* glsl */ `
     float line = max(p.w, px);
     // Too small to see, it's an even color.
     float seen = 1.0 - smoothstep(0.25, 0.6, px / min(size.x, size.y));
-    if (kind > 6.5) {
+    if (kind > 6.5 && kind < 8.5) {
       if (kind > 7.5) {
         float wave = uv.x + 0.6 * uv.y + 14.0 * noise(uv / 17.0) + 5.0 * noise(uv / 5.0);
         float d = abs(fract(wave / size.x) - 0.5);
@@ -169,6 +218,7 @@ const fragmentShader = /* glsl */ `
       seen = 1.0 - smoothstep(0.4, 1.2, px / size.x);
       return vec2(mix(size.y, grain, seen), 1.0);
     }
+    if (kind > 8.5) return outside(p, uv, px);
     vec2 cell, at, whole = size;
     if (kind > 5.5) {
       vec2 q = vec2(uv.x + uv.y, uv.y - uv.x) * 0.70711 / size.x;
@@ -217,6 +267,14 @@ const fragmentShader = /* glsl */ `
     if (which > 0) {
       vec3 f = abs(vFace);
       vec2 uv = f.z > 0.6 ? vPlace.xy : f.y > f.x ? vPlace.xz : vPlace.yz;
+      if (PATTERNS[which - 1].x > 8.5) {
+        float across = length(vFace.xy);
+        // Rows are level: all around the house, and up a roof.
+        if (across > 0.17)
+          uv = vec2(
+            dot(vPlace.xy, vec2(-vFace.y, vFace.x) / across),
+            (across > 0.99 ? vWorld.z : vPlace.z) / across);
+      }
       float px = max(length(dFdx(uv)), length(dFdy(uv)));
       vec2 p = pattern(PATTERNS[which - 1], uv, px);
       own = mix(own * p.y, vPattern.rgb, p.x);

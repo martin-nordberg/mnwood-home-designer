@@ -2,7 +2,7 @@
 
 import type { Draft } from "immer";
 import { ROLES } from "../data/looks.ts";
-import type { Own } from "../derive/finishes.ts";
+import { type Own, over, usualFinish } from "../derive/finishes.ts";
 import {
   type BuildingId,
   type Design,
@@ -80,7 +80,8 @@ function* keepers(d: Design): Generator<Keeps> {
 export function dropColors(draft: Draft<Design>): void {
   const used = new Set<string>();
   for (const { finishes } of keepers(plain(draft) as Design))
-    for (const f of Object.values(finishes ?? {})) if (f?.kind === "paint") used.add(f.color);
+    for (const f of Object.values(finishes ?? {}))
+      if (f && "color" in f && f.color) used.add(f.color);
   for (const id of Object.keys(draft.colors)) if (!used.has(id)) delete draft.colors[id];
 }
 
@@ -90,7 +91,7 @@ export function takeColor(
   finish: Finish | undefined,
   color: PaintColor | undefined,
 ): { error: string } | undefined {
-  if (finish?.kind !== "paint") return undefined;
+  if (!finish || !("color" in finish) || !finish.color) return undefined;
   const c = color ?? draft.colors[finish.color];
   if (!c || c.id !== finish.color) return { error: "That color isn't in the design." };
   draft.colors[c.id] = { ...c };
@@ -117,8 +118,9 @@ export const paint = defineCommand<{
         return { error: "A scheme needs a color of its own for that." };
       const h = holder(v, t);
       if (!h) return { error: "That isn't there anymore." };
-      const { [h.key]: _, ...rest } = h.on.finishes ?? {};
-      const next = finish ? { ...rest, [h.key]: { ...finish } } : rest;
+      const { [h.key]: was, ...rest } = h.on.finishes ?? {};
+      const under = was ?? (t.kind === "role" ? usualFinish(t.role) : undefined);
+      const next = finish ? { ...rest, [h.key]: { ...(over(finish, under) as Finish) } } : rest;
       if (t.kind === "role" || Object.keys(next).length) h.on.finishes = next;
       else delete h.on.finishes;
     }
