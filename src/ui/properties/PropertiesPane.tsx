@@ -30,6 +30,7 @@ import { turnedPlace } from "../../tools/siteSelect.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { CabinetStyleFields } from "./CabinetStyleFields.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
+import { GroundFields } from "./GroundFields.tsx";
 import { BUILDING_NAMES } from "./labels.ts";
 import { PaintPane } from "./PaintPane.tsx";
 import {
@@ -258,6 +259,7 @@ function BuildingProperties(props: { id: BuildingId }) {
             <span class="prop-readonly">{building().levelOrder.length}</span>
           </Row>
           <AreaRows building={building()} levels={building().levelOrder} />
+          <GroundFields id={props.id} />
           <h3>Trim</h3>
           <TrimFields building={props.id} own={building().trim} />
           <h3>Cabinets</h3>

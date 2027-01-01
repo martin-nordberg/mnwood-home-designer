@@ -5,9 +5,9 @@ import type { Session } from "../app/session.ts";
 import { addItem } from "../commands/items.ts";
 import { FIXTURES } from "../data/fixtures.ts";
 import { roomUnder } from "../derive/cabinetRuns.ts";
+import { groundBy } from "../derive/ground.ts";
 import { againstFaces, backToWall, facesOf, itemAxes, itemCorners } from "../derive/items.ts";
 import type { P2 } from "../derive/wallGraph.ts";
-import { groundOf } from "../flow/grid.ts";
 import { newId } from "../model/ids.ts";
 import type { Fixture, Level } from "../model/types.ts";
 import { fixturePaths } from "../plan/fixtureShapes.ts";
@@ -49,7 +49,7 @@ export function fixtureTool(session: Session): Tool {
     // Outdoors it stands on the ground.
     const { building, levelId, variant } = session.place();
     const out = !room && !!building && building.firstFloor === levelId;
-    const ground = out ? groundOf(variant) - building.place.floorZ : 0;
+    const ground = out ? groundBy(variant, building, p.p) : 0;
     return {
       type: "fixture",
       kind,

@@ -180,6 +180,8 @@ export interface UiState {
   chooseSite(): void;
   dimensionsVisible: Accessor<boolean>;
   /** In 3-D. */
+  groundShown: Accessor<boolean>;
+  setGroundShown(shown: boolean): void;
   roofsShown: Accessor<boolean>;
   setRoofsShown(shown: boolean): void;
   /** What 3-D leaves out, to look inside [VIEW-05]: all above the chosen level, and the walls
@@ -278,6 +280,7 @@ export function createUiState(): UiState {
   const [unit, setUnit] = createSignal<UnitId | undefined>(undefined);
   const [chosen, setChosen] = createSignal<Chosen>({});
   const [dimensionsVisible, setDimensionsVisible] = createSignal(true);
+  const [groundShown, setGroundShown] = createSignal(true);
   const [roofsShown, setRoofsShown] = createSignal(true);
   const [dollhouse, setDollhouse] = createSignal({ above: false, walls: false });
   const [oneBuilding, setOneBuilding] = createSignal(false);
@@ -308,6 +311,8 @@ export function createUiState(): UiState {
   return {
     tool,
     setTool: (t) => setTool(t),
+    groundShown,
+    setGroundShown: (shown) => setGroundShown(shown),
     roofsShown,
     dollhouse,
     setDollhouse: (c) => setDollhouse((d) => ({ ...d, ...c })),

@@ -43,7 +43,7 @@ import { unitOf, unitSpec } from "./units.ts";
 import { inPolygon, type P2, type RoomArea, type Segment } from "./wallGraph.ts";
 
 export interface PieceItem {
-  kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney" | "item";
+  kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney" | "item" | "feature";
   id: string;
   /** If it isn't the one it's drawn with. */
   level?: string;
@@ -205,7 +205,7 @@ function* walls(level: Level, beside: Beside): Generator<Piece> {
       const name = side ? "right" : "left";
       const room = named[side];
       return (side ? s.rightRoom : s.leftRoom) < 0
-        ? surface("siding", { ...mine, key: name })
+        ? surface(beside.cellar ? "foundation" : "siding", { ...mine, key: name })
         : surface("wall", { ...mine, key: room ? `${name}/${room.id}` : name }, room);
     };
     const surfaces = [

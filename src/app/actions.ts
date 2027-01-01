@@ -171,6 +171,7 @@ const DEFS: Def[] = [
   { id: "view.layout.side", label: "Two views", hint: "Two views: plan and 3-D" },
   { id: "view.layout.quad", label: "Four views" },
   { id: "view.dimensions", label: "Dimensions" },
+  { id: "view.ground", label: "Ground", hint: "Ground and garden in 3-D views" },
   {
     id: "view.roofs",
     label: "Roofs in 3-D",
@@ -646,6 +647,10 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   bind("view.dimensions", {
     run: () => ui.setDimensionsVisible(!ui.dimensionsVisible()),
     checked: ui.dimensionsVisible,
+  });
+  bind("view.ground", {
+    run: () => ui.setGroundShown(!ui.groundShown()),
+    checked: ui.groundShown,
   });
   bind("view.roofs", {
     run: () => ui.setRoofsShown(!ui.roofsShown()),

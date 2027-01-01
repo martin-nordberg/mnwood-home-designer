@@ -23,6 +23,8 @@ export interface Beside {
   cabinets?: CabinetStyle;
   /** This level's floor, above the building's zero. */
   floor?: number;
+  /** Under the first floor. */
+  cellar?: true;
 }
 
 export function besideLevel(b: Building, id: LevelId): Beside {
@@ -37,6 +39,7 @@ export function besideLevel(b: Building, id: LevelId): Beside {
     ...levelStairs(b, id),
     ...levelRoofs(b, id),
     ...chimneyPart(b, id),
+    ...(at < b.levelOrder.indexOf(b.firstFloor) ? { cellar: true as const } : {}),
     ...(b.trim ? { trim: b.trim } : {}),
     ...(b.cabinets ? { cabinets: b.cabinets } : {}),
   };

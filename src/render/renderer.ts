@@ -21,17 +21,12 @@ import {
   type Intersection,
   LineBasicMaterial,
   LineSegments,
-  Mesh,
-  MeshBasicMaterial,
   type Object3D,
   OrthographicCamera,
-  Path,
   PerspectiveCamera,
   type Quaternion,
   Raycaster,
   Scene,
-  Shape,
-  ShapeGeometry,
   Sphere,
   Vector2,
   Vector3,
@@ -109,7 +104,6 @@ export interface SceneColors {
 export const EMPTY_BOUNDS = new Box3(new Vector3(0, 0, 0), new Vector3(480, 360, 108));
 const VIEW_ANIMATION_MS = 200;
 const SKY = new Color("#bcd6ec");
-const LAWN = "#93a57f";
 /** Up and down, in degrees, while walking. */
 const EYE_FOV = 62;
 export const MIN_UNITS_PER_PX = 0.005;
@@ -133,9 +127,9 @@ export class Renderer {
   protected width = 1;
   protected height = 1;
   private readonly grid = new LineSegments(new BufferGeometry(), new LineBasicMaterial());
-  /** What one walks on outdoors, seen only while walking. */
-  private readonly lawn = new Mesh(new ShapeGeometry(), new MeshBasicMaterial({ color: LAWN }));
   private gridShown = true;
+  /** It would stick out of ground that slopes. */
+  gridOn = true;
   private gridHoles = "";
   private pending = false;
   /** The viewports the next frame draws; all of them when the scene or the layout changed. */
@@ -181,8 +175,7 @@ export class Renderer {
     const fill = new DirectionalLight(0xffffff, 0.6);
     fill.position.set(-2, 1, 1);
     this.setGround(0);
-    this.lawn.visible = false;
-    this.scene.add(key, fill, this.grid, this.lawn, this.world, this.overlay);
+    this.scene.add(key, fill, this.grid, this.world, this.overlay);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -194,8 +187,6 @@ export class Renderer {
     this.resizeObserver.disconnect();
     this.grid.geometry.dispose();
     this.grid.material.dispose();
-    this.lawn.geometry.dispose();
-    this.lawn.material.dispose();
     this.renderer.dispose();
   }
 
@@ -229,8 +220,7 @@ export class Renderer {
     return () => this.viewportListeners.delete(fn);
   }
   private enterViewport(vp: Viewport): void {
-    this.lawn.visible = !!vp.eye;
-    this.grid.visible = !vp.eye && this.gridShown;
+    this.grid.visible = !vp.eye && this.gridShown && this.gridOn;
     for (const fn of this.viewportListeners) fn(vp);
   }
   protected viewsChanged(): void {
@@ -339,21 +329,6 @@ export class Renderer {
       else this.viewsChanged();
     };
     step();
-  }
-
-  /** The ground at a height, with holes for the basements. */
-  setLawn(z: number, holes: readonly (readonly (readonly [number, number])[])[]): void {
-    const far = 7000;
-    const shape = new Shape([
-      new Vector2(-far, -far),
-      new Vector2(far, -far),
-      new Vector2(far, far),
-      new Vector2(-far, far),
-    ]);
-    for (const h of holes) shape.holes.push(new Path(h.map(([x, y]) => new Vector2(x, y))));
-    this.lawn.geometry.dispose();
-    this.lawn.geometry = new ShapeGeometry(shape);
-    this.lawn.position.z = z;
   }
 
   /** Looks from someone's eyes; undefined goes back to the viewport's own frame. */

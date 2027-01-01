@@ -131,6 +131,10 @@
   text-anchor: middle;
 }
 
+.plan .plan-paper {
+  fill: var(--plan-paper, #fff);
+}
+
 .plan .plan-clear {
   fill: var(--plan-floor);
 }

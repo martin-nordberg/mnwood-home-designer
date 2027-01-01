@@ -6,6 +6,7 @@
 import { type Board, boardsMesh } from "./boards.ts";
 import { withArena } from "./kernel/arena.ts";
 import type { Kernel, MeshData, Vec2, Vec3 } from "./kernel/interface.ts";
+import { type LandSpec, landHeight } from "./land.ts";
 import { belowRoof } from "./roofs/mesh.ts";
 import type { P3 } from "./roofs/solve.ts";
 import { type Sweep, sweepMesh } from "./sweep.ts";
@@ -94,6 +95,8 @@ export interface SolidSpec {
   /** Trim along the edges of a room. */
   sweeps?: Sweep[];
   boards?: Board[];
+  /** Part of the ground: only its surface. */
+  land?: LandSpec;
   roof?: RoofSolid;
   /** The lines to draw, instead of one at every edge: closed loops of points. */
   loops?: Vec3[][];
@@ -122,6 +125,7 @@ export function buildSolid(k: Kernel, spec: SolidSpec): SolidMesh {
   });
   if (spec.roof) parts.push(roof(k, spec.roof));
   if (spec.ceiling) parts.push(ceiling(k, spec.ceiling));
+  if (spec.land) parts.push(ground(k, spec.land));
   if (spec.boards) parts.push(boardsMesh(spec.boards));
   if (spec.sweeps) parts.push(...spec.sweeps.map(sweepMesh));
   const joined = <A extends Float32Array | Uint8Array>(
@@ -271,6 +275,62 @@ function roof(k: Kernel, spec: RoofSolid): SolidMesh {
   for (let i = 0; i < out.slots.length; i++)
     if (out.slots[i] === 0 && Math.abs(out.normals[i * 3 + 2] as number) < 0.01) out.slots[i] = 2;
   return out;
+}
+
+/** The ground is seen from above, and has no lines of its own. */
+function ground(k: Kernel, { land, add, less, lift, step, down }: LandSpec): SolidMesh {
+  const mesh = withArena(k, (a) => {
+    const block = (o: Vec2[], z: number, h: number) =>
+      a.own(k.translate(a.own(k.extrude([o], h)), [0, 0, z]));
+    const all = a.own(k.union(add.map((o) => block(o, 0, 1))));
+    const left = a.own(
+      k.subtract(
+        all,
+        less.map((o) => block(o, -1, 3)),
+      ),
+    );
+    if (!land.parts.length && down === undefined)
+      return k.toMesh(a.own(k.translate(left, [0, 0, land.base + lift - 1])));
+    return k.toMesh(
+      a.own(
+        k.drape(left, land.parts.length ? step : 1e6, (x, y, z) =>
+          down !== undefined && z < 0.5 ? down - z : landHeight(land, x, y) + lift - 1,
+        ),
+      ),
+    );
+  });
+  const { positions: xyz, indices } = mesh;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const slots: number[] = [];
+  for (let t = 0; t < indices.length; t += 3) {
+    const [p, q, r] = [0, 1, 2].map((j) => {
+      const i = (indices[t + j] as number) * 3;
+      return [xyz[i], xyz[i + 1], xyz[i + 2]] as unknown as Vec3;
+    }) as [Vec3, Vec3, Vec3];
+    const [e, f] = [q, r].map((v) => [v[0] - p[0], v[1] - p[1], v[2] - p[2]]) as [
+      number[],
+      number[],
+    ];
+    const cross = (i: number, j: number) =>
+      (e[i] as number) * (f[j] as number) - (e[j] as number) * (f[i] as number);
+    const n = [cross(1, 2), cross(2, 0), cross(0, 1)] as [number, number, number];
+    const l = Math.hypot(...n);
+    if (l < 1e-9) continue;
+    const top = n[2] / l > 1e-3;
+    if (!top && down === undefined) continue;
+    positions.push(...p, ...q, ...r);
+    for (let j = 0; j < 3; j++) {
+      normals.push(n[0] / l, n[1] / l, n[2] / l);
+      slots.push(top ? 0 : 1);
+    }
+  }
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    slots: new Uint8Array(slots),
+    edges: new Float32Array(),
+  };
 }
 
 const ARCH_STEPS = 24;

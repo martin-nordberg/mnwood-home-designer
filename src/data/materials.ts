@@ -19,6 +19,11 @@ export const PATTERNS = {
   pile: [7, 0.35, 0.3, 0],
   veins: [8, 26, 0.12, 0],
   flags: [3, 20, 12, 0.5],
+  slabs: [2, 48, 48, 0.4],
+  pavers: [6, 4, 8, 0.25],
+  gravel: [7, 1.6, 0.4, 0],
+  grass: [7, 5, 0.45, 0],
+  flowers: [7, 4, 0.3, 0],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 export type PatternId = keyof typeof PATTERNS;
 export const PATTERN_IDS = Object.keys(PATTERNS) as PatternId[];

@@ -69,6 +69,12 @@ export interface Kernel {
    */
   triangulate(polygons: readonly Polygon2D[]): Uint32Array;
 
+  /**
+   * Splits every edge that's longer than this, and then moves each point up or down by what
+   * `by` gives for its place.
+   */
+  drape(s: Solid, longest: number, by: (x: number, y: number, z: number) => number): Solid;
+
   /** The separate pieces of a solid. */
   decompose(s: Solid): Solid[];
 

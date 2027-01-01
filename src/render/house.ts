@@ -26,6 +26,7 @@ import type { SelItem } from "../app/selection.ts";
 import { besideLevel } from "../derive/beside.ts";
 import { posed } from "../derive/doorMoves.ts";
 import { type Look, lookOf, type Skin, type Surface, skinOf } from "../derive/finishes.ts";
+import { landPieces, outdoorPieces } from "../derive/land.ts";
 import { levelPieces, type Piece } from "../derive/pieces.ts";
 import { looking } from "../derive/section.ts";
 import { sliceSolid } from "../geometry/slice.ts";
@@ -38,7 +39,18 @@ import { type Mark, SlotTable, surfaceMaterial, useSlots } from "./surfaces.ts";
 
 export type HouseItem = Extract<
   SelItem,
-  { kind: "wall" | "opening" | "room" | "stair" | "roof" | "dormer" | "chimney" | "item" }
+  {
+    kind:
+      | "wall"
+      | "opening"
+      | "room"
+      | "stair"
+      | "roof"
+      | "dormer"
+      | "chimney"
+      | "item"
+      | "feature";
+  }
 >;
 
 interface Shown {
@@ -60,6 +72,8 @@ interface LevelScene {
   group: Group;
   /** Inside it, to lift off by itself. */
   roofs: Group;
+  /** What of it depends on the ground. */
+  outdoors?: readonly Piece[];
   pieces?: readonly Piece[];
   shown: Map<string, Shown>;
 }
@@ -127,6 +141,8 @@ const CUT_COLOR = "#59636f";
 export class House {
   readonly group = new Group();
   private readonly levels = new Map<string, LevelScene>();
+  /** The ground, and what's on it. It isn't part of any building. */
+  private readonly land: LevelScene = { group: new Group(), roofs: new Group(), shown: new Map() };
   private readonly source: SolidSource;
   private readonly slots = new SlotTable();
   private readonly table: IUniform = { value: this.slots.texture };
@@ -150,6 +166,7 @@ export class House {
   private look: Look = { finishes: {}, colors: {} };
   private trial?: Trial;
   private roofsShown = true;
+  private landShown = true;
   private doors: ReadonlyMap<string, number> = new Map();
   private levelShown: (building: string, level: string) => boolean = () => true;
   private state: Record<"selected" | "hovered", (i: HouseItem) => boolean> = {
@@ -162,6 +179,7 @@ export class House {
       this.settle();
       onChange();
     });
+    this.group.add(this.land.group);
     const shared = {
       table: this.table,
       accent: this.accent,
@@ -201,10 +219,20 @@ export class House {
         group.position.set(b.place.x, b.place.y, z);
         group.rotation.z = (b.place.angle * Math.PI) / 180;
         const pieces = levelPieces(source, besideLevel(b, level));
-        if (scene.pieces === pieces) continue;
+        const outdoors = outdoorPieces(variant, b, level);
+        const same =
+          scene.outdoors?.length === outdoors.length &&
+          outdoors.every((p, i) => p === scene?.outdoors?.[i]);
+        if (scene.pieces === pieces && same) continue;
         scene.pieces = pieces;
-        this.syncLevel(scene, pieces, { building, level });
+        scene.outdoors = outdoors;
+        this.syncLevel(scene, [...pieces, ...outdoors], { building, level });
       }
+    }
+    const land = landPieces(variant);
+    if (this.land.pieces !== land) {
+      this.land.pieces = land;
+      this.syncLevel(this.land, land, { building: "", level: "" });
     }
     for (const [key, scene] of this.levels)
       if (!now.has(key)) {
@@ -228,6 +256,11 @@ export class House {
     for (const l of this.levels.values()) l.roofs.visible = shown;
   }
 
+  /** The ground in views where one doesn't walk. */
+  showLand(shown: boolean): void {
+    this.landShown = shown;
+  }
+
   /** Sets up the next view to be drawn or picked in. */
   cut(c: Cutaway): void {
     if (c.section) {
@@ -237,6 +270,13 @@ export class House {
     }
     const as = c.section ? 1 : 0;
     this.edges.clippingPlanes = c.section ? [this.plane] : null;
+    this.land.group.visible =
+      c.whole || (this.landShown && c.only === undefined && c.level === undefined);
+    for (const s of this.land.shown.values()) {
+      s.mesh.material = this.solid[as];
+      s.mesh.visible = s.ready && (!!c.whole || s.piece.id !== "far");
+      this.open(s, c.section && s.mesh.visible && s.piece.spec.land?.down !== undefined);
+    }
     for (const [key, l] of this.levels) {
       const [building, level] = key.split("/") as [string, string];
       const doll = c.under?.building === building ? c.under : undefined;
@@ -301,9 +341,13 @@ export class House {
     s.cap = undefined;
   }
 
+  private scenes(): LevelScene[] {
+    return [...this.levels.values(), this.land];
+  }
+
   /** Every mesh that can be clicked. */
   meshes(): Mesh[] {
-    return [...this.levels.values()].flatMap((l) =>
+    return this.scenes().flatMap((l) =>
       (l.group.visible ? [...l.shown.values()] : []).flatMap((s) =>
         s.mesh.visible && s.mesh.parent?.visible ? [s.mesh] : [],
       ),
@@ -394,7 +438,7 @@ export class House {
   highlight(state: House["state"], accent: string): void {
     this.state = state;
     this.accent.value.set(accent);
-    for (const l of this.levels.values()) for (const s of l.shown.values()) this.mark(s);
+    for (const l of this.scenes()) for (const s of l.shown.values()) this.mark(s);
   }
 
   /** Other colors for everything, as when a scheme is switched or tried out [COLOR-09]. */
@@ -411,7 +455,7 @@ export class House {
   }
 
   private repaint(): void {
-    for (const l of this.levels.values()) for (const s of l.shown.values()) this.paint(s);
+    for (const l of this.scenes()) for (const s of l.shown.values()) this.paint(s);
   }
 
   /** Only what it is now: a new shape brings its own colors. */
@@ -473,7 +517,10 @@ export class House {
     lines.visible = !piece.glass;
     mesh.add(lines);
     mesh.visible = false;
-    if (piece.item) mesh.userData.item = { ...at, ...piece.item } satisfies HouseItem;
+    if (piece.item)
+      mesh.userData.item = (
+        piece.item.kind === "feature" ? piece.item : { ...at, ...piece.item }
+      ) as HouseItem;
     const slots = this.slots.take();
     this.table.value = this.slots.texture;
     mesh.userData.at = at;
@@ -499,7 +546,7 @@ export class House {
 
   /** Shows the pieces whose meshes have come. */
   private settle(): void {
-    for (const { shown } of this.levels.values())
+    for (const { shown } of this.scenes())
       for (const s of shown.values()) {
         const made = s.next && this.source.get(s.next.key);
         if (!s.next || !made) continue;

@@ -19,10 +19,10 @@ import { cutBefore, wallNow } from "../../app/wallView.ts";
 import { isWindow } from "../../data/openings.ts";
 import { sideRight } from "../../derive/dimensions.ts";
 import { lookOf } from "../../derive/finishes.ts";
+import { groundAt, groundOf, landOf, sunken } from "../../derive/ground.ts";
 import { levelGraph } from "../../derive/levelGraph.ts";
 import { intoSection, toSite } from "../../derive/section.ts";
 import { siteBox, siteOutlines } from "../../derive/site.ts";
-import { groundOf, sunken } from "../../flow/grid.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
@@ -159,14 +159,14 @@ export function Viewports() {
         house.sync(place().variant);
         bounds = orEmpty(house.bounds());
         const v = place().variant;
-        r.setGround(house.bounds().isEmpty() ? 0 : groundOf(v) - 0.1, sunken(v));
+        r.setGround(house.bounds().isEmpty() ? 0 : groundOf(v) - 0.5, sunken(v));
       }
       return bounds.clone();
     };
     r.sideBounds = () => {
       const { buildingId } = place();
       if (!ui.oneBuilding()) return r.bounds();
-      return orEmpty(house.bounds((i) => i.building === buildingId));
+      return orEmpty(house.bounds((i) => i.kind !== "feature" && i.building === buildingId));
     };
     const wallCut = ({ ref, view }: FaceWall) =>
       cutBefore(place().variant.buildings[ref.building] as Building, view);
@@ -403,7 +403,7 @@ export function Viewports() {
       if (hit && up > 0.9) return ui.setFigure([hit.point.x, hit.point.y, hit.point.z]);
       if (hit) return;
       const [p, d] = [r.worldAt(vp, x, y), r.rayDir(vp, x, y)];
-      const z = groundOf(place().variant);
+      const z = groundAt(place().variant, [from[0], from[1]]);
       if (Math.abs(d.z) < 0.02) return;
       p.addScaledVector(d, (z - p.z) / d.z);
       ui.setFigure([p.x, p.y, z]);
@@ -433,10 +433,6 @@ export function Viewports() {
       const vps = r.getViewports();
       const active = vps[activeView] as Viewport;
       const vp = active.kind === "plan" ? (vps.find((v) => v.kind !== "plan") ?? active) : active;
-      const { variant } = place();
-      const ground = groundOf(variant);
-      // A basement would be under the lawn.
-      r.setLawn(ground - 0.2, sunken(variant));
       walking = { vp, before: r.cameraOf(vp) };
       setWalkIn(vp.id);
       selection.clear();
@@ -995,11 +991,14 @@ export function Viewports() {
         shown,
         colors: session.store.model().colors,
         roofs: ui.roofsShown(),
+        ground: ui.groundShown(),
         views: [ui.dollhouse(), ui.oneBuilding(), ui.section(), ui.wall()], // the renderer asks for these
       };
     },
-    ({ live: l, at, shown, roofs, colors }) => {
+    ({ live: l, at, shown, roofs, ground, colors }) => {
       l?.house.showRoofs(roofs);
+      l?.house.showLand(ground);
+      if (l) l.r.gridOn = !ground || !landOf(at.variant).parts.length;
       l?.house.showLevels((b, x) => shown.has(`${b}/${x}`));
       l?.house.sync(at.variant, colors);
       followWall?.();

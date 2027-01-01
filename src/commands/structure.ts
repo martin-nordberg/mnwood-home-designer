@@ -1,6 +1,7 @@
 /** The design's own settings, its site, buildings and levels [SITE-01, LEVEL-01, LEVEL-03]. */
 
 import { current, type Draft, original } from "immer";
+import { groundOf } from "../derive/ground.ts";
 import { boxOf, hasWalls, siteBox, siteOutlines } from "../derive/site.ts";
 import { newBuilding } from "../model/factory.ts";
 import type {
@@ -85,6 +86,30 @@ export const placeBuilding = defineCommand<{
     const b = building(draft, id, ctx);
     if (!b) return GONE;
     Object.assign(b.place, place);
+  },
+});
+
+/** How far the first floor is above the ground before it, and the ground along each side [SITE-08]. */
+export const setGround = defineCommand<{
+  id: BuildingId;
+  above?: number;
+  ground?: NonNullable<Building["ground"]>;
+}>({
+  id: "building.ground",
+  label: (a) => (a.ground ? "Change the ground" : "Raise the first floor"),
+  apply(draft, { id, above, ground }, ctx) {
+    const v = activeVariant(draft, ctx);
+    const b = v.buildings[id];
+    if (!b) return GONE;
+    // From here on the ground stays, whatever the first building does.
+    v.site.ground ??= groundOf(original(v) as Variant);
+    if (ground) b.ground = { ...ground };
+    if (above === undefined) return;
+    const by = v.site.ground + above - b.place.floorZ;
+    b.place.floorZ += by;
+    // Outdoor steps still come down to the ground.
+    for (const s of Object.values(b.stairs))
+      if (s.drop !== undefined) s.drop = Math.max(4, s.drop + by);
   },
 });
 

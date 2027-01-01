@@ -35,6 +35,8 @@ export interface Surface {
   mine?: true;
   room?: string;
   own?: Own;
+  /** What it always looks like, with its pattern. */
+  look?: Skin;
 }
 
 export const fixed = (base: string): Surface => ({ base });
@@ -142,6 +144,7 @@ export const colorOf = (f: Finish | undefined, look: Look): string | undefined =
 /** How a surface looks: by its own finish, its room's, the scheme's, or as usual. */
 export function skinOf(s: Surface, look: Look, brush?: Finish): Skin {
   const { role, base } = s;
+  if (s.look) return s.look;
   const skin =
     skinFor(brush, look, role) ??
     skinFor(s.set, look, role) ??

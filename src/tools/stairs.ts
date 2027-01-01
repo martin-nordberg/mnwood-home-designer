@@ -8,13 +8,14 @@ import type { Session } from "../app/session.ts";
 import { addStair, updateStair } from "../commands/stairs.ts";
 import { isWindow } from "../data/openings.ts";
 import { STAIR_WIDTH, STEP_TREAD } from "../data/stairs.ts";
+import { groundBy } from "../derive/ground.ts";
 import { againstFaces, facesOf } from "../derive/items.ts";
 import { onWall, toWall, wallAxes } from "../derive/openings.ts";
 import { inStair, resolveStair, type StairPlan, stairBox, stairPlan } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import { newId } from "../model/ids.ts";
 import { floorHeights } from "../model/levels.ts";
-import type { Building, Level, Stair, StairId } from "../model/types.ts";
+import type { Building, Level, Stair, StairId, Variant } from "../model/types.ts";
 import { pathData, polygonOps } from "../plan/primitives.ts";
 import { roundTo, stepFor } from "../plan/snap.ts";
 import { hostAt } from "./opening.ts";
@@ -66,7 +67,10 @@ export function stairTool(session: Session): Tool {
     if (!h || !b) return;
     const { stair: chosen, turn } = ui.drawing();
     const shape = chosen === "outdoor" ? "straight" : chosen;
-    const drop = chosen === "outdoor" ? usualDrop(b, h.at.level, h.level) : undefined;
+    const drop =
+      chosen === "outdoor"
+        ? usualDrop(session.place().variant, b, h.at.level, h.level, p.p)
+        : undefined;
     const plain: Stair = {
       from: h.at.level,
       shape,
@@ -173,8 +177,11 @@ function stacked(b: Building, level: string, p: P2) {
 }
 
 /** From the floor to the ground, or past the structure under it if that's nearer. */
-function usualDrop(b: Building, id: string, level: Level): number {
-  return Math.max(level.floorThickness, b.place.floorZ + (floorHeights(b).get(id) ?? 0), 6);
+function usualDrop(v: Variant, b: Building, id: string, level: Level, p: P2): number {
+  const floor = floorHeights(b).get(id) ?? 0;
+  // Until the ground has been looked at, the first floor is a little above it.
+  if (v.site.ground === undefined) return Math.max(level.floorThickness, b.place.floorZ + floor, 6);
+  return Math.max(6, Math.round((floor - groundBy(v, b, p)) * 4) / 4);
 }
 
 /** Outdoor steps go up to the outside of the nearest wall, in the middle of a door if it's near. */

@@ -28,7 +28,7 @@ test("a level starts from the walls below, shows them faintly, and hides in 3-D 
     page.evaluate(() => {
       type Shown = { meshes(): { userData: { item?: { level: string } } }[] };
       const { house } = (window as unknown as { __mnhd: { house: Shown } }).__mnhd;
-      return new Set(house.meshes().map((m) => m.userData.item?.level)).size;
+      return new Set(house.meshes().flatMap((m) => m.userData.item?.level ?? [])).size;
     });
   await expect.poll(levels).toBe(1);
   await eye.click();

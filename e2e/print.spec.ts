@@ -126,7 +126,8 @@ test("plans and views are saved as PNG [OUT-01, OUT-02]", async ({ page }) => {
     .toBeGreaterThanOrEqual(2399);
   const iso = await picture(page);
   expect(iso.ink).toBeGreaterThan(800);
-  expect(iso.ink).toBeLessThan(7000);
+  // White stays around the lawn.
+  expect(iso.ink).toBeLessThan(12_000);
 });
 
 test("an elevation prints as lines, with its floors [OUT-01]", async ({ page }) => {

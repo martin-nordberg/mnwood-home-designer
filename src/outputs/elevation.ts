@@ -2,6 +2,7 @@
 
 import { type Side, sideRight } from "../derive/dimensions.ts";
 import { levelGraph } from "../derive/levelGraph.ts";
+import type { P2 } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
 import { floorHeights } from "../model/levels.ts";
 import type { Building } from "../model/types.ts";
@@ -24,7 +25,7 @@ export function elevationPrims(
   b: Building,
   side: Side,
   lines: Lines,
-  { text, dims }: { text: number; dims: boolean },
+  { text, dims, ground }: { text: number; dims: boolean; ground?: readonly P2[] },
 ): Prim[] {
   if (!lines.length) return [];
   let d = "";
@@ -43,9 +44,22 @@ export function elevationPrims(
     z1 = Math.max(z1, ay, by);
   }
   const wide = 4 * text;
-  const [west, east, foot] = [x0 - wide, x1 + wide, -z0 + text * 0.25];
-  const ground = `M${west} ${-z0}L${east} ${-z0}L${east} ${foot}L${west} ${foot}Z`;
-  const out: Prim[] = [path("lines", "thin", d), path("ground", "wall", ground)];
+  const [west, east] = [x0 - wide, x1 + wide];
+  // The ground, as far as the drawing goes. What's under it isn't drawn.
+  const level = (ground ?? []).filter(([x]) => x > west && x < east);
+  const [first, last] = [level[0]?.[1] ?? z0, level.at(-1)?.[1] ?? z0];
+  const line: P2[] = [[west, first], ...level, [east, last]];
+  const deep = Math.min(z0, ...line.map((p) => p[1])) - 2;
+  const go = (points: readonly P2[], down = 0) =>
+    points.map(([x, z], i) => `${i || down ? "L" : "M"}${round(x)} ${round(down - z)}`).join("");
+  const under = `${go(line)}L${east} ${-deep}L${west} ${-deep}Z`;
+  const edge = `${go(line)}${go([...line].reverse(), text * 0.25)}Z`;
+  const buried =
+    z0 < Math.min(...line.map((p) => p[1])) - 0.5 || level.some(([, z]) => z > z0 + 0.5);
+  const out: Prim[] = [path("lines", "thin", d)];
+  if (buried) out.push(path("under", "paper", under));
+  out.push(path("ground", "wall", edge));
+  z0 = Math.min(...line.map((p) => p[1]));
   if (!dims) return out;
 
   const across = sideRight[side];
@@ -80,8 +94,8 @@ export function elevationPrims(
   const xs = Object.values(b.levels)
     .flatMap((l) => levelGraph(l).outlines.flat())
     .map(([x, y]) => x * across[0] + y * across[1]);
-  const under = z0 - 2.6 * text;
-  if (xs.length) measure("width", [Math.min(...xs), under], [Math.max(...xs), under]);
+  const below = z0 - 2.6 * text;
+  if (xs.length) measure("width", [Math.min(...xs), below], [Math.max(...xs), below]);
   measure("height", [x0 - 2.5 * text, z0], [x0 - 2.5 * text, z1]);
   // Each floor, on the right.
   const floors = floorHeights(b);

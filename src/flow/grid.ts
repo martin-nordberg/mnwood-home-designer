@@ -6,6 +6,7 @@
 
 import { runAreas } from "../derive/cabinetShape.ts";
 import { levelChimneys } from "../derive/chimneys.ts";
+import { groundAlong, groundBy, landOf } from "../derive/ground.ts";
 import { standingRoom } from "../derive/headroom.ts";
 import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { onWall, openingAxes, openingOutline, outward } from "../derive/openings.ts";
@@ -13,6 +14,7 @@ import { chimneysOn } from "../derive/roofs.ts";
 import { fromSite, toSite } from "../derive/section.ts";
 import { flightBox, levelStairs, type StairPlan, stairPlan } from "../derive/stairs.ts";
 import type { P2 } from "../derive/wallGraph.ts";
+import { landHeight } from "../geometry/land.ts";
 import { floorHeights } from "../model/levels.ts";
 import {
   type Building,
@@ -83,8 +85,6 @@ export interface Link {
 export interface WalkGrid {
   sheets: Sheet[];
   links: Link[];
-  /** The height of the ground, in the site. */
-  ground: number;
 }
 
 const isWay = (t: OpeningType) =>
@@ -213,12 +213,22 @@ function measure(s: Sheet): Sheet {
 
 const known = new WeakMap<object, { key: string; sheet: Sheet }>();
 
+/** Is the ground before an outer door near enough to its floor to step out? */
+function leadsOut(level: Level, o: Opening, floorZ: number, ground: (p: P2) => number): boolean {
+  const w = openingAxes(level, o);
+  const out = w && outward(level, o);
+  if (!w || !out) return false;
+  const [x, y] = onWall(w, o.at, (w.left + w.right) / 2);
+  return Math.abs(floorZ - ground([x + out[0] * 24, y + out[1] * 24])) <= DOORSTEP;
+}
+
 function levelSheet(
   b: Building,
   building: BuildingId,
   id: LevelId,
   floorZ: number,
-  ground: number,
+  /** The ground at a place of the building, over its zero. */
+  ground: (p: P2) => number,
 ) {
   const level = b.levels[id];
   if (!level) return undefined;
@@ -230,7 +240,9 @@ function levelSheet(
     ...wells.flatMap((s) => s.well),
     ...levelChimneys(b, id, chimneysOn(b, id)).map((c) => c.outline),
   ];
-  const outside = Math.abs(b.place.floorZ + floorZ - ground) <= DOORSTEP;
+  const ways = Object.entries(level.openings).filter(([, o]) => isWay(o.type) && o.sill < STEP);
+  /** The doors that lead out onto the ground. */
+  const outside = ways.flatMap(([door, o]) => (leadsOut(level, o, floorZ, ground) ? [door] : []));
   // An attic's roof can change without the level.
   const roofs = level.attic ? JSON.stringify([b.roofs, b.dormers]) : "";
   const key = JSON.stringify([building, id, b.place, floorZ, outside, closed]) + roofs;
@@ -242,11 +254,10 @@ function levelSheet(
     g.segments.flatMap((x) => [...x.polygon, x.from, x.to]),
     DOOR_RUN + CELL,
   );
-  const ways = Object.entries(level.openings).filter(([, o]) => isWay(o.type) && o.sill < STEP);
-  for (const [, o] of ways) {
+  for (const [door, o] of ways) {
     const w = openingAxes(level, o);
     const out = w && outward(level, o);
-    if (!w || !out || !outside) continue;
+    if (!w || !out || !outside.includes(door)) continue;
     const left = -w.u[1] * out[0] + w.u[0] * out[1] > 0;
     const [face, far] = left ? [w.left, w.left + DOOR_RUN] : [w.right, w.right - DOOR_RUN];
     const [from, to] = [o.at - o.width / 2, o.at + o.width / 2];
@@ -340,27 +351,17 @@ function stairSheet(b: Building, building: BuildingId, plan: StairPlan, base: nu
   return s;
 }
 
-/** The ground is where the first building's lowest outdoor steps end, or its slab. */
-export function groundOf(v: Variant): number {
-  const b = v.buildings[v.buildingOrder[0] as BuildingId];
-  if (!b) return 0;
-  const drops = Object.values(b.stairs).flatMap((s) =>
-    s.drop === undefined ? [] : [s.drop - (floorHeights(b).get(s.from) ?? 0)],
-  );
-  const slab = b.levels[b.firstFloor]?.floorThickness ?? 0;
-  return b.place.floorZ - (drops.length ? Math.max(...drops) : slab);
-}
-
-/** Outlines in the site of what goes down into the ground: basements, and slabs lower than it. */
-export function sunken(v: Variant): P2[][] {
-  const ground = groundOf(v);
-  return Object.values(v.buildings).flatMap((b) => {
-    const id = b.levelOrder[0] as LevelId;
-    const level = b.levels[id];
-    const foot = b.place.floorZ + (floorHeights(b).get(id) ?? 0) - (level?.floorThickness ?? 0);
-    if (!level || foot > ground - 0.5) return [];
-    return levelGraph(level).outlines.map((o) => o.map((p) => toSite(b.place, p)));
-  });
+/** Nobody walks where the ground rises more than it goes along. */
+function tooSteep(s: Sheet): void {
+  const { cols, rows, cell } = s;
+  const was = s.floor.slice();
+  const at = (c: number, r: number) =>
+    was[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))] as number;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const up = Math.hypot(at(c + 1, r) - at(c - 1, r), at(c, r + 1) - at(c, r - 1));
+      if (up > 2 * cell) s.floor[r * cols + c] = Number.NaN;
+    }
 }
 
 const grids = new WeakMap<Variant, WalkGrid>();
@@ -368,19 +369,24 @@ const grids = new WeakMap<Variant, WalkGrid>();
 export function walkGrid(v: Variant): WalkGrid {
   const hit = grids.get(v);
   if (hit) return hit;
-  const ground = groundOf(v);
+  const land = landOf(v);
   const sheets: Sheet[] = [];
   const levelAt = new Map<string, number>();
   const footprints: P2[][] = [];
+  const groundIn = (b: Building) => (p: P2) => groundBy(v, b, p);
   for (const [id, b] of Object.entries(v.buildings))
     for (const [level, z] of floorHeights(b)) {
-      const s = levelSheet(b, id, level, z, ground);
+      const s = levelSheet(b, id, level, z, groundIn(b));
       if (!s) continue;
       levelAt.set(`${id}/${level}`, sheets.push(s) - 1);
       const l = b.levels[level];
-      const up = b.place.floorZ + z - ground;
-      if (l && up < 60 && up + l.ceiling > STEP)
-        for (const o of levelGraph(l).outlines) footprints.push(o.map((p) => toSite(b.place, p)));
+      if (!l) continue;
+      for (const o of levelGraph(l).outlines) {
+        const outline = o.map((p) => toSite(b.place, p));
+        const [low, high] = groundAlong(v, outline);
+        const floor = b.place.floorZ + z;
+        if (floor < high + 60 && floor + l.ceiling > low + STEP) footprints.push(outline);
+      }
     }
   const links: Link[] = [];
   /** Joins two sheets at the first place along a line where both have room. */
@@ -402,7 +408,11 @@ export function walkGrid(v: Variant): WalkGrid {
       Math.max(...all.map((p) => p[k])) - Math.min(...all.map((p) => p[k])) + 2 * YARD;
     const cell = Math.max(OUTDOOR_CELL, Math.ceil(Math.sqrt((span(0) * span(1)) / 250_000)));
     const s = sheet({ kind: "outside", place: HERE }, all, YARD, cell);
-    s.floor.fill(ground);
+    for (let i = 0; i < s.floor.length; i++) {
+      const [x, y] = cellMiddle(s, i);
+      s.floor[i] = land.parts.length ? landHeight(land, x, y) : land.base;
+    }
+    if (land.parts.length) tooSteep(s);
     for (const o of footprints) fill(s, [o], Number.NaN);
     for (const b of Object.values(v.buildings))
       for (const id of Object.keys(b.stairs))
@@ -431,18 +441,18 @@ export function walkGrid(v: Variant): WalkGrid {
     for (const [level, z] of floors) {
       const l = b.levels[level];
       const n = levelAt.get(`${id}/${level}`);
-      if (!l || n === undefined || Math.abs(b.place.floorZ + z - ground) > DOORSTEP) continue;
+      if (!l || n === undefined) continue;
       for (const { id: door } of (sheets[n] as Sheet).doors) {
         const o = l.openings[door];
         const w = o && openingAxes(l, o);
         const out = o && outward(l, o);
-        if (!w || !out) continue;
+        if (!w || !out || !leadsOut(l, o, z, groundIn(b))) continue;
         const left = -w.u[1] * out[0] + w.u[0] * out[1] > 0;
         join(n, outside, onWall(w, o.at, left ? w.left : w.right), out, b.place);
       }
     }
   }
-  const grid = { sheets, links, ground };
+  const grid = { sheets, links };
   grids.set(v, grid);
   return grid;
 }

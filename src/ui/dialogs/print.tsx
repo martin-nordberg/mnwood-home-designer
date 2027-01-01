@@ -4,6 +4,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Session } from "../../app/session.ts";
 import { wallNow } from "../../app/wallView.ts";
 import type { Side } from "../../derive/dimensions.ts";
+import { groundLine } from "../../derive/ground.ts";
 import { headroom } from "../../derive/headroom.ts";
 import { chimneysOn, roofsAt } from "../../derive/roofs.ts";
 import { levelStairs } from "../../derive/stairs.ts";
@@ -124,7 +125,11 @@ export async function openPrint(session: Session): Promise<void> {
           drawn && d.wall
             ? wallPrims(d.wall, drawn, { text, dims: c.dims })
             : drawn
-              ? elevationPrims(d.building, side as Side, drawn, { text, dims: c.dims })
+              ? elevationPrims(d.building, side as Side, drawn, {
+                  text,
+                  dims: c.dims,
+                  ground: groundLine(variant, d.building, side as Side),
+                })
               : [],
       };
     const id = d.key.split("/")[1] as string;

@@ -137,6 +137,19 @@ class ManifoldKernel implements Kernel {
     return new Uint32Array(tris.flat());
   }
 
+  drape(s: Solid, longest: number, by: (x: number, y: number, z: number) => number): Solid {
+    const fine = asManifold(s).refineToLength(longest);
+    try {
+      return asSolid(
+        fine.warp((p) => {
+          p[2] += by(p[0], p[1], p[2]);
+        }),
+      );
+    } finally {
+      fine.delete();
+    }
+  }
+
   decompose(s: Solid): Solid[] {
     return asManifold(s).decompose().map(asSolid);
   }

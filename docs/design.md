@@ -74,7 +74,7 @@ The requirements' principles [DP-01 to DP-07] decide any doubtful case. In pract
 
 ## 2. Technology and copied code
 
-The stack is Emmenwood Designer's, at the same versions to start with: TypeScript (strict), SolidJS 2, Vite, Bun, Mise, Three.js, three-mesh-bvh, manifold-3d, Comlink, Immer, Valibot, vite-plugin-pwa, Biome, Playwright and Wrangler [ARCH-02, ARCH-03, DEV-01]. The only addition is `delaunator` (ISC license), for the ground surface [DEV-02].
+The stack is Emmenwood Designer's, at the same versions to start with: TypeScript (strict), SolidJS 2, Vite, Bun, Mise, Three.js, three-mesh-bvh, manifold-3d, Comlink, Immer, Valibot, vite-plugin-pwa, Biome, Playwright and Wrangler [ARCH-02, ARCH-03, DEV-01]. Nothing was added to it [DEV-02].
 
 Emmenwood Designer is about 45,000 lines of source. I checked which parts depend on its woodworking model. The infrastructure mostly doesn't, and the feature code nearly all does [ARCH-07].
 
@@ -495,7 +495,10 @@ Each kind has a data entry with its usual size (`data/fixtures.ts`) and a small 
 ### 9.7 Ground
 
 - Each side of a building's bounding rectangle is *level at a height* or *sloping* (R-6) [SITE-08]. A walk-out basement is: back level at −8′, both sides sloping, front level at 0.
-- Points along those sides, plus the lot's edge at the base height, are joined into one surface with `delaunator`. Paving, beds and lawn are laid on it.
+- The ground is a function of the place, not a set of points, so no triangulation library is needed (`geometry/land.ts`). Straight out from a side, it keeps that side's height; around a corner it turns from one side's to the other's; between buildings, nearer ones count for more. Every building is level at the site's base until it's told otherwise. Walking, steps, the figure and the elevations all ask the same function.
+- The kernel splits a flat sheet finely and moves its points up and down. Paving, beds and lawn are cut out of each other first, so they never fight for the same place. In the flat case nothing is split.
+- Two level sides of different height meet in a step that melts into a bank farther out, held by a short stone wall.
+- The 3-D views show a yard of 40 ft around everything, filled with earth, so that in an elevation the ground hides what's below it. **View → Ground** takes it away. While walking it goes on to the horizon. It's too steep to walk where it rises more than it goes along.
 - Foundation walls appear by themselves: the lowest level's walls continue down to the ground.
 
 ### 9.8 Buildings, decks and porches
