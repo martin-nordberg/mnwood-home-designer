@@ -393,7 +393,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **FIX-10** [C][A] Ceiling lights and fans, later.
 - **FIX-11** [W][C] Furniture in 3-D.
 - **FIX-12** [M][A] Lay out cabinets **by the run**: drag along a wall, and the run fills with cabinets that you then divide and adjust. Appliances and sinks dropped in push the cabinets aside. Single cabinets can be placed too.
-- **FIX-13** [M][A] **Custom cabinets**, as if built for the spot: any width, height and depth, with a front divided freely into doors, drawers, shelves and open spaces. Angled ends, corner units and tops that follow a sloped ceiling are included [D]. A custom cabinet can be saved and reused in other designs [D].
+- **FIX-13** [M][A] **Custom cabinets**, as if built for the spot: any width, height and depth, with a front divided freely into doors, drawers, shelves and open spaces. Angled ends, corner units (with an angled front or a lazy Susan) and tops that follow a sloped ceiling are included [D]. A custom cabinet can be saved and reused in other designs [D].
 
 ### Decisions: built-ins and fixtures
 

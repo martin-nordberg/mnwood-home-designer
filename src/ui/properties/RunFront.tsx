@@ -2,7 +2,7 @@
 
 import { createMemo, For, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
-import { contentName } from "../../commands/cabinets.ts";
+import { unitName } from "../../commands/cabinets.ts";
 import { CABINETS, COUNTER } from "../../data/cabinets.ts";
 import { unitLook } from "../../derive/cabinetParts.ts";
 import { boxHeight, placedUnits } from "../../derive/cabinetRuns.ts";
@@ -54,7 +54,7 @@ export function RunFront(props: { run: CabinetRun; style: CabinetStyle }) {
             role="button"
             tabindex="0"
             class={["run-unit", { chosen: ui.unit() === u().unit.id }]}
-            aria-label={contentName(u().unit.content)}
+            aria-label={unitName(u().unit)}
             aria-pressed={ui.unit() === u().unit.id ? "true" : "false"}
             transform={`translate(${u().x} 0)`}
             onClick={() => ui.setUnit(u().unit.id)}

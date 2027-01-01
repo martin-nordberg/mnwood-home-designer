@@ -5,18 +5,22 @@
 
 import { createSignal } from "solid-js";
 import type { Session } from "../app/session.ts";
-import { dropInUnit, moveDivider } from "../commands/cabinets.ts";
+import { cornerCabinet, dropInUnit, moveDivider } from "../commands/cabinets.ts";
 import { addItem, updateItem } from "../commands/items.ts";
 import type { At } from "../commands/walls.ts";
 import { CABINETS, STEP } from "../data/cabinets.ts";
 import { dropIn, fillGap } from "../derive/cabinetFill.ts";
 import {
   alongWall,
+  CORNER_MORE,
+  cornersOf,
   freeStretch,
   type Insert,
   insertOf,
   newRun,
+  onLine,
   overTall,
+  roomCorners,
   snapAlong,
   type WallLine,
   wallLines,
@@ -25,7 +29,6 @@ import {
 } from "../derive/cabinetPlaces.ts";
 import { isRun, onRun, placedUnits, toRun } from "../derive/cabinetRuns.ts";
 import { runAreas } from "../derive/cabinetShape.ts";
-import { itemCorners } from "../derive/items.ts";
 import { inPolygon, type P2 } from "../derive/wallGraph.ts";
 import { formatLength } from "../model/format.ts";
 import { newId } from "../model/ids.ts";
@@ -51,7 +54,14 @@ const SINGLE: Record<CabinetKind, number> = {
 type Ghost =
   | { kind: "run"; run: CabinetRun }
   /** Into a run that's there. */
-  | { kind: "drop"; id: ItemId; x: number; insert: Insert; run: CabinetRun };
+  | { kind: "drop"; id: ItemId; x: number; insert: Insert; run: CabinetRun }
+  /** In a corner of the room: into a run that ends there, or by itself. */
+  | {
+      kind: "corner";
+      into?: { id: ItemId; side: "left" | "right" };
+      susan: boolean;
+      run: CabinetRun;
+    };
 
 interface Start {
   p: P2;
@@ -157,6 +167,55 @@ export function cabinetTool(session: Session): Tool {
     };
   };
 
+  /** The corner that's pointed at, for a cabinet that goes around it. */
+  const inCorner = (level: Level, p: ToolPointer): Ghost | undefined => {
+    const susan = choice() === "corner:susan";
+    const all = roomCorners(wallLines(level));
+    const reach = CABINETS.base.depth + CORNER_MORE + reachOf(p);
+    const [corner] = all
+      .filter((c) => {
+        const [x, y] = onLine(c.right, p.p);
+        // In the walls counts too.
+        return x > -6 && x < reach && y < 6 && -y < reach;
+      })
+      .sort((a, b) => Math.hypot(...off(a.at, p.p)) - Math.hypot(...off(b.at, p.p)));
+    if (!corner) return undefined;
+    const ends = Object.entries(level.items)
+      .flatMap(([id, r]) => {
+        if (!isRun(r)) return [];
+        const at = cornersOf(all, r);
+        const side = (["left", "right"] as const).find((s) => at[s] === corner);
+        return side ? [{ id, r, side }] : [];
+      })
+      .sort((a, b) => b.r.z - a.r.z);
+    // The one it's over; wall cabinets are above the others.
+    const over = ends.find(({ r }) => runAreas(r).some((o) => inPolygon(p.p, o)));
+    const into = over ?? ends.find(({ r }) => r.z < CABINETS.base.height);
+    const { kind, depth, z, height } = into?.r ?? { kind: "base" as const, ...CABINETS.base };
+    const leg = depth + CORNER_MORE;
+    const side = into?.side ?? "right";
+    const line = side === "right" ? corner.left : corner.right;
+    const [from, to] = side === "right" ? [line.length - leg, line.length] : [0, leg];
+    if (!into) {
+      const [a, b] = [
+        freeStretch(level, corner.left, kind, corner.left.length - 1),
+        freeStretch(level, corner.right, kind, 1),
+      ];
+      if (!a || !b || a[0] > from + 0.01 || b[1] < leg - 0.01) return undefined;
+    }
+    const run = newRun(kind, { ...alongWall(line, from, to, depth), z, height }, newId, [
+      {
+        id: newId(),
+        width: leg,
+        pinned: true,
+        content: { kind: "cabinet", front: { fill: "door" } },
+        shape: { corner: { side, leg, ...(susan ? { susan: true } : {}) } },
+      },
+    ]);
+    return { kind: "corner", susan, run, ...(into ? { into: { id: into.id, side } } : {}) };
+  };
+  const cornered = () => choice().startsWith("corner:");
+
   const stretch = (s: Start, p: ToolPointer): Ghost | undefined => {
     const way: P2 = [p.p[0] - s.p[0], p.p[1] - s.p[1]];
     const along = (l: WallLine) => Math.abs(way[0] * l.u[0] + way[1] * l.u[1]);
@@ -217,26 +276,35 @@ export function cabinetTool(session: Session): Tool {
         session.selection.set([{ kind: "item", ...h.at, id }]);
       return;
     }
+    if (now.kind === "corner" && now.into) {
+      const { into, susan } = now;
+      if (run(session, cornerCabinet, { ...h.at, ...into, susan }))
+        session.selection.set([{ kind: "item", ...h.at, id: into.id }]);
+      return;
+    }
     const id = newId();
     if (run(session, addItem, { ...h.at, item: now.run, id }))
       session.selection.set([{ kind: "item", ...h.at, id }]);
   };
+  const at = (level: Level, p: ToolPointer) => (cornered() ? inCorner : single)(level, p);
   const hover = (p: ToolPointer) => {
     last = p;
     const h = here(session);
-    if (h) show(single(h.level, p));
+    if (h) show(at(h.level, p));
   };
   return {
     id: "cabinet",
     prompt: () =>
-      insert()
-        ? "Click cabinets to put it in them, or a wall. The others make room"
-        : "Drag along a wall for a run of cabinets, or click for one. Away from walls, R turns it",
+      cornered()
+        ? "Click in a corner of a room. Cabinets that are there make room for it"
+        : insert()
+          ? "Click cabinets to put it in them, or a wall. The others make room"
+          : "Drag along a wall for a run of cabinets, or click for one. Away from walls, R turns it",
     onHover: hover,
     onDown(p) {
       hover(p);
       const h = here(session);
-      if (h && !insert()) start = startAt(h.level, p);
+      if (h && !insert() && !cornered()) start = startAt(h.level, p);
     },
     onDrag(p) {
       last = p;
@@ -245,9 +313,11 @@ export function cabinetTool(session: Session): Tool {
     },
     onUp(p, click) {
       const h = here(session);
-      if (h && (click || !start)) show(single(h.level, p));
+      if (h && (click || !start)) show(at(h.level, p));
       else if (start) show(stretch(start, p));
       start = undefined;
+      if (cornered() && !now)
+        session.ui.notify("There's no free corner there, 3 feet along both walls.");
       put();
       show(undefined);
     },
@@ -282,7 +352,7 @@ export function cabinetTool(session: Session): Tool {
       if (!g) return [];
       const { run: r } = g;
       const out: Shape[] = [
-        { kind: "path", d: pathData(polygonOps(itemCorners(r))), style: "ghost" },
+        { kind: "path", d: pathData(runAreas(r).flatMap(polygonOps)), style: "ghost" },
       ];
       for (const { unit, x } of placedUnits(r)) {
         if (x > 0.01)
@@ -306,12 +376,21 @@ export function cabinetTool(session: Session): Tool {
           });
       }
       const [lx, ly] = onRun(r, r.width / 2, r.depth / 2);
-      const text = g.kind === "drop" ? g.insert.name : formatLength(r.width, "inches");
+      const text =
+        g.kind === "drop"
+          ? g.insert.name
+          : g.kind === "corner"
+            ? g.susan
+              ? "Lazy Susan"
+              : "Corner cabinet"
+            : formatLength(r.width, "inches");
       out.push({ kind: "label", at: [lx, ly], text });
       return out;
     },
   };
 }
+
+const off = (a: P2, b: P2): P2 => [a[0] - b[0], a[1] - b[1]];
 
 /** A hood goes right over the range. */
 function overRange(level: Level, line: WallLine, x: number): number {

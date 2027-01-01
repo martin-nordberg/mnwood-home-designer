@@ -3,7 +3,7 @@
 import { APPLIANCES, SEATING, SINKS } from "../data/cabinets.ts";
 import { burners } from "../derive/cabinetParts.ts";
 import { onRun, type PlacedUnit, placedUnits, runAxes } from "../derive/cabinetRuns.ts";
-import { runAreas } from "../derive/cabinetShape.ts";
+import { runAreas, susanCircle } from "../derive/cabinetShape.ts";
 import type { P2 } from "../derive/wallGraph.ts";
 import type { CabinetRun } from "../model/types.ts";
 import { type PathOp, type Prim, pathData, polygonOps } from "./primitives.ts";
@@ -64,6 +64,8 @@ export function* cabinetPrims(id: string, r: CabinetRun, text: number): Generato
       }
       for (const c of two ? at : [m]) symbols.push(...line([c, y0 + bd + 2.5], [c, y0 + bd - 3]));
     }
+    const turns = susanCircle(u.unit.shape, w, u.unit.shape?.depth ?? r.depth);
+    if (turns) symbols.push(...circle(onRun(r, u.x + turns.at[0], turns.at[1]), turns.r));
     if (content.kind === "corner") symbols.push(...line([u.x, 0], [u.x + w, r.depth]));
     if (content.kind !== "appliance") continue;
     const { type } = content;

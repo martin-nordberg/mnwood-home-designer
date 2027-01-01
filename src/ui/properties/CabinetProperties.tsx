@@ -4,12 +4,12 @@ import { createMemo, For, Show, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
 import {
   changeUnit,
-  contentName,
   divideUnit,
   fillAgain,
   removeUnit,
   setCabinetStyle,
   swapUnit,
+  unitName,
 } from "../../commands/cabinets.ts";
 import { paint } from "../../commands/finishes.ts";
 import { updateItem } from "../../commands/items.ts";
@@ -40,7 +40,7 @@ import { FinishField } from "./FinishField.tsx";
 import { FrontEditor } from "./FrontEditor.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { RunFront } from "./RunFront.tsx";
-import { ShapeFields } from "./ShapeFields.tsx";
+import { CornerButtons, ShapeFields } from "./ShapeFields.tsx";
 
 export interface ItemAt {
   building: string;
@@ -275,11 +275,16 @@ function UnitProperties(props: {
     ...(unit().content.kind === "corner" ? [{ value: "corner", label: "Corner" }] : []),
   ];
   return (
-    <Section title={contentName(unit().content)}>
+    <Section title={unitName(unit())}>
       <Show
         when={unit().content.kind !== "corner"}
         fallback={
-          <p class="prop-note">Another run stands in front of it. It goes when that run does.</p>
+          <>
+            <p class="prop-note">Another run stands in front of it. It goes when that run does.</p>
+            <div class="prop-buttons">
+              <CornerButtons at={props.at} run={props.run} unit={unit()} />
+            </div>
+          </>
         }
       >
         <Row label="What">

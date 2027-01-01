@@ -9,6 +9,8 @@ interface Run {
   width: number;
   units: Unit[];
 }
+/** Of the kitchen, in the north-east, by its insides. */
+const CORNER = [39.7, 27.7] as const;
 const runs = (page: Page) =>
   page.evaluate(() => {
     // biome-ignore lint/suspicious/noExplicitAny: test hook
@@ -157,4 +159,37 @@ test("a kitchen wall from inside: moving, turning and printing [VIEW-03, VIEW-11
   await page.getByRole("button", { name: "Cancel" }).click();
   await bar.getByRole("button", { name: "Turn right" }).click();
   await expect(bar).toContainText("Kitchen, right wall");
+});
+
+test("a lazy Susan goes into a corner where two runs already meet [FIX-13]", async ({ page }) => {
+  const plan = await openPlan(page, "&demo=house");
+  const pane = page.getByLabel("Properties", { exact: true });
+  const corners = async () =>
+    (await runs(page)).flatMap((r) =>
+      (r.units as (Unit & { shape?: { corner?: { susan?: true } } })[]).flatMap(
+        (u) => u.shape?.corner ?? [],
+      ),
+    );
+  await page.keyboard.press("c");
+  const tool = page.getByRole("combobox", { name: "Add" });
+  await plan.drag([CORNER[0] - 9, CORNER[1] - 0.4], [CORNER[0] - 0.2, CORNER[1] - 0.4]);
+  await plan.drag([CORNER[0] - 0.4, CORNER[1] - 2.2], [CORNER[0] - 0.4, CORNER[1] - 8]);
+  expect(await runs(page)).toHaveLength(2);
+  // By the button on the space in the corner.
+  await page.keyboard.press("Escape");
+  await plan.click(CORNER[0] - 5, CORNER[1] - 0.8);
+  await pane.getByRole("button", { name: "Corner", exact: true }).click();
+  await pane.getByRole("button", { name: "Lazy Susan at the right" }).click();
+  expect(await corners()).toMatchObject([{ susan: true }]);
+  await pane.getByRole("button", { name: "Lazy Susan", exact: true }).click();
+  await pane
+    .getByRole("combobox", { name: "Around the corner" })
+    .selectOption({ label: "Front straight across" });
+  expect((await corners())[0]).not.toHaveProperty("susan");
+  // And by the tool.
+  await page.keyboard.press("c");
+  await tool.selectOption({ label: "Lazy Susan" });
+  await plan.click(CORNER[0] - 1, CORNER[1] - 1);
+  expect(await corners()).toMatchObject([{ susan: true }]);
+  expect(await runs(page)).toHaveLength(2);
 });

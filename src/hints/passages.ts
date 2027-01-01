@@ -1,6 +1,6 @@
 /** Halls and aisles that are too narrow [HINT-01]. */
 
-import { isRun, onRun, runAxes } from "../derive/cabinetRuns.ts";
+import { isRun, onRun, placedUnits, runAxes } from "../derive/cabinetRuns.ts";
 import { runAreas } from "../derive/cabinetShape.ts";
 import { longWay } from "../derive/ceilings.ts";
 import { samples } from "../derive/openBelow.ts";
@@ -52,7 +52,10 @@ export const passageHints: LevelRule = ({ level, areas, graph, item }) => {
     const { v } = runAxes(run);
     const ahead: P2 = [-v[0], -v[1]];
     const count = new Map<string, { n: number; least: number }>();
+    // What goes around a corner has the other wall's cabinets beside it, not in front.
+    const around = placedUnits(run).filter(({ unit }) => unit.shape?.corner);
     for (let x = EVERY / 2; x < run.width; x += EVERY) {
+      if (around.some((u) => x > u.x && x < u.x + u.unit.width)) continue;
       const p = onRun(run, x, 0);
       const far = (polygon: P2[]) => {
         const q = acrossRoom({ polygon, holes: [] }, p, ahead);

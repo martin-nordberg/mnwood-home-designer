@@ -475,8 +475,11 @@ export interface CustomShape {
   top?: { left: number; right: number; back: number };
   /** Front corners cut off: so far along the front, and so deep on the side. */
   ends?: { left?: { along: number; back: number }; right?: { along: number; back: number } };
-  /** It goes around the corner at this end, so far along the other wall, with a front across it. */
-  corner?: { side: "left" | "right"; leg: number };
+  /**
+   * It goes around the corner at this end, so far along the other wall. Its front goes straight
+   * across, or with a lazy Susan along both walls, with a folding door and round shelves that turn.
+   */
+  corner?: { side: "left" | "right"; leg: number; susan?: true };
 }
 
 export interface CabinetUnit {

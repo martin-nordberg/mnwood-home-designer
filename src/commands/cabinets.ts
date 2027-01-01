@@ -3,6 +3,7 @@
 import type { Draft } from "immer";
 import { APPLIANCES, LEAST, SINKS } from "../data/cabinets.ts";
 import { dropIn, fillGap, refill, resizeUnit, totalWidth } from "../derive/cabinetFill.ts";
+import { CORNER_MORE, cornersOf, roomCorners, wallLines } from "../derive/cabinetPlaces.ts";
 import { onRun, toRun } from "../derive/cabinetRuns.ts";
 import type {
   BuildingId,
@@ -12,6 +13,7 @@ import type {
   CustomShape,
   Design,
   ItemId,
+  Level,
   LevelId,
   RoomId,
   UnitId,
@@ -46,6 +48,12 @@ export const contentName = (c: CabinetUnit["content"]): string =>
         ? SINKS[c.sink].name
         : "Cabinet"
       : { corner: "Corner", filler: "Filler", gap: "Open space" }[c.kind];
+
+/** Of one in a run, where its shape can say more. */
+export const unitName = (u: CabinetUnit): string => {
+  const c = u.content.kind === "cabinet" && !u.content.sink ? u.shape?.corner : undefined;
+  return c ? (c.susan ? "Lazy Susan" : "Corner cabinet") : contentName(u.content);
+};
 
 const wrongShape = (s: CustomShape): string | undefined => {
   if (s.depth !== undefined && (s.depth < 4 || s.depth > 60)) return "Depth: from 4 to 60 inches.";
@@ -262,34 +270,44 @@ export const setCabinetStyle = defineCommand<{
 });
 
 /**
- * A cabinet across the corner, with its front between the two walls [FIX-13]. The run on the other
- * wall makes room for it.
+ * A cabinet around the corner, with its front between the two walls or along both [FIX-13]. The
+ * run on the other wall makes room for it.
  */
-export const cornerCabinet = defineCommand<Of & { side: "left" | "right" }>({
+export const cornerCabinet = defineCommand<Of & { side: "left" | "right"; susan?: boolean }>({
   id: "cabinet.corner",
-  label: () => "Add corner cabinet",
-  apply(draft, { id, side, ...a }, ctx) {
+  label: ({ susan }) => (susan ? "Add lazy Susan" : "Add corner cabinet"),
+  apply(draft, { id, side, susan, ...a }, ctx) {
     const level = levelIn(draft, a, ctx);
     const r = level?.items[id];
     if (!level || r?.type !== "cabinets") return GONE;
     const run = plain(r) as CabinetRun;
-    const leg = run.depth + 12;
-    const [x, k] = side === "left" ? [0, -1] : [run.width, 1];
+    if (!cornersOf(roomCorners(wallLines(plain(level) as Level)), run)[side])
+      return { error: "That end isn't in a corner of the room." };
+    const [x, last] = side === "left" ? [0, 0] : [run.width, run.units.length - 1];
+    const old = run.units[last];
+    if (old?.shape?.corner?.side === side) {
+      const { susan: _, ...corner } = old.shape.corner;
+      const shape = { ...old.shape, corner: { ...corner, ...(susan ? { susan: true } : {}) } };
+      r.units = run.units.with(last, { ...old, shape } as CabinetUnit);
+      return undefined;
+    }
+    const leg = run.depth + CORNER_MORE;
     const end = onRun(run, x, 0);
-    // Which run begins right in front of this end, on the other wall?
+    /** How far in front of this one another begins on the other wall, if that's in the way. */
+    const inWay = (c: CabinetRun) =>
+      [0, c.width].flatMap((e) => {
+        const p = toRun(run, onRun(c, e, c.depth));
+        return Math.abs(p[0] - x) < 2 && p[1] < 3 && p[1] > -CORNER_MORE + 0.01 ? [-p[1]] : [];
+      })[0];
     const beside = Object.entries(level.items).find(([other, o]) => {
       if (other === id || o.type !== "cabinets" || o.z >= run.z + run.height) return false;
       if (o.z + o.height <= run.z) return false;
-      const c = plain(o) as CabinetRun;
-      return [0, c.width].some((e) => {
-        const p = toRun(run, onRun(c, e, c.depth));
-        return Math.abs(p[0] - x) < 2 && p[1] < 1 && p[1] > -3;
-      });
+      return inWay(plain(o) as CabinetRun) !== undefined;
     });
     const near = beside?.[1];
     if (near?.type === "cabinets") {
       const c = plain(near) as CabinetRun;
-      const by = leg - run.depth;
+      const by = CORNER_MORE - (inWay(c) ?? 0);
       const [p] = toRun(c, end);
       const atLeft = Math.abs(p) < Math.abs(p - c.width);
       if (c.width - by < LEAST) return FULL;
@@ -298,9 +316,7 @@ export const cornerCabinet = defineCommand<Of & { side: "left" | "right" }>({
       if (!units) return FULL;
       Object.assign(near, { x: cx, y: cy, width: c.width - by, units });
     }
-    const rest = run.units.filter(
-      (u, i) => !(u.content.kind === "corner" && i === (k < 0 ? 0 : run.units.length - 1)),
-    );
+    const rest = run.units.filter((u, i) => !(u.content.kind === "corner" && i === last));
     const others = refill(rest, run.width - leg, run.kind, ctx.newId, side);
     if (!others) return FULL;
     const unit: CabinetUnit = {
@@ -308,7 +324,7 @@ export const cornerCabinet = defineCommand<Of & { side: "left" | "right" }>({
       width: leg,
       pinned: true,
       content: { kind: "cabinet", front: { fill: "door" } },
-      shape: { corner: { side, leg } },
+      shape: { corner: { side, leg, ...(susan ? { susan: true as const } : {}) } },
     };
     r.units = side === "left" ? [unit, ...others] : [...others, unit];
     return undefined;

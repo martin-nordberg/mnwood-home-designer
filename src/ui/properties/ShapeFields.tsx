@@ -1,15 +1,16 @@
 /** The shape of one cabinet: its own sizes, cut ends, a sloped top, and corners [FIX-13]. */
 
-import { Show, useContext } from "solid-js";
+import { createMemo, For, Show, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
 import { changeUnit, cornerCabinet } from "../../commands/cabinets.ts";
 import { CABINETS } from "../../data/cabinets.ts";
+import { cornersOf, roomCorners, wallLines } from "../../derive/cabinetPlaces.ts";
 import { boxHeight } from "../../derive/cabinetRuns.ts";
 import { topUnder } from "../../derive/ceilingAt.ts";
 import type { CabinetRun, CabinetUnit, CustomShape } from "../../model/types.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import type { ItemAt } from "./CabinetProperties.tsx";
-import { Check, Row, useEdit } from "./fields.tsx";
+import { Check, Choice, Row, useEdit } from "./fields.tsx";
 
 export function ShapeFields(props: { at: ItemAt; run: CabinetRun; unit: CabinetUnit }) {
   const edit = useEdit();
@@ -81,20 +82,33 @@ export function ShapeFields(props: { at: ItemAt; run: CabinetRun; unit: CabinetU
     if (!fit) return ui.notify("There's no ceiling over it.");
     set({ height: fit.height, top: fit.top });
   };
-  const index = () => props.run.units.findIndex((u) => u.id === props.unit.id);
-  const corner = (side: "left" | "right") => {
-    edit.run(cornerCabinet, { ...props.at, side });
-    ui.setUnit(undefined);
-  };
   return (
     <>
       <h3>Shape</h3>
       <Show
         when={!shape().corner}
-        fallback={size("Along the other wall", shape().corner?.leg ?? 0, (leg) => {
-          const c = shape().corner;
-          if (c) set({ corner: { ...c, leg } });
-        })}
+        fallback={
+          <>
+            <Row label="Around the corner">
+              <Choice
+                label="Around the corner"
+                value={shape().corner?.susan ? "susan" : "angled"}
+                options={[
+                  { value: "angled", label: "Front straight across" },
+                  { value: "susan", label: "Lazy Susan, folding door" },
+                ]}
+                onChange={(v) => {
+                  const { susan: _, ...c } = shape().corner ?? { side: "left", leg: 36 };
+                  set({ corner: { ...c, ...(v === "susan" ? { susan: true } : {}) } });
+                }}
+              />
+            </Row>
+            {size("Along the other wall", shape().corner?.leg ?? 0, (leg) => {
+              const c = shape().corner;
+              if (c) set({ corner: { ...c, leg } });
+            })}
+          </>
+        }
       >
         {size("Its depth", depth(), (d) => set({ depth: d }), { min: 4, max: 60 })}
         {end("left", "Front corners")}
@@ -130,16 +144,7 @@ export function ShapeFields(props: { at: ItemAt; run: CabinetRun; unit: CabinetU
             Fit under the ceiling
           </button>
         </Show>
-        <Show when={!shape().corner && index() === 0}>
-          <button type="button" class="prop-button" onClick={() => corner("left")}>
-            Corner cabinet at the left
-          </button>
-        </Show>
-        <Show when={!shape().corner && index() === props.run.units.length - 1}>
-          <button type="button" class="prop-button" onClick={() => corner("right")}>
-            Corner cabinet at the right
-          </button>
-        </Show>
+        <CornerButtons at={props.at} run={props.run} unit={props.unit} />
         <Show when={props.unit.shape}>
           <button
             type="button"
@@ -151,5 +156,38 @@ export function ShapeFields(props: { at: ItemAt; run: CabinetRun; unit: CabinetU
         </Show>
       </div>
     </>
+  );
+}
+
+/** At the ends of a run that are in a corner of the room. */
+export function CornerButtons(props: { at: ItemAt; run: CabinetRun; unit: CabinetUnit }) {
+  const edit = useEdit();
+  const { ui, place } = useContext(SessionContext);
+  const sides = createMemo(() => {
+    const level = place().variant.buildings[props.at.building]?.levels[props.at.level];
+    if (!level || props.unit.shape?.corner) return [];
+    const at = cornersOf(roomCorners(wallLines(level)), props.run);
+    const { units } = props.run;
+    return (["left", "right"] as const).filter(
+      (s) => at[s] && units.at(s === "left" ? 0 : -1)?.id === props.unit.id,
+    );
+  });
+  const add = (side: "left" | "right", susan: boolean) => {
+    edit.run(cornerCabinet, { ...props.at, side, susan });
+    ui.setUnit(undefined);
+  };
+  return (
+    <For each={sides()} keyed={false}>
+      {(side) => (
+        <>
+          <button type="button" class="prop-button" onClick={() => add(side(), false)}>
+            Corner cabinet at the {side()}
+          </button>
+          <button type="button" class="prop-button" onClick={() => add(side(), true)}>
+            Lazy Susan at the {side()}
+          </button>
+        </>
+      )}
+    </For>
   );
 }

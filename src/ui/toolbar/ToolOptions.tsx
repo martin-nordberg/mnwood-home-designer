@@ -197,6 +197,13 @@ function FurnitureOptions() {
 
 const CABINET_CHOICES: [string, [Choice, string][]][] = [
   ["Cabinets", CABINET_KINDS.map((k) => [k, CABINETS[k].name])],
+  [
+    "Corner cabinets",
+    [
+      ["corner:susan", "Lazy Susan"],
+      ["corner:angled", "Corner cabinet, front across"],
+    ],
+  ],
   ["Sinks", SINK_TYPES.map((s) => [`sink:${s}`, SINKS[s].name])],
   ["Appliances", APPLIANCE_TYPES.map((t) => [`appliance:${t}`, APPLIANCES[t].name])],
 ];

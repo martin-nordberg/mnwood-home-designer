@@ -12,6 +12,8 @@ export interface Side {
   b: P2;
   /** Has the doors; the others are plain. */
   main: boolean;
+  /** The end of it in the inside corner of a lazy Susan, and whether its door has the handle. */
+  inner?: { at: "a" | "b"; handle: boolean };
 }
 
 export const lengthOf = ({ a, b }: Pick<Side, "a" | "b">) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -27,6 +29,17 @@ export function sidesOf(shape: CustomShape | undefined, w: number, d: number): S
     // Across the corner, from the front of this leg to the front of the other.
     const y = d - Math.max(d + 1, corner.leg);
     const x = Math.max(1, w - d);
+    // The door folds in the middle, and its handle is at the end along the run.
+    if (corner.susan)
+      return corner.side === "right"
+        ? [
+            { a: [0, 0], b: [x, 0], main: true, inner: { at: "b", handle: true } },
+            { a: [x, 0], b: [x, y], main: true, inner: { at: "a", handle: false } },
+          ]
+        : [
+            { a: [w - x, y], b: [w - x, 0], main: true, inner: { at: "b", handle: false } },
+            { a: [w - x, 0], b: [w, 0], main: true, inner: { at: "a", handle: true } },
+          ];
     return corner.side === "right"
       ? [{ a: [0, 0], b: [x, y], main: true }]
       : [{ a: [w - x, y], b: [w, 0], main: true }];
@@ -63,6 +76,14 @@ export function outlineOf(shape: CustomShape | undefined, w: number, d: number):
   add([w, d]);
   add([0, d]);
   return points;
+}
+
+/** The round shelves of a lazy Susan: as large as fits between both walls and its inside corner. */
+export function susanCircle(shape: CustomShape | undefined, w: number, d: number) {
+  const c = shape?.corner;
+  if (!c?.susan) return undefined;
+  const r = Math.min(d * (2 - Math.SQRT2), w / 2, c.leg / 2);
+  return { at: [c.side === "right" ? w - r : r, d - r] as P2, r: r - 1 };
 }
 
 /** Everything in front of its slanted sides goes, moved back by some of it. */

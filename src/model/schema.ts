@@ -164,7 +164,13 @@ export const cabinetShape = v.object({
   depth: v.optional(positive),
   top: v.optional(v.object({ left: positive, right: positive, back: positive })),
   ends: v.optional(v.object({ left: cutEnd, right: cutEnd })),
-  corner: v.optional(v.object({ side: v.picklist(["left", "right"]), leg: positive })),
+  corner: v.optional(
+    v.object({
+      side: v.picklist(["left", "right"]),
+      leg: positive,
+      susan: v.optional(v.literal(true)),
+    }),
+  ),
 });
 export const unit = v.object({
   id,

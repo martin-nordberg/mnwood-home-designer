@@ -76,6 +76,36 @@ export function wallsNear(lines: readonly WallLine[], p: P2, reach: number) {
 export const wallNear = (lines: readonly WallLine[], p: P2, reach: number) =>
   wallsNear(lines, p, reach)[0];
 
+/** An inside corner of a room: the walls to the left and to the right of it, as one faces it. */
+export interface RoomCorner {
+  at: P2;
+  left: WallLine;
+  right: WallLine;
+}
+const meet = (a: P2, b: P2, reach: number) => Math.hypot(a[0] - b[0], a[1] - b[1]) < reach;
+export function roomCorners(lines: readonly WallLine[]): RoomCorner[] {
+  return lines.flatMap((left) => {
+    const at: P2 = [left.at[0] + left.u[0] * left.length, left.at[1] + left.u[1] * left.length];
+    const right = lines.find((l) => meet(l.at, at, 0.6) && dot(l.u, left.v) < -0.999);
+    return right ? [{ at, left, right }] : [];
+  });
+}
+
+/** The ends of a run that are in a corner of the room, with its back to the wall. */
+export function cornersOf(
+  corners: readonly RoomCorner[],
+  r: CabinetRun,
+): { left?: RoomCorner; right?: RoomCorner } {
+  const [a, b] = [onRun(r, 0, r.depth), onRun(r, r.width, r.depth)];
+  const u: P2 = [(b[0] - a[0]) / r.width, (b[1] - a[1]) / r.width];
+  const left = corners.find((c) => meet(c.at, a, 1.5) && dot(c.right.u, u) > 0.999);
+  const right = corners.find((c) => meet(c.at, b, 1.5) && dot(c.left.u, u) > 0.999);
+  return { ...(left ? { left } : {}), ...(right ? { right } : {}) };
+}
+
+/** How much more than its depth a corner cabinet takes of both walls. */
+export const CORNER_MORE = 12;
+
 const CASING = 3.5;
 
 /** The free part of a wall around a place: between corners, doors and other cabinets. */
@@ -150,6 +180,9 @@ export function overTall(level: Level, line: WallLine, x: number) {
 /** What the cabinet tool puts down: cabinets, or one thing among them. */
 export type Choice =
   | CabinetKind
+  /** Into a corner of the room. */
+  | "corner:angled"
+  | "corner:susan"
   | `sink:${SinkType}`
   | `appliance:${ApplianceType}`
   /** One of the user's own. */

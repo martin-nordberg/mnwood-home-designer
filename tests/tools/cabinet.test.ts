@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { flush } from "solid-js";
 import { createActions } from "../../src/app/actions.ts";
 import {
   changeUnit,
@@ -10,9 +11,14 @@ import {
 import { updateItem } from "../../src/commands/items.ts";
 import { moveWall } from "../../src/commands/moveWall.ts";
 import { totalWidth } from "../../src/derive/cabinetFill.ts";
+import { unitLook } from "../../src/derive/cabinetParts.ts";
+import type { Choice } from "../../src/derive/cabinetPlaces.ts";
 import { placedUnits } from "../../src/derive/cabinetRuns.ts";
+import { runAreas } from "../../src/derive/cabinetShape.ts";
 import { itemCorners } from "../../src/derive/items.ts";
 import { levelPieces } from "../../src/derive/pieces.ts";
+import { boardsMesh } from "../../src/geometry/boards.ts";
+import { hintsFor } from "../../src/hints/index.ts";
 import type { Building, CabinetRun, CabinetStyle } from "../../src/model/types.ts";
 import { drive } from "./drive.ts";
 
@@ -300,6 +306,181 @@ describe("custom cabinets [FIX-13]", () => {
     const counters = levelPieces(d.level()).filter((p) => p.id.endsWith(":counter"));
     expect(counters).toHaveLength(2);
     expect(counters[0]?.spec.prisms[0]?.outline[0]?.length).toBeGreaterThan(5);
+  });
+
+  const corner = (r: CabinetRun | undefined, side: "left" | "right") =>
+    r?.units.at(side === "left" ? 0 : -1)?.shape?.corner;
+  const areaOf = (ps: readonly (readonly [number, number])[]) =>
+    ps.reduce((sum, [x, y], i) => {
+      const [x2, y2] = ps[(i + 1) % ps.length] as readonly [number, number];
+      return sum + (x * y2 - x2 * y) / 2;
+    }, 0);
+  const passages = (d: ReturnType<typeof room>) =>
+    hintsFor(d.session.place().variant).filter((h) => h.kind === "passage" || h.kind === "door");
+  const pick = (d: ReturnType<typeof room>, cabinet: Choice) => {
+    d.session.ui.setDrawing({ cabinet });
+    flush();
+  };
+
+  test("a lazy Susan stands in any empty corner, with its front along both walls", () => {
+    const places: [[number, number], number[]][] = [
+      [
+        [13, 9],
+        [132, 84, 168, 120],
+      ],
+      [
+        [1, 9],
+        [0, 84, 36, 120],
+      ],
+      [
+        [1, 1],
+        [0, 0, 36, 36],
+      ],
+      [
+        [13, 1],
+        [132, 0, 168, 36],
+      ],
+    ];
+    for (const [p, where] of places) {
+      const d = room();
+      pick(d, "corner:susan");
+      d.click(p);
+      const [r] = d.runs() as [CabinetRun];
+      expect(r.units).toHaveLength(1);
+      expect(corner(r, "right")).toEqual({ side: "right", leg: 36, susan: true });
+      const [area = []] = runAreas(r);
+      const [xs, ys] = [area.map((q) => q[0]), area.map((q) => q[1])];
+      const all = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      all.forEach((v, i) => {
+        expect(v).toBeCloseTo(where[i] as number);
+      });
+      // Three feet square without the foot square in front.
+      expect(Math.abs(areaOf(area))).toBeCloseTo(36 * 36 - 12 * 12);
+      // The counter is as the cabinet, and goes out over it by 1½ in and a bit.
+      const top = levelPieces(d.level()).find((q) => q.id.endsWith(":counter"));
+      expect(top?.spec.prisms[0]?.outline[0]).toHaveLength(6);
+      expect(passages(d)).toEqual([]);
+    }
+  });
+
+  test("not in the middle of a wall, nor where there's no room", () => {
+    const d = room();
+    pick(d, "corner:susan");
+    d.click([7, 9]);
+    expect(d.runs()).toHaveLength(0);
+    pick(d, "base");
+    d.click([13.5, 7]);
+    pick(d, "corner:susan");
+    d.click([13, 9]);
+    expect(d.runs()).toHaveLength(1);
+  });
+
+  test("into runs that are there: either one may be clicked, and both make room", () => {
+    for (const first of ["north", "east"] as const)
+      for (const click of [
+        [10, 9.3],
+        [13.3, 7],
+        [13.5, 9.5],
+      ] as [number, number][]) {
+        const d = room();
+        const north = () => d.drag([0.2, 9.5], [13.9, 9.5]);
+        const east = () => d.drag([13.5, first === "north" ? 7.9 : 9.9], [13.5, 3]);
+        if (first === "north") {
+          north();
+          east();
+        } else {
+          east();
+          north();
+        }
+        pick(d, "corner:susan");
+        d.click(click[0] === 10 ? [11.5, 9.3] : click);
+        const [a, b] = d.runs() as [CabinetRun, CabinetRun];
+        expect(d.runs()).toHaveLength(2);
+        expect(corner(a, first === "north" ? "right" : "left")).toMatchObject({ susan: true });
+        expect([...(kinds(a) ?? []), ...(kinds(b) ?? [])]).not.toContain("corner");
+        for (const r of [a, b]) expect(totalWidth(r.units)).toBeCloseTo(r.width);
+        expect(passages(d)).toEqual([]);
+        // Each run stops where the corner cabinet does.
+        if (first === "north") expect(box(b)[3]).toBeCloseTo(84);
+        else expect(box(b)[2]).toBeCloseTo(132);
+        d.undo();
+        expect(corner(d.runs()[0], first === "north" ? "right" : "left")).toBeUndefined();
+      }
+  });
+
+  test("another kind of corner cabinet takes the place of one that's there", () => {
+    const d = room();
+    pick(d, "corner:angled");
+    d.click([13, 9]);
+    expect(corner(d.runs()[0], "right")).toEqual({ side: "right", leg: 36 });
+    pick(d, "corner:susan");
+    d.click([13, 9]);
+    expect(d.runs()).toHaveLength(1);
+    expect(corner(d.runs()[0], "right")).toEqual({ side: "right", leg: 36, susan: true });
+  });
+
+  test("wall cabinets have one too, over the one below", () => {
+    const d = room();
+    d.drag([0.2, 9.5], [13.9, 9.5]);
+    pick(d, "wall");
+    d.drag([0.2, 9.5], [13.9, 9.5]);
+    pick(d, "corner:susan");
+    d.click([13.5, 9.5]);
+    const [low, high] = d.runs() as [CabinetRun, CabinetRun];
+    expect(high.kind).toBe("wall");
+    expect(corner(high, "right")).toEqual({ side: "right", leg: 24, susan: true });
+    expect(corner(low, "right")).toBeUndefined();
+    d.click([12.5, 8.3]);
+    expect(corner(d.runs()[0], "right")).toMatchObject({ susan: true });
+  });
+
+  test("an end that's in no corner gets none", () => {
+    const d = room();
+    d.drag([2, 9.5], [9, 9.5]);
+    const [id] = d.ids() as [string];
+    for (const side of ["left", "right"] as const)
+      expect(d.session.store.dispatch(cornerCabinet, { ...d.at(), id, side }).ok).toBe(false);
+  });
+
+  test("its door folds in the inside corner, with one handle; open, it has round shelves", () => {
+    const look = (side: "left" | "right", fill: "door" | "shelves") =>
+      unitLook(
+        {
+          id: "u",
+          width: 36,
+          content: { kind: "cabinet", front: { fill } },
+          shape: { corner: { side, leg: 36, susan: true } },
+        },
+        {
+          kind: "base",
+          width: 36,
+          height: 34.5,
+          depth: 24,
+          z: 0,
+          toe: true,
+          style: { door: "slab", front: "overlay" },
+          shape: { corner: { side, leg: 36, susan: true } },
+        },
+      ).boards;
+    for (const side of ["left", "right"] as const) {
+      const closed = look(side, "door");
+      // A handle is a bar on two posts.
+      expect(closed.filter((b) => b.slot === 1)).toHaveLength(3);
+      expect(closed.filter((b) => b.y[0] === -0.75)).toHaveLength(2);
+      const round = look(side, "shelves").filter((b) => (b.cuts?.length ?? 0) >= 24);
+      expect(round).toHaveLength(2);
+      const { positions } = boardsMesh(round.slice(0, 1));
+      const xs = [...positions].filter((_, i) => i % 3 === 0);
+      const ys = [...positions].filter((_, i) => i % 3 === 1);
+      // Within the cabinet, and clear of its inside corner.
+      expect(Math.min(...xs)).toBeGreaterThan(0);
+      expect(Math.max(...xs)).toBeLessThan(36);
+      expect(Math.max(...ys)).toBeLessThan(24);
+      const at = side === "right" ? 12 : 24;
+      const near = Math.min(...xs.map((x, i) => Math.hypot(x - at, ys[i] as number)));
+      expect(near).toBeGreaterThan(0.5);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(25);
+    }
   });
 
   test("one that's saved goes into another run, shape and all", () => {

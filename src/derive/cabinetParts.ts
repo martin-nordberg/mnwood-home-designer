@@ -14,7 +14,16 @@ import type {
   CustomShape,
   FrontNode,
 } from "../model/types.ts";
-import { lengthOf, planCuts, type Side, sidesOf, topAt, topCut, wayOf } from "./cabinetShape.ts";
+import {
+  lengthOf,
+  planCuts,
+  type Side,
+  sidesOf,
+  susanCircle,
+  topAt,
+  topCut,
+  wayOf,
+} from "./cabinetShape.ts";
 import { r3 } from "./pieces.ts";
 
 export const UNIT_SURFACES = { cabinet: 0, hardware: 1, steel: 2, dark: 3 } as const;
@@ -199,11 +208,19 @@ export function cabinetLook(b: UnitBox, node: FrontNode, sink = false): UnitLook
   const low = b.toe ? TOE : 0;
   const sides = sidesOf(shape, w, depth);
   const slope = topCut(shape, w, depth);
-  const cuts = [...planCuts(sides), ...(slope ? [slope] : [])];
+  const susan = shape?.corner?.susan;
+  const cuts = [...(susan ? [] : planCuts(sides)), ...(slope ? [slope] : [])];
   const body = makeBox(boards, { ...PLAIN, cuts });
   // In front of the corner it's part of, too.
   const y0 = Math.min(0, ...sides.flatMap((s) => [s.a[1], s.b[1]]));
-  if (b.toe) {
+  // In two blocks, as it isn't convex: along the run, and around the corner.
+  const arm: Span = shape?.corner?.side === "left" ? [0, depth] : [w - depth, w];
+  if (b.toe && susan) {
+    const plinth = makeBox(boards);
+    const foot: Span = arm[0] ? [arm[0] + TOE_BACK, w] : [0, depth - TOE_BACK];
+    plinth([0, w], [TOE_BACK, depth], [0, low], CAB, { plain: true });
+    plinth(foot, [y0, TOE_BACK], [0, low], CAB, { plain: true });
+  } else if (b.toe) {
     const back = planCuts(sides, TOE_BACK);
     makeBox(boards, { ...PLAIN, cuts: back })(
       [0, w],
@@ -229,7 +246,12 @@ export function cabinetLook(b: UnitBox, node: FrontNode, sink = false): UnitLook
         body(x, [0, depth], [low, height]);
       body([0.75, w - 0.75], [0, 0.75], [top, height], CAB, { plain: true });
     }
-    body([0, w], [y0, depth], [low, top], CAB);
+    if (susan) {
+      body([0, w], [0, depth], [low, top]);
+      body(arm, [y0, 0], [low, top]);
+    } else body([0, w], [y0, depth], [low, top], CAB);
+  } else if (susan) {
+    turning(body, b, [low, height], arm, y0, slope);
   } else if (cuts.length) {
     shell(body, w, [y0, depth], [low, height], sides);
     const lid = sloped(slope)?.(0.75);
@@ -245,7 +267,7 @@ export function cabinetLook(b: UnitBox, node: FrontNode, sink = false): UnitLook
       face(box, area, b.style.door === "glass" ? "shaker" : b.style.door, undefined, sloped(slope));
       continue;
     }
-    front(box, glass, b, node, [0, wide], hollowed && !cuts.length, slope, s);
+    front(box, glass, b, node, [0, wide], hollowed && !cuts.length && !susan, slope, s);
   }
   return { boards, glass: panes };
 }
@@ -281,17 +303,60 @@ function shell(box: Box, w: number, y: Span, z: Span, sides: readonly Side[]): v
   }
 }
 
+/** A lazy Susan inside its cabinet: round shelves on a pole. */
+function turning(box: Box, b: UnitBox, z: Span, arm: Span, y0: number, slope?: Cut): void {
+  const { width: w, depth, shape } = b;
+  const t = 0.75;
+  const circle = susanCircle(shape, w, depth);
+  const right = arm[0] > 0;
+  box([0, w], [depth - 0.25, depth], z, CAB, { plain: true });
+  box(right ? [w - 0.25, w] : [0, 0.25], [y0, depth], z, CAB, { plain: true });
+  box(right ? [0, t] : [w - t, w], [0, depth], z);
+  box(arm, [y0, y0 + t], z);
+  const lid = sloped(slope)?.(t);
+  for (const [at, more] of [
+    [[z[0], z[0] + t], {}],
+    lid ? [z, { cuts: lid }] : [[z[1] - t, z[1]], {}],
+  ] as [Span, Partial<Board>][]) {
+    box([0, w], [0, depth], at, CAB, more);
+    box(arm, [y0, 0], at, CAB, more);
+  }
+  if (!circle) return;
+  const {
+    at: [x, y],
+    r,
+  } = circle;
+  const round = Array.from({ length: 24 }, (_, i): Cut => {
+    const a = (i * Math.PI) / 12;
+    const [nx, ny] = [Math.cos(a), Math.sin(a)];
+    return [nx, ny, 0, nx * x + ny * y + r];
+  });
+  const high = z[1] - z[0] - 2 * t;
+  box([x - 0.6, x + 0.6], [y - 0.6, y + 0.6], [z[0] + t, z[1] - t], STEEL, { plain: true });
+  const n = Math.max(2, Math.round(high / 14));
+  for (let i = 0; i < n; i++) {
+    const at = z[0] + t + 1 + (high * i) / n;
+    box([x - r, x + r], [y - r, y + r], [at, at + t], CAB, { cuts: round });
+  }
+}
+
 /** The doors, drawers and shelves on one side. */
 function front(
   box: Box,
   glass: Box,
   b: UnitBox,
   node: FrontNode,
-  span: Span,
+  whole: Span,
   hollows: boolean,
   slope: Cut | undefined,
   side: Side,
 ): void {
+  // In an inside corner the two halves of a door don't run into each other.
+  const clear = THICK + GAP;
+  const span: Span = [
+    whole[0] + (side.inner?.at === "a" ? clear : 0),
+    whole[1] - (side.inner?.at === "b" ? clear : 0),
+  ];
   const { depth, height } = b;
   const low = b.toe ? TOE : 0;
   const w = span[1] - span[0];
@@ -351,14 +416,14 @@ function front(
       }
       continue;
     }
-    const pair = w >= PAIR && x[1] - x[0] > PAIR + 0.01;
+    const pair = !side.inner && w >= PAIR && x[1] - x[0] > PAIR + 0.01;
     const middle = (ax[0] + ax[1]) / 2;
     const doors: [Span, "left" | "right"][] = pair
       ? [
           [[ax[0], middle - GAP], "left"],
           [[middle + GAP, ax[1]], "right"],
         ]
-      : [[ax, hinge ?? "left"]];
+      : [[ax, side.inner ? (side.inner.at === "a" ? "left" : "right") : (hinge ?? "left")]];
     // Within reach: near the top of a low door, and the foot of a high one.
     const [from, to] = [b.z + az[0], b.z + az[1]];
     const reach = to < 44 ? az[1] - 4.5 : from > 44 ? az[0] + 4.5 : Math.max(az[0] + 4, 38 - b.z);
@@ -368,7 +433,7 @@ function front(
       face(box, { x: dx, z: az }, look, glazed, cut(dx));
       const px = hinges === "left" ? dx[1] - 1.25 : dx[0] + 1.25;
       const at = Math.min(reach, most(px) - 5);
-      if (at > az[0] + 2.5) pull(box, px, at, "up");
+      if (at > az[0] + 2.5 && side.inner?.handle !== false) pull(box, px, at, "up");
     }
   }
 }
