@@ -38,6 +38,8 @@ export const MENUS: MenuDef[] = [
       "edit.rename",
       "edit.delete",
       "#Variants",
+      "variant.all",
+      "variant.next",
       "variant.duplicate",
       "variant.add",
       "variant.rename",

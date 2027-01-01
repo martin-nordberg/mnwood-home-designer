@@ -317,6 +317,8 @@ Emmenwood Designer's store is copied: one immutable model, changed only by comma
 - The **active variant** is part of the window's session, not the model, so switching isn't an undo step.
 - Commands take the active variant's ID. The worker mirrors only that variant and is re-sent the model when it changes.
 - An undo entry records which variant it touched. Undoing it switches to that variant first (R-7).
+- The **Variants** dialog lists them with their floor area, to name, show, duplicate and delete. It also brings whole parts of another variant into the one being edited: buildings, the site, color schemes or routines (`bringParts`). Since copies keep their IDs, a building that's in both replaces the one here. Smaller things go over the clipboard, and Enter puts them right where they were.
+- Shift+V flips to the next variant. The views stay where they are, so a difference stands out.
 
 ### 6.3 After every wall change
 

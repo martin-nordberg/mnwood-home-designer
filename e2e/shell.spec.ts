@@ -71,6 +71,23 @@ test("a variant is a full copy [FILE-08]", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Garage", exact: true })).toHaveCount(0);
 });
 
+test("parts of one variant are brought into another [FILE-08]", async ({ page }) => {
+  await menu(page, "Edit", "Duplicate variant");
+  await menu(page, "Insert", "Garage");
+  const variant = page.getByLabel("Variant", { exact: true });
+  await page.locator("body").press("Shift+V");
+  await expect(variant.locator("option:checked")).toHaveText("Variant 1");
+  await menu(page, "Edit", "Variants…");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Garage, besides what’s here").check();
+  await dialog.getByRole("button", { name: "Bring in" }).click();
+  await dialog.getByLabel("Variant's name").nth(1).fill("With a garage");
+  await dialog.getByLabel("Variant's name").nth(1).press("Enter");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("button", { name: "Garage", exact: true })).toBeVisible();
+  await expect(variant.locator("option").nth(1)).toHaveText("With a garage");
+});
+
 test("the theme switches and is remembered [UI-02]", async ({ page }) => {
   const root = page.locator("html");
   await expect(root).toHaveAttribute("data-theme", "dark");

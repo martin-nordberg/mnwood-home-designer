@@ -281,6 +281,17 @@ const DEFS: Def[] = [
   ...NEW_BUILDINGS.map(([kind, label]) => ({ id: `building.${kind}`, label })),
   { id: "building.duplicate", label: "Duplicate building", hint: "A full copy, beside the others" },
   { id: "variant.add", label: "New empty variant" },
+  {
+    id: "variant.all",
+    label: "Variants…",
+    hint: "Name and compare them, and bring parts of one into another",
+  },
+  {
+    id: "variant.next",
+    label: "Next variant",
+    shortcut: "Shift+V",
+    hint: "Flip through the variants",
+  },
   { id: "variant.duplicate", label: "Duplicate variant", hint: "Try a change on a full copy" },
   { id: "variant.rename", label: "Rename variant…" },
   { id: "variant.delete", label: "Delete variant" },
@@ -913,6 +924,18 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
       const name = freeName(`${old} copy`, variantNames());
       if (report(store.dispatch(duplicateVariant, { from, id, name }))) store.switchVariant(id);
     },
+  });
+  bind("variant.all", {
+    run: () => void import("../ui/dialogs/variants.tsx").then((m) => m.openVariants(session)),
+  });
+  bind("variant.next", {
+    run: () => {
+      const { variantOrder } = store.current();
+      const n = variantOrder.indexOf(store.currentVariant());
+      const next = variantOrder[(n + 1) % variantOrder.length];
+      if (next) store.switchVariant(next);
+    },
+    enabled: () => store.model().variantOrder.length > 1,
   });
   bind("variant.rename", {
     run: async () => {

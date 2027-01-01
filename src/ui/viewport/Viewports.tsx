@@ -1082,10 +1082,11 @@ export function Viewports() {
       l.r.requestRender();
     },
   );
-  // Another building has its own coordinates, so its plan starts in the middle.
+  // Another building has its own coordinates, so its plan starts in the middle. Flipping between
+  // copies of a variant, one sees the same place.
   let fitted: string | undefined;
   createEffect(
-    () => ({ l: live(), id: `${place().variantId}/${place().buildingId}` }),
+    () => ({ l: live(), id: `${place().buildingId}` }),
     ({ l, id }) => {
       if (!l || id === fitted) return;
       if (fitted) l.r.fitPlans();

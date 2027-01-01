@@ -21,7 +21,6 @@ import type {
   BuildingId,
   FixtureKind,
   LevelId,
-  OpeningId,
   Routine,
   RoutineId,
   SinkType,
