@@ -13,13 +13,22 @@ import { furnished, refOf, type WallRef, wallViews } from "../../derive/wallView
 import type { Building, Level } from "../../model/types.ts";
 import { ELEVATIONS, elevationPrims } from "../../outputs/elevation.ts";
 import type { Lines } from "../../outputs/hiddenLines.ts";
+import { onWhite, pageFacts } from "../../outputs/presentation.ts";
 import { wallPrims } from "../../outputs/wallElevation.ts";
 import { fileName, savePictures } from "../../persistence/savePicture.ts";
 import { PlanPage } from "../../plan/page.tsx";
 import { PAPERS, type PaperId, paper, SCALES } from "../../plan/paper.ts";
 import { svgPicture } from "../../plan/picture.tsx";
+import { layoutPresentation, type PageRow, type Presentation } from "../../plan/presentation.ts";
+import { PresentationPage } from "../../plan/presentationPage.tsx";
 import { printPages } from "../../plan/print.tsx";
-import { layoutSheet, type PlanSheet, type ScaleChoice, scaleName } from "../../plan/sheet.ts";
+import {
+  drawSheet,
+  layoutSheet,
+  type PlanSheet,
+  type ScaleChoice,
+  scaleName,
+} from "../../plan/sheet.ts";
 import { sitePrims } from "../../plan/sitePlan.ts";
 import type { FaceWall } from "../../tools/wallItems.ts";
 
@@ -38,6 +47,9 @@ const named = (d: Drawing) =>
     ? "Site plan"
     : `${d.building.name}, ${d.level?.name.toLowerCase() ?? d.wall?.view.name.toLowerCase() ?? `${d.side} elevation`}`;
 const SITE = "site";
+/** What sketches are drawn on; the same as in `render/strokes.ts`, which comes with Three.js. */
+const PAPER = "#f5f0e4";
+type PagePicture = NonNullable<Presentation["picture"]>;
 const wallKey = (w: WallRef) =>
   `${w.building}/${w.level}/${w.room}/${w.at.map(Math.round)}/${w.look}`;
 interface Choices {
@@ -46,10 +58,33 @@ interface Choices {
   dims: boolean;
   furniture: boolean;
   dpi: 150 | 300;
+  /** All drawings on one page [OUT-05]. */
+  together: boolean;
+  /** On that page: how the house looks from outdoors. */
+  picture: Pose;
 }
+const POSES = {
+  "sketch/eye": "Sketch from the street",
+  "sketch/bird": "Sketch from the air",
+  "shaded/eye": "In the sun, from the street",
+  "shaded/bird": "In the sun, from the air",
+  none: "None",
+} as const;
+type Pose = keyof typeof POSES;
+/** What one thinks of as the front. */
+const rowOf = (d: Drawing): PageRow =>
+  d.side === "front" ? "front" : d.side ? "side" : d.wall ? "wall" : "plan";
 
 /** What was chosen last, until the window closes. */
-let last: Choices = { paper: "letter", scale: "standard", dims: true, furniture: true, dpi: 300 };
+let last: Choices = {
+  paper: "letter",
+  scale: "standard",
+  dims: true,
+  furniture: true,
+  dpi: 300,
+  together: false,
+  picture: "sketch/eye",
+};
 
 export async function openPrint(session: Session): Promise<void> {
   const { place, store, ui, dialogs } = session;
@@ -163,6 +198,50 @@ export async function openPrint(session: Session): Promise<void> {
       return last;
     });
   for (const d of drawings) if (d.key === seen) void wanted(d);
+  // ---- All on one page
+  const subject = buildingId ?? variant.buildingOrder[0];
+  const [pictures, setPictures] = createSignal<ReadonlyMap<Pose, PagePicture>>(new Map(), {
+    ownedWrite: true,
+  });
+  const posed = new Map<Pose, Promise<PagePicture | undefined>>();
+  const pose = (p: Pose): Promise<PagePicture | undefined> => {
+    const [look, from] = p.split("/") as ["sketch" | "shaded", "eye" | "bird"];
+    const old = posed.get(p);
+    if (old || p === "none" || !subject) return old ?? Promise.resolve(undefined);
+    const made = (async () => {
+      const canvas = await session.drawPicture?.(subject, from, look);
+      if (!canvas) return undefined;
+      const href = look === "sketch" ? onWhite(canvas, PAPER) : canvas.toDataURL("image/jpeg", 0.9);
+      const picture = { href, aspect: canvas.width / canvas.height };
+      setPictures((m) => new Map(m).set(p, picture));
+      return picture;
+    })();
+    posed.set(p, made);
+    return made;
+  };
+  const together = (
+    c: Choices,
+    ready: ReadonlyMap<string, Lines>,
+    picture = pictures().get(c.picture),
+  ): Presentation => ({
+    title: meta.title,
+    notes: meta.notes.split("\n")[0] ?? "",
+    facts: subject && variant.buildings[subject] ? pageFacts(variant.buildings[subject]) : [],
+    picture,
+    paper: paper(c.paper).size,
+    scale: c.scale,
+    date,
+    drawings: chosen().map((d) => {
+      const s = sheet(d, c, ready.get(d.key));
+      const several = new Set(chosen().map((x) => x.building)).size > 1;
+      const name = d.level?.name ?? d.wall?.view.name ?? (d.site ? "Site" : `${d.side} elevation`);
+      return {
+        title: several && !d.site ? `${d.building.name}: ${name}` : name,
+        row: rowOf(d),
+        draw: (text) => drawSheet(s, text),
+      };
+    }),
+  });
   const answer = await dialogs.ask({
     title: "Print",
     wide: true,
@@ -181,8 +260,21 @@ export async function openPrint(session: Session): Promise<void> {
         }}
         ready={(d) => !!d.level || !!d.site || lines().has(d.key)}
         choices={choices()}
-        onChange={change}
+        onChange={(c) => {
+          change(c);
+          const { together, picture } = { ...choices(), ...c };
+          if (together) void pose(picture);
+          // Everything about the house, the first time.
+          if (c.together && chosen().every((d) => d.level))
+            for (const d of drawings)
+              if (d.side && d.key.startsWith(`${subject}/`)) {
+                void wanted(d);
+                setTicked((old) => new Set(old).add(d.key));
+              }
+        }}
         sheet={(d) => sheet(d, choices())}
+        together={() => together(choices(), lines())}
+        posing={() => choices().picture !== "none" && !pictures().has(choices().picture)}
       />
     ),
     buttons: [
@@ -200,15 +292,30 @@ export async function openPrint(session: Session): Promise<void> {
   } catch {
     return; // said already
   }
-  const pages = list.map((d, i) => {
-    const s = sheet(d, choices(), ready[i]);
-    const layout = layoutSheet(s);
-    return {
-      name: `${s.title} - ${s.subtitle}`,
-      size: layout.size,
-      body: () => <PlanPage sheet={s} layout={layout} />,
-    };
-  });
+  const one = async () => {
+    const c = choices();
+    const drawn = new Map(list.flatMap((d, i) => (ready[i] ? [[d.key, ready[i] as Lines]] : [])));
+    const page = together(c, drawn, await pose(c.picture));
+    const layout = layoutPresentation(page);
+    return [
+      {
+        name: meta.title,
+        size: layout.size,
+        body: () => <PresentationPage page={page} layout={layout} />,
+      },
+    ];
+  };
+  const each = () =>
+    list.map((d, i) => {
+      const s = sheet(d, choices(), ready[i]);
+      const layout = layoutSheet(s);
+      return {
+        name: `${s.title} - ${s.subtitle}`,
+        size: layout.size,
+        body: () => <PlanPage sheet={s} layout={layout} />,
+      };
+    });
+  const pages = choices().together && list.length ? await one() : each();
   if (!pages.length) return ui.notify("Tick at least one drawing to print.");
   if (answer === "print") {
     // The browser suggests the page's title as the PDF's name.
@@ -241,6 +348,9 @@ function PrintForm(props: {
   sheet: (d: Drawing) => PlanSheet;
   /** An elevation takes a moment. */
   ready: (d: Drawing) => boolean;
+  /** All of them on one page. */
+  together: () => Presentation;
+  posing: () => boolean;
 }) {
   const [at, setAt] = createSignal(0);
   const chosen = () => props.drawings.filter((d) => props.ticked.has(d.key));
@@ -250,6 +360,15 @@ function PrintForm(props: {
     if (!d) return undefined;
     const sheet = props.sheet(d);
     return { sheet, layout: layoutSheet(sheet), ready: props.ready(d) };
+  });
+  const sheet = createMemo(() => {
+    if (!props.choices.together || !chosen().length) return undefined;
+    const page = props.together();
+    return {
+      page,
+      layout: layoutPresentation(page),
+      ready: !props.posing() && chosen().every(props.ready),
+    };
   });
   const index = () => Math.min(at(), chosen().length - 1);
   return (
@@ -269,6 +388,46 @@ function PrintForm(props: {
           )}
         </For>
         <h3>Page</h3>
+        <label class="pref-row">
+          <span>Drawings</span>
+          <select
+            class="prop-select"
+            aria-label="Drawings on a page"
+            onChange={(e) =>
+              // Standard scales are far apart, and a page with everything on it should be full.
+              props.onChange(
+                e.currentTarget.value === "one"
+                  ? { together: true, scale: "fill" }
+                  : { together: false, scale: "standard" },
+              )
+            }
+          >
+            <option value="each" selected={!props.choices.together}>
+              One on each page
+            </option>
+            <option value="one" selected={props.choices.together}>
+              All on one page
+            </option>
+          </select>
+        </label>
+        <Show when={props.choices.together}>
+          <label class="pref-row">
+            <span>Picture</span>
+            <select
+              class="prop-select"
+              aria-label="Picture"
+              onChange={(e) => props.onChange({ picture: e.currentTarget.value as Pose })}
+            >
+              <For each={Object.entries(POSES)}>
+                {([id, name]) => (
+                  <option value={id} selected={id === props.choices.picture}>
+                    {name}
+                  </option>
+                )}
+              </For>
+            </select>
+          </label>
+        </Show>
         <label class="pref-row">
           <span>Paper</span>
           <select
@@ -347,7 +506,34 @@ function PrintForm(props: {
         </label>
       </div>
       <div class="print-preview">
-        <Show when={shown()} fallback={<p class="prop-empty">Tick a drawing to see its page.</p>}>
+        <Show when={sheet()}>
+          {(s) => (
+            <>
+              <div class={["print-page", { upright: s().layout.size[0] < s().layout.size[1] }]}>
+                <PresentationPage page={s().page} layout={s().layout} preview />
+                <Show when={!s().ready}>
+                  <p class="print-wait">Drawing…</p>
+                </Show>
+              </div>
+              <p class="print-note" role="status">
+                {s().layout.standard === undefined
+                  ? "Not at a standard scale"
+                  : scaleName(s().layout.standard as number)}
+                <Show when={!s().layout.fits}>
+                  <strong>{" · It’s too much for this page. Use larger paper or fill it."}</strong>
+                </Show>
+              </p>
+            </>
+          )}
+        </Show>
+        <Show
+          when={!props.choices.together && shown()}
+          fallback={
+            <Show when={!chosen().length}>
+              <p class="prop-empty">Tick a drawing to see its page.</p>
+            </Show>
+          }
+        >
           {(s) => (
             <>
               <div class={["print-page", { upright: s().layout.size[0] < s().layout.size[1] }]}>

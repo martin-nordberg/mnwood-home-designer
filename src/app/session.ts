@@ -17,6 +17,7 @@ import type {
   LevelId,
   Variant,
   VariantId,
+  ViewLook,
 } from "../model/types.ts";
 import type { Lines } from "../outputs/hiddenLines.ts";
 import { createToolHost, type ToolHost } from "../tools/host.ts";
@@ -67,6 +68,14 @@ export interface Session {
   flow: Flow;
   /** The lines of one side of a building, while there's a 3-D view to take them from [OUT-01]. */
   /** The lines of a wall from inside its room, from its left end and the level's floor. */
+  /** The building from outdoors, for the presentation page [OUT-05]. */
+  drawPicture?:
+    | ((
+        building: BuildingId,
+        from: "eye" | "bird",
+        look: ViewLook,
+      ) => Promise<HTMLCanvasElement | undefined>)
+    | undefined;
   drawWall?: ((ref: WallRef) => Promise<Lines>) | undefined;
   drawElevation?: ((building: BuildingId, side: Side) => Promise<Lines>) | undefined;
 }

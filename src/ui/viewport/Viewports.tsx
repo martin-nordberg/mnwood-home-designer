@@ -27,7 +27,7 @@ import { sunAt } from "../../derive/sun.ts";
 import { attachNavigation } from "../../input/navigation.ts";
 import { PIE_ITEMS, pieSector, pressureScale } from "../../input/pie.ts";
 import { floorHeights } from "../../model/levels.ts";
-import type { Building } from "../../model/types.ts";
+import type { Building, ViewLook } from "../../model/types.ts";
 import { linesOf } from "../../outputs/linesOf.ts";
 import { savePictures } from "../../persistence/savePicture.ts";
 import { PlanShapes } from "../../plan/PlanDrawing.tsx";
@@ -206,8 +206,11 @@ export function Viewports() {
       if (wall) r.setWall(vp, wallLook(wall));
     };
     /** What a view shows of the house. */
+    /** While a picture is made that doesn't look as the screen does. */
+    let posing: ViewLook | undefined;
     const cut = (vp: Viewport) => {
       figure.face(r.basisOf(vp).dir);
+      if (posing) return house.cut({ whole: true, look: posing, dots: r.dots(vp) });
       // A wall from inside its room is a drawing, without the sun.
       const look = ui.look() === "shaded" && vp.kind === "wall" ? "clean" : ui.look();
       const drawn = { look, dots: r.dots(vp) };
@@ -245,7 +248,7 @@ export function Viewports() {
     };
     const offViewport = r.onViewport((vp) => {
       cut(vp);
-      const shaded = ui.look() === "shaded" && vp.kind !== "wall";
+      const shaded = (posing ?? ui.look()) === "shaded" && vp.kind !== "wall";
       house.daylight.sky.visible = shaded;
       if (shaded) house.shade(r.renderer);
     });
@@ -945,6 +948,29 @@ export function Viewports() {
       const [x, z] = [(at?.x ?? 0) * b.right.x + (at?.y ?? 0) * b.right.y, at?.floorZ ?? 0];
       return lines.map((v, i) => v - (i % 2 ? z : x));
     };
+    session.drawPicture = async (building, from, look) => {
+      await house.parts(building); // once all is built
+      const was = r.look;
+      const [first] = r.getViewports();
+      if (!first) return undefined;
+      const vp: Viewport = {
+        ...first,
+        eye: undefined,
+        q: first.q.clone(),
+        own: { ...first.own },
+        rect: { x: 0, y: 0, width: 1500, height: 940 },
+      };
+      posing = look;
+      r.look = look;
+      try {
+        r.outside(vp, from, r.sideBounds(), (p) => groundAt(place().variant, [p.x, p.y]));
+        return r.picture(vp, 2400);
+      } finally {
+        posing = undefined;
+        r.look = was;
+        r.requestRender();
+      }
+    };
     session.drawWall = async (ref) => {
       const wall = wallNow(place().variant, ref);
       if (!wall) return new Float32Array();
@@ -975,6 +1001,7 @@ export function Viewports() {
     return () => {
       session.drawElevation = undefined;
       session.drawWall = undefined;
+      session.drawPicture = undefined;
       followWall = undefined;
       endWalk();
       walks = undefined;

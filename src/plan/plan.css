@@ -327,6 +327,36 @@
   fill: #22324a;
 }
 
+.plan .page-frame {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke: #22324a;
+  stroke-width: 2px;
+}
+
+.plan .page-frame.thin {
+  stroke-width: 0.75px;
+}
+
+.plan .page-title,
+.plan .page-notes,
+.plan .page-caption {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.plan .page-title {
+  letter-spacing: 0.04em;
+}
+
+.plan .page-notes {
+  font-style: italic;
+}
+
+.plan .page-caption {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .plan .page-warning {
   fill: #b3261e;
   font-weight: 600;

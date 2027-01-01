@@ -148,3 +148,21 @@ test("an elevation prints as lines, with its floors [OUT-01]", async ({ page }) 
   expect(parts).toBeGreaterThan(80);
   expect(parts).toBeLessThan(400);
 });
+
+test("everything on one presentation page [OUT-05]", async ({ page }) => {
+  await page.addInitScript(savesPrivately);
+  await openPlan(page, "&demo=house");
+  await page.keyboard.press("Control+p");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Drawings on a page").selectOption("one");
+  await dialog.getByLabel("Paper").selectOption("tabloid");
+  const sheet = dialog.getByRole("img", { name: "Sample house, presentation page" });
+  await expect(sheet.getByText("front elevation")).toBeVisible();
+  await expect(sheet.getByText("Second floor", { exact: true }).first()).toBeVisible();
+  await expect(sheet.locator("image")).toHaveAttribute("href", /^data:image/, { timeout: 15_000 });
+  await dialog.getByRole("button", { name: "Print…" }).click();
+  await expect(page.locator("#print-root .presentation")).toHaveCount(1);
+  const [size] = pageSizes(await page.pdf({ preferCSSPageSize: true }));
+  // The page turns to suit the drawings.
+  expect(size?.toSorted((a, b) => a - b)).toEqual([11, 17]);
+});

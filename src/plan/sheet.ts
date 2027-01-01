@@ -100,27 +100,31 @@ export interface Layout {
   origin: P2;
 }
 
+/** Its drawing, at a size of lettering in the building's inches. */
+export const drawSheet = (s: PlanSheet, text: number): Prim[] =>
+  (
+    s.draw?.(text) ??
+    (s.level
+      ? levelPrimitives(s.level, {
+          text,
+          dims: s.dims,
+          full: s.full,
+          stairs: s.stairs,
+          wells: s.wells,
+          roofs: s.roofs,
+          chimneys: s.chimneys,
+          platforms: s.platforms,
+          headroom: s.headroom,
+          suites: s.suites,
+          ...(s.privacy ? { privacy: true } : {}),
+        })
+      : [])
+  ).filter((p) => s.furniture || !p.id.startsWith("size:"));
+
 export function layoutSheet(s: PlanSheet): Layout {
   const drawing = (scale: number) => {
     const text = TEXT / scale;
-    const prims = (
-      s.draw?.(text) ??
-      (s.level
-        ? levelPrimitives(s.level, {
-            text,
-            dims: s.dims,
-            full: s.full,
-            stairs: s.stairs,
-            wells: s.wells,
-            roofs: s.roofs,
-            chimneys: s.chimneys,
-            platforms: s.platforms,
-            headroom: s.headroom,
-            suites: s.suites,
-            ...(s.privacy ? { privacy: true } : {}),
-          })
-        : [])
-    ).filter((p) => s.furniture || !p.id.startsWith("size:"));
+    const prims = drawSheet(s, text);
     return { prims, box: primsBox(prims, text) ?? { min: [0, 0], max: [120, 120] } };
   };
   const room = (size: readonly [number, number]): P2 => [
