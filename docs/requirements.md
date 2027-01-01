@@ -214,7 +214,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **UI-02** [M][C][A] **Dark and light themes** for the whole program, switchable at any time. The dark one is Emmenwood Designer's dark blue / gray / white, and the light one uses the same family of colors. Icon style and dialogs match Emmenwood Designer.
 - **UI-03** [M][D] The tree lists the site, then buildings, levels, rooms, walls with their openings, and built-ins. Each building's roofs have their own entry.
 - **UI-04** [M][D] An always-visible **selector** for the building, level and variant being edited.
-- **UI-05** [M][D] Toolbar groups (proposed): Select · Wall / Room · Door / Window / Opening · Stairs · Built-ins and fixtures · Roof · Site · Paint and trim · Dimension / Measure · Display.
+- **UI-05** [M][D] Toolbar groups (proposed): Save · Select · Wall / Room · Door / Window / Opening · Stairs · Built-ins and fixtures · Roof · Site · Paint and trim · Dimension / Measure · Display.
 - **UI-06** [M][D] The properties pane shows the selected item, or the design's settings when nothing is selected.
 - **UI-07** [M][E] Tooltips throughout, plus a shortcut and pen reference.
 - **UI-08** [M][A] A new window opens with **one large plan view**. Side-by-side (plan and 3-D) and four-view layouts are a click away.

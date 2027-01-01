@@ -44,6 +44,7 @@ function Group(props: { label: string; children: JSX.Element }) {
 
 /** Group name, then each button's action and icon. */
 const GROUPS: [string, [string, string][]][] = [
+  ["File", [["file.save", "save"]]],
   [
     "View",
     [

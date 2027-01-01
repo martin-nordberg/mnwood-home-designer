@@ -64,7 +64,10 @@ test("Save As, Save and Open keep the design, and the title marks changes [FILE-
 
   await deleteGarage(page);
   await expect(page).toHaveTitle("• lake — Emmenwood Home Designer");
-  await page.keyboard.press("Control+s");
+  // The first button of the toolbar does the same as Ctrl+S.
+  const save = page.getByRole("toolbar", { name: "Tools" }).getByRole("button").first();
+  await expect(save).toHaveAccessibleName("Save");
+  await save.click();
   await expect(page).toHaveTitle("lake — Emmenwood Home Designer");
 
   // An empty, untouched window opens it in place.

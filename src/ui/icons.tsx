@@ -5,6 +5,7 @@ import type { JSX } from "@solidjs/web";
 
 /** Made anew for each use: an element can only be in one place. */
 const paths: Record<string, () => JSX.Element> = {
+  save: () => <path d="M3 3h11l3 3v11H3zM6.5 3v4.5h6V3M6 17v-6h8v6" />,
   wall: () => <path d="M2 7h16v6H2zM7 7v6M13 7v6" />,
   room: () => <path d="M3 4h14v12H3zM5.5 6.5h9v7h-9z" />,
   door: () => <path d="M4 17V4M4 4a13 13 0 0 1 13 13M2 17h16" />,
