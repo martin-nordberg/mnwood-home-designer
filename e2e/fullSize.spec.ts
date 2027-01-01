@@ -6,11 +6,13 @@ import { expect, test } from "@playwright/test";
 for (const [views, most, times] of [
   ["One view", 400, 9],
   // A few times are enough there, and slow ones.
-  ["Two views", 3000, 3],
+  ["Two views", 5000, 3],
 ] as const)
   test(`trial edits on a full-size site, ${views.toLowerCase()} [NFR-01, NFR-02]`, async ({
     page,
   }) => {
+    // GitHub's machine takes 2 s to draw each change, and half a minute in all.
+    test.slow();
     await page.goto("/?e2e&demo=large");
     await page.waitForFunction(() => "__mnhd" in window);
     await page.getByRole("button", { name: views }).click();
