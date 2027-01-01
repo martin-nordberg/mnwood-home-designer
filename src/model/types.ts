@@ -27,6 +27,7 @@ export type ViewId = Id;
 export type ColorId = Id;
 export type SchemeId = Id;
 export type SuiteId = Id;
+export type RoutineId = Id;
 export type FeatureId = Id;
 export type PlatformId = Id;
 
@@ -158,7 +159,30 @@ export interface Variant {
   /** Parts of the home for different people [SUITE-01]. */
   suites?: Record<SuiteId, Suite>;
   /** In the order they were saved [VIEW-09]. */
+  /** Who walks where, and how often [FLOW-03]. */
+  routines?: Record<RoutineId, Routine>;
   savedViews?: Record<ViewId, SavedView>;
+}
+
+/** Somewhere that one goes: a room, a door, or the nearest thing of a kind [FLOW-03]. */
+export type Stop =
+  | { kind: "room"; building: BuildingId; level: LevelId; id: RoomId }
+  | { kind: "door"; building: BuildingId; level: LevelId; id: OpeningId }
+  | {
+      kind: "thing";
+      /** Such as "refrigerator"; see `derive/roomContents.ts`. */
+      what: string;
+      /** In this room, while it has one. */
+      in?: { building: BuildingId; level: LevelId; id: RoomId };
+    };
+
+export interface Routine {
+  name: string;
+  /** A week. */
+  times: number;
+  stops: Stop[];
+  /** Left out of the plan and of the traffic map. */
+  hidden?: true;
 }
 
 export const SUITE_TINTS = ["blue", "rose", "green", "gold", "violet"] as const;

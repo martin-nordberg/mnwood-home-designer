@@ -450,3 +450,60 @@
   stroke: var(--plan-line);
   stroke-width: 1.2px;
 }
+
+/* Where one walks [FLOW-02, FLOW-03, FLOW-04]. */
+.plan .flow-traffic {
+  stroke: none;
+  fill: #e07a1f;
+  fill-opacity: 0.2;
+}
+
+.plan .flow-traffic.busy-2,
+.plan .flow-traffic.busy-3 {
+  fill: #d23c1e;
+  fill-opacity: 0.26;
+}
+
+.plan .flow-way {
+  color: var(--suite, var(--plan-accent));
+}
+
+.plan .flow-way > path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 1px 5px;
+}
+
+.plan .flow-way.strong > path {
+  stroke-width: 3px;
+  stroke-dasharray: none;
+}
+
+.plan .flow-way circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.plan .flow-way text {
+  fill: #ffffff;
+  stroke: none;
+  text-anchor: middle;
+  font-weight: 600;
+}
+
+.plan .flow-way .flow-tight circle {
+  fill: none;
+  stroke: #d23c1e;
+  stroke-width: 2.5px;
+}
+
+.plan .flow-way .flow-tight text {
+  fill: #d23c1e;
+  text-anchor: start;
+  paint-order: stroke;
+  stroke: var(--plan-floor);
+  stroke-width: 3px;
+}

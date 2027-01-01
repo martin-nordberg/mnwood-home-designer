@@ -24,6 +24,7 @@ import { type CabinetLibrary, createCabinetLibrary } from "./cabinetLibrary.ts";
 import { type Clipboard, createClipboard } from "./clipboard.ts";
 import { createDialogs, type Dialogs } from "./dialogs.ts";
 import { createFileOps, type FileOps } from "./files.ts";
+import { createFlow, type Flow } from "./flow.ts";
 import { createHints } from "./hints.ts";
 import { createPainter, type Painter } from "./painting.ts";
 import { createPaletteStore, type PaletteStore } from "./palettes.ts";
@@ -62,6 +63,8 @@ export interface Session {
   /** The user's own cabinets [FIX-13]. */
   cabinets: CabinetLibrary;
   painter: Painter;
+  /** Routes, routines and traffic [FLOW-02]. */
+  flow: Flow;
   /** The lines of one side of a building, while there's a 3-D view to take them from [OUT-01]. */
   /** The lines of a wall from inside its room, from its left end and the level's floor. */
   drawWall?: ((ref: WallRef) => Promise<Lines>) | undefined;
@@ -87,7 +90,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   const store = createModelStore(design);
   const ui = createUiState();
   const place = createMemo(() => placeIn(store.model(), store.variant(), ui.chosen()));
-  const base: Omit<Session, "files" | "tools" | "clipboard" | "walker" | "painter"> = {
+  const base: Omit<Session, "files" | "tools" | "clipboard" | "walker" | "painter" | "flow"> = {
     store,
     prefs,
     ui,
@@ -102,6 +105,7 @@ export function createSession(prefs: PrefsStore, design: Design = newDesign()): 
   const session = { ...base, files: createFileOps(base) } as Session;
   session.walker = createWalker(session);
   session.painter = createPainter(session);
+  session.flow = createFlow(session);
   session.tools = createToolHost(session);
   session.clipboard = createClipboard(session);
   session.problems.register("plan", () => planProblems(place().variant));

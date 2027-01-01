@@ -105,6 +105,7 @@ const TOOLS: [ToolId, string, string?, string?][] = [
   ["measure", "Measure", "M", "Measure between two points. Enter keeps it as a dimension"],
   ["section", "Section", "S", "Section: click or drag a line to cut the house open along it"],
   ["garden", "Outdoors", "Y", "Outdoors: paths, paving, beds, fences and trees on the site plan"],
+  ["route", "Routes", "Shift+G", "Routes and routines: how far one walks, and where"],
   ["walk", "Walk", "G", "Walk through the house: click where to go, drag to look around"],
 ];
 
@@ -218,6 +219,11 @@ const DEFS: Def[] = [
     id: "view.oneBuilding",
     label: "One building in elevations",
     hint: "Front, back, left and right show only the chosen building",
+  },
+  {
+    id: "view.traffic",
+    label: "Traffic map",
+    hint: "In the plan, where your daily routines walk the most",
   },
   {
     id: "view.suites",
@@ -600,6 +606,10 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   });
   bind("tools.suites", {
     run: () => void import("../ui/dialogs/suites.tsx").then((m) => m.openSuites(session)),
+  });
+  bind("view.traffic", {
+    run: () => ui.setTrafficShown(!ui.trafficShown()),
+    checked: ui.trafficShown,
   });
   bind("view.suites", {
     run: () => ui.setSuiteTints(!ui.suiteTints()),

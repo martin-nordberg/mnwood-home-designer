@@ -542,3 +542,73 @@
   box-shadow: 0 4px 12px rgb(0 0 0 / 45%);
   pointer-events: none;
 }
+
+/* Daily routines [FLOW-03]. */
+.routine {
+  padding: 6px 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.routine-head,
+.routine li,
+.routine-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.routine-head .prop-text,
+.routine li span {
+  flex: 1;
+  min-width: 0;
+}
+
+.routine ol {
+  margin: 4px 0;
+  padding: 0 0 0 6px;
+  list-style: none;
+}
+
+.routine li.gone span {
+  opacity: 0.6;
+  font-style: italic;
+}
+
+.routine .routine-small {
+  min-width: 26px;
+  padding: 2px 6px;
+}
+
+.routine-buttons {
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+
+.routine-buttons .prop-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.prop-note {
+  margin: 4px 0;
+  opacity: 0.85;
+}
+
+.prop-note.warn {
+  color: var(--warning, #d98a2b);
+}
+
+.routine-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.routine-table th {
+  text-align: left;
+  font-weight: 500;
+}
+
+.routine-table td,
+.routine-table thead th {
+  text-align: right;
+}

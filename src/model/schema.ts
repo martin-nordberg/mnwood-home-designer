@@ -529,6 +529,26 @@ const variant = v.pipe(
     buildings: v.record(id, building),
     buildingOrder: v.array(id),
     schemes: v.object({ interior: schemeSet, exterior: schemeSet }),
+    routines: v.optional(
+      v.record(
+        id,
+        v.object({
+          name: v.string(),
+          times: v.pipe(v.number(), v.minValue(0)),
+          stops: v.array(
+            v.variant("kind", [
+              v.object({ kind: v.picklist(["room", "door"]), building: id, level: id, id }),
+              v.object({
+                kind: v.literal("thing"),
+                what: v.string(),
+                in: v.optional(v.object({ building: id, level: id, id })),
+              }),
+            ]),
+          ),
+          hidden: v.optional(v.literal(true)),
+        }),
+      ),
+    ),
     suites: v.optional(v.record(id, v.object({ name: v.string(), tint: v.picklist(SUITE_TINTS) }))),
     savedViews: v.optional(v.record(id, savedView)),
   }),

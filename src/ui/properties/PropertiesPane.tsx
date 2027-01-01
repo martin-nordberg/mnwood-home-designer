@@ -49,6 +49,7 @@ import {
 import { PlatformProperties } from "./PlatformProperties.tsx";
 import { ChimneyProperties, DormerProperties } from "./RoofPartProperties.tsx";
 import { RoofEdgeProperties, RoofProperties } from "./RoofProperties.tsx";
+import { RoutesPane } from "./RoutesPane.tsx";
 import { StairProperties } from "./StairProperties.tsx";
 import { StyleFields } from "./StyleFields.tsx";
 import { TrimFields } from "./TrimFields.tsx";
@@ -72,6 +73,9 @@ export function PropertiesPane() {
       <Switch fallback={<DesignProperties />}>
         <Match when={ui.tool() === "paint"}>
           <PaintPane />
+        </Match>
+        <Match when={ui.tool() === "route"}>
+          <RoutesPane />
         </Match>
         <Match when={selection.items().length > 1}>
           <ManyProperties items={selection.items()} />

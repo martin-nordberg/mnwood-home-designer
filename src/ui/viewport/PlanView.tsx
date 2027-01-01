@@ -23,6 +23,7 @@ import { roofPath } from "../../plan/roofShapes.ts";
 import { tracingCorners } from "../../plan/tracing.ts";
 import { type Projection, project } from "../../render/projection.ts";
 import { visibleDims } from "../../tools/shared.ts";
+import { FlowShapes } from "./FlowShapes.tsx";
 import { ToolShapes } from "./ToolShapes.tsx";
 
 /** Where the building's zero is in the viewport. */
@@ -241,6 +242,7 @@ export function PlanView(props: { proj: Projection }) {
             </g>
           )}
         </Show>
+        <FlowShapes scale={at().scale} />
         <ToolShapes shapes={shapes()} scale={at().scale} />
       </PlanDrawing>
     </div>

@@ -94,6 +94,7 @@ const GROUPS: [string, [string, string][]][] = [
       ["view.look.shaded", "sun"],
       ["tool.section", "section"],
       ["tool.garden", "garden"],
+      ["tool.route", "route"],
       ["tool.walk", "walk"],
       ["view.lightTheme", "theme"],
     ],

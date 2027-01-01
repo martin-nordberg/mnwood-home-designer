@@ -32,6 +32,9 @@ const paths: Record<string, () => JSX.Element> = {
     </>
   ),
   walk: () => <path d="M10 3.4a1 1 0 1 1 0 .1M10 6v5l-3 6M10 11l3 6M6.5 9L10 7l3.5 2" />,
+  route: () => (
+    <path d="M5 17a2 2 0 1 1 .1 0M15 7a2 2 0 1 1 .1 0M7 15h5a2.500 2.500 0 0 0 0-5H8a2.500 2.500 0 0 1 0-5h5" />
+  ),
   section: () => <path d="M3 5h14M3 15h14M10 2v16" stroke-dasharray="3 2" />,
   theme: () => (
     <>

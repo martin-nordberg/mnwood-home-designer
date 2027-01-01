@@ -161,6 +161,8 @@ interface Variant {
   routines: Record<RoutineId, Routine>;                    // [FLOW-03]
   savedViews?: Record<ViewId, SavedView>;                  // [VIEW-09]
 }
+
+interface Routine { name: string; times: number /* a week */; stops: Stop[]; hidden?: true }
 ```
 
 - **Duplicating a variant** copies the `Variant` object. IDs only need to be unique within a variant, so they stay the same. That also lets two variants be compared item by item later.
@@ -592,9 +594,10 @@ One structure serves routes, walking, tight spots and the traffic map: a **walk 
 - A cell is open if it's on a floor and not in a wall, cabinet, fixture or size rectangle. Doors are open. One that's narrower than a body with some room is passed sideways, along its middle, and one with stairs across it is listed as a problem (`derive/doorway.ts`). Each cell also stores its distance to the nearest obstacle, which is the **clearance**.
 - Every stair has a grid of its own, with some of the floor before and after it, and so has the ground outside (6″ cells or larger, to 40′ round the buildings). They're linked at one place each: before and after a stair, and outside each outer door that's near the ground. So one route can climb, leave by the back door and end in the workshop.
 - A step of up to 16″ needs no stairs. In an attic, a cell needs 5′ of headroom.
-- **Routes** [FLOW-02] use A\* for a body 20″ wide, preferring some clearance, followed by pulling the path straight. The result has its length, the doors and rooms passed, and the points narrower than 3′.
-- **Routines** [FLOW-03] chain routes through named stops. A stop is a room, a door or an item (`refrigerator`), so it survives redesign. Lengths are shown for each variant.
-- **Traffic map** [FLOW-04]: each routine adds its weight to the cells near its path. The plan shows the total as a tint, with wider bands for busier paths.
+- **Routes** [FLOW-02] use A\* for a body 20″ wide, preferring some clearance, followed by pulling the path straight. The result has its length, the doors passed, and the points narrower than 3′ (`flow/tight.ts`): every 3″ along the way, the free floor straight across it. What's beside a door, or where one stops, doesn't count. The width is right to within a cell.
+- **Routines** [FLOW-03] chain routes through named stops (`flow/routines.ts`). A stop is a room, a door or a thing (`refrigerator`), so it survives redesign. Of several things of a kind, the one that's nearest to walk to counts, or the one in the room that was clicked. One that's gone is left out and shown as gone. Each routine has how often a week it happens. Lengths are shown for each variant.
+- **Traffic map** [FLOW-04] (`flow/traffic.ts`): each routine adds its times a week to the cells near its path, less the farther off, without going through walls. Lines of equal traffic make up to four bands, so a busier way is wider and darker.
+- They're worked out a moment after a change, one variant at a time, and only while the routes tool or the traffic map shows them (`app/flow.ts`). Leg by leg takes some milliseconds, so they need no worker.
 - **Room graph** [FLOW-05]: rooms joined by openings and dividers, from §7.1. It also answers the **suite** and **public/private** questions [SUITE-04, FLOW-06], such as "can the in-law suite reach the laundry without crossing the main bedrooms?" `derive/roomGraph.ts` makes it from doors, dividers and stairs; the outdoors is one of its places. Garage doors are a way too, but windows and railings aren't. **Suites** are named in the variant, and a room is in one, shared, or in none. They're set up in one dialog with all the rooms, or room by room in the properties, and the plan tints them. A suite is hinted at only if there's another: its own entrance can lead through a porch or a garage, and a range makes a room a kitchen as well as its name does. Nothing in the model limits a building to one kitchen, entrance or laundry [SUITE-01], and areas are totaled by suite and shared space [SUITE-03].
 - **Sightlines** [FLOW-07]: the area visible from a point, through doors and cased openings.
 - **Kitchen triangle** [FLOW-08]: straight distances between the fronts of sink, range (or cooktop) and refrigerator, on the plan and in the room's properties while a kitchen, or a cabinet in it, is selected. Of two sinks, the one that makes the shortest way counts (`derive/triangle.ts`).

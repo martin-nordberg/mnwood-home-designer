@@ -429,11 +429,12 @@ const inTheWay = (v: Variant): P2[][] =>
     ];
   });
 
-const grids = new WeakMap<Variant, WalkGrid>();
+const grids = new WeakMap<Variant["buildings"], { site: Variant["site"]; grid: WalkGrid }>();
 
 export function walkGrid(v: Variant): WalkGrid {
-  const hit = grids.get(v);
-  if (hit) return hit;
+  // Names, colors and routines don't change where one can walk.
+  const hit = grids.get(v.buildings);
+  if (hit?.site === v.site) return hit.grid;
   const land = landOf(v);
   const sheets: Sheet[] = [];
   const levelAt = new Map<string, number>();
@@ -535,7 +536,7 @@ export function walkGrid(v: Variant): WalkGrid {
     }
   }
   const grid = { sheets, links };
-  grids.set(v, grid);
+  grids.set(v.buildings, { site: v.site, grid });
   return grid;
 }
 

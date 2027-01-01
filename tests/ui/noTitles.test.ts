@@ -8,7 +8,7 @@ test("no element has a title of the browser's own: tooltips are data-tip [UI-07]
     const text = await Bun.file(`${root}/${file}`).text();
     // Components such as Section may have a title, which they show as a heading.
     for (const at of text.matchAll(/\stitle=["{]/g)) {
-      const tag = [...text.slice(0, at.index).matchAll(/<([A-Za-z]+)\s/g)].at(-1)?.[1] ?? "";
+      const tag = [...text.slice(0, at.index + 1).matchAll(/<([A-Za-z]+)\s/g)].at(-1)?.[1] ?? "";
       if (/^[a-z]/.test(tag)) found.push(`${file}: ${tag}`);
     }
     // The printed card in help.tsx is a page of its own, and Tooltip.tsx only mentions it.

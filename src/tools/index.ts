@@ -12,6 +12,7 @@ import { placeTool } from "./place.ts";
 import { platformTool } from "./platform.ts";
 import { roofTool } from "./roof.ts";
 import { roomTool } from "./room.ts";
+import { routeTool } from "./route.ts";
 import { scaleImageTool } from "./scaleImage.ts";
 import { sectionTool } from "./section.ts";
 import { selectTool } from "./select.ts";
@@ -40,6 +41,7 @@ export const TOOLS: Partial<Record<ToolId, ToolFactory>> = {
   scaleImage: scaleImageTool,
   section: sectionTool,
   walk: walkTool,
+  route: routeTool,
   garden: gardenTool,
   platform: platformTool,
 };

@@ -51,6 +51,8 @@ export type ToolId =
   | "measure"
   | "section"
   | "walk"
+  /** Picks routes, and stops for routines [FLOW-02]. */
+  | "route"
   /** What's outdoors, on the site plan. */
   | "garden"
   | "platform";
@@ -216,6 +218,9 @@ export interface UiState {
   /** Rooms have the color of their suite in the plan [SUITE-02]. */
   suiteTints: Accessor<boolean>;
   setSuiteTints(on: boolean): void;
+  /** Where people walk the most, in the plan [FLOW-04]. */
+  trafficShown: Accessor<boolean>;
+  setTrafficShown(on: boolean): void;
   /** The wall that's seen from inside its room [VIEW-03]. */
   wall: Accessor<WallRef | undefined>;
   setWall(ref: WallRef | undefined): void;
@@ -315,6 +320,7 @@ export function createUiState(): UiState {
   );
   const [section, setSection] = createSignal<Section>({ on: false });
   const [suiteTints, setSuiteTints] = createSignal(true);
+  const [trafficShown, setTrafficShown] = createSignal(false);
   const [wall, setWall] = createSignal<WallRef | undefined>(undefined);
   const [lightTheme, setLightTheme] = createSignal(false);
   const [prompt, setPrompt] = createSignal("");
@@ -353,6 +359,8 @@ export function createUiState(): UiState {
     section,
     suiteTints,
     setSuiteTints: (on) => setSuiteTints(on),
+    trafficShown,
+    setTrafficShown: (on) => setTrafficShown(on),
     wall,
     setWall: (ref) => setWall(() => ref),
     setSection: (c) => setSection((s) => ({ ...s, ...c })),
