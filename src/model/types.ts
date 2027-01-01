@@ -860,6 +860,10 @@ export const ROOM_USES = [
 ] as const;
 export type RoomUse = (typeof ROOM_USES)[number];
 
+/** For guests too, for the family, or for work [FLOW-06]. */
+export const PRIVACIES = ["public", "private", "service"] as const;
+export type Privacy = (typeof PRIVACIES)[number];
+
 /** What the user chose for a room. Its outline is derived from the walls (design §5.4). */
 export interface Room {
   /** A point inside, used to find the room's outline. */
@@ -881,4 +885,6 @@ export interface Room {
   cabinets?: CabinetStyle;
   /** Who it's for; rooms can be for everyone [SUITE-02]. */
   suite?: SuiteId | "shared";
+  /** Instead of what its use suggests [FLOW-06]. */
+  privacy?: Privacy;
 }

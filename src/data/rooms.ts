@@ -1,6 +1,6 @@
 /** Household names for rooms, and what they say about a room's use [DP-05, WALL-05]. */
 
-import type { RoomUse } from "../model/types.ts";
+import type { Privacy, RoomUse } from "../model/types.ts";
 
 export const ROOM_NAMES: Record<RoomUse, string> = {
   living: "Living room",
@@ -86,3 +86,33 @@ export function isPlainName(name: string, use: RoomUse): boolean {
   const base = name.replace(/ \d+$/, "");
   return base === "" || base === "Room" || (use !== "other" && base === ROOM_NAMES[use]);
 }
+
+/** Who rooms are for, until the user says otherwise [FLOW-06]. */
+export const PRIVACY: Record<RoomUse, Privacy> = {
+  living: "public",
+  dining: "public",
+  kitchen: "public",
+  hall: "public",
+  entry: "public",
+  stairs: "public",
+  library: "public",
+  porch: "public",
+  conservatory: "public",
+  other: "public",
+  bedroom: "private",
+  bath: "private",
+  closet: "private",
+  office: "private",
+  pantry: "service",
+  laundry: "service",
+  mudroom: "service",
+  utility: "service",
+  storage: "service",
+  garage: "service",
+  workshop: "service",
+};
+export const PRIVACY_NAMES: Record<Privacy, string> = {
+  public: "Public",
+  private: "Private",
+  service: "Service",
+};

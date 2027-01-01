@@ -1,6 +1,7 @@
 /** Every kind of hint. */
 
 import type { Variant } from "../model/types.ts";
+import { guestHints, routineHints } from "./flow.ts";
 import { type Hint, type HintRule, type LevelRule, levelViews } from "./hint.ts";
 import { doorHints, windowHints } from "./openings.ts";
 import { passageHints } from "./passages.ts";
@@ -27,6 +28,8 @@ const RULES: readonly HintRule[] = [
     return BY_LEVEL.flatMap((rule) => views.flatMap((l) => rule(l, v)));
   },
   suiteHints,
+  guestHints,
+  routineHints,
 ];
 
 export const hintsFor = (v: Variant): Hint[] => RULES.flatMap((rule) => rule(v));

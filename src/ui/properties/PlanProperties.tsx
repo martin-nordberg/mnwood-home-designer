@@ -12,7 +12,7 @@ import { type RoomSide, resizeRoom, setWallLength } from "../../commands/moveWal
 import { flipOpening, type OpeningChange, updateOpening } from "../../commands/openings.ts";
 import { type RoomChange, updateRoom } from "../../commands/roomEdits.ts";
 import { setDim } from "../../commands/setDim.ts";
-import { assignSuite } from "../../commands/suites.ts";
+import { assignSuite, setPrivacy } from "../../commands/suites.ts";
 import { updateTracing } from "../../commands/tracing.ts";
 import { deleteItems, updateWall, wallEnds } from "../../commands/walls.ts";
 import { USUAL_STYLE } from "../../data/cabinets.ts";
@@ -28,7 +28,7 @@ import {
 } from "../../data/openingStyles.ts";
 import { BAY, BAY_ANGLES, HEIGHTS, isDoor, isWindow, openingKind } from "../../data/openings.ts";
 import { SHUTTER_NAMES, SURROUND_NAMES } from "../../data/outside.ts";
-import { ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
+import { PRIVACY, PRIVACY_NAMES, ROOM_NAMES, SUGGESTED_NAMES } from "../../data/rooms.ts";
 import { COLOR_NAMES, sizePreset } from "../../data/sizes.ts";
 import { besideLevel } from "../../derive/beside.ts";
 import { levelDims } from "../../derive/dimensions.ts";
@@ -47,6 +47,8 @@ import {
   type Level,
   type Opening,
   type OpeningType,
+  PRIVACIES,
+  type Privacy,
   ROOM_USES,
   type SizeItem,
   type TracingImage,
@@ -163,6 +165,7 @@ export function RoomProperties(props: { item: Of<"room"> }) {
             />
           </Row>
           <SuiteRow rooms={[props.item]} />
+          <PrivacyRow rooms={[props.item]} />
           <Show when={sides()}>
             {(s) => (
               <>
@@ -923,6 +926,47 @@ const sharedKind = <T extends string>(list: T[]): T | "" =>
   list.every((v) => v === list[0]) ? (list[0] as T) : "";
 
 /** Several walls, or several openings, of one level: what they have in common [UI-06]. */
+/** Who rooms are for [FLOW-06]. */
+function PrivacyRow(props: { rooms: readonly Of<"room">[] }) {
+  const session = useContext(SessionContext);
+  const edit = useEdit();
+  const rooms = () =>
+    props.rooms.flatMap(
+      ({ building, level, id }) =>
+        session.place().variant.buildings[building]?.levels[level]?.rooms[id] ?? [],
+    );
+  const same = <T,>(all: T[]) => (new Set(all).size === 1 ? all[0] : undefined);
+  const value = () => {
+    const own = rooms().map((r) => r.privacy ?? "usual");
+    return same(own) ?? "";
+  };
+  const usual = () => {
+    const p = same(rooms().map((r) => PRIVACY[r.use]));
+    return p ? `As usual: ${PRIVACY_NAMES[p].toLowerCase()}` : "As usual";
+  };
+  return (
+    <Row
+      label="Meant for"
+      hint="Public rooms are for guests too. A hint tells if they have to cross a private one"
+    >
+      <Choice<Privacy | "usual">
+        label="Meant for"
+        value={value()}
+        options={[
+          { value: "usual", label: usual() },
+          ...PRIVACIES.map((p) => ({ value: p, label: PRIVACY_NAMES[p] })),
+        ]}
+        onChange={(p) =>
+          edit.run(setPrivacy, {
+            rooms: props.rooms.map(({ building, level, id }) => ({ building, level, id })),
+            privacy: p === "usual" ? null : p,
+          })
+        }
+      />
+    </Row>
+  );
+}
+
 /** Which suite rooms are in [SUITE-02]. */
 function SuiteRow(props: { rooms: readonly Of<"room">[] }) {
   const session = useContext(SessionContext);
@@ -1017,6 +1061,7 @@ export function ManyProperties(props: { items: readonly SelItem[] }) {
     >
       <Show when={rooms().length}>
         <SuiteRow rooms={rooms()} />
+        <PrivacyRow rooms={rooms()} />
       </Show>
       <Show when={walls().length}>
         <Row label="Kind">

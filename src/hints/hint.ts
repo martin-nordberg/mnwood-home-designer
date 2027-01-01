@@ -28,6 +28,8 @@ export const HINT_KINDS = {
   support: "Upstairs walls with nothing beneath",
   bath: "Bedrooms on a level without a bathroom",
   suite: "What suites are missing",
+  guests: "Guests who have to cross a private room",
+  routine: "Daily routines that squeeze, or can't get there",
 } as const;
 export type HintKind = keyof typeof HINT_KINDS;
 

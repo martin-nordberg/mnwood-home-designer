@@ -220,7 +220,7 @@ interface Room {
   name: string; use: RoomUse;            // 'kitchen', 'bedroom', 'hall'…
   ceiling?: number; ceilingShape: 'flat' | 'vaulted' | 'arched'; // [LEVEL-05, LEVEL-07]
   floorOffset: number; openToBelow: boolean;                      // [LEVEL-10, LEVEL-06]
-  suite?: SuiteId | 'shared'; privacy: 'public' | 'private' | 'service'; // [SUITE-02, FLOW-06]
+  suite?: SuiteId | 'shared'; privacy?: 'public' | 'private' | 'service'; // [SUITE-02, FLOW-06]
   finishes: Partial<Record<Role, FinishRef>>; trim?: RoomTrim;
 }
 ```
@@ -599,6 +599,7 @@ One structure serves routes, walking, tight spots and the traffic map: a **walk 
 - **Traffic map** [FLOW-04] (`flow/traffic.ts`): each routine adds its times a week to the cells near its path, less the farther off, without going through walls. Lines of equal traffic make up to four bands, so a busier way is wider and darker.
 - They're worked out a moment after a change, one variant at a time, and only while the routes tool or the traffic map shows them (`app/flow.ts`). Leg by leg takes some milliseconds, so they need no worker.
 - **Room graph** [FLOW-05]: rooms joined by openings and dividers, from §7.1. It also answers the **suite** and **public/private** questions [SUITE-04, FLOW-06], such as "can the in-law suite reach the laundry without crossing the main bedrooms?" `derive/roomGraph.ts` makes it from doors, dividers and stairs; the outdoors is one of its places. Garage doors are a way too, but windows and railings aren't. **Suites** are named in the variant, and a room is in one, shared, or in none. They're set up in one dialog with all the rooms, or room by room in the properties, and the plan tints them. A suite is hinted at only if there's another: its own entrance can lead through a porch or a garage, and a range makes a room a kitchen as well as its name does. Nothing in the model limits a building to one kitchen, entrance or laundry [SUITE-01], and areas are totaled by suite and shared space [SUITE-03].
+- **Public and private** [FLOW-06]: a room is public, private or for service by its use, until the user says otherwise (`derive/privacy.ts`), and the plan can tint rooms by that instead of by suite. Guests start at the front door and stay indoors. A public room that they can only get to through a private one is hinted at, and so is a house whose bathrooms are all behind bedrooms. Halls, porches and stairs aren't places one goes to, so a hall behind a bedroom is fine.
 - **Sightlines** [FLOW-07]: the area visible from a point, through doors and cased openings.
 - **Kitchen triangle** [FLOW-08]: straight distances between the fronts of sink, range (or cooktop) and refrigerator, on the plan and in the room's properties while a kitchen, or a cabinet in it, is selected. Of two sinks, the one that makes the shortest way counts (`derive/triangle.ts`).
 
@@ -631,7 +632,7 @@ Pieces carry the first two with each surface (`derive/finishes.ts`), and the ren
 
 ### 13.1 Hints
 
-Each hint comes from a small pure function in `src/hints/`, over one level with what's derived from it, or over the whole design. A hint has a kind, the items it concerns and a message [HINT-01]. They're worked out a moment after a change, never during a drag, and results go to the problems drawer with a mark of their own. A whole house takes a few milliseconds, so they need no worker; those that need routes will follow the routes there. Dismissals are stored in the design's settings by kind and item IDs, and settings switch off whole kinds, or all [HINT-02]. The "McMansion" set is separate and off by default [HINT-03].
+Each hint comes from a small pure function in `src/hints/`, over one level with what's derived from it, or over the whole design. A hint has a kind, the items it concerns and a message [HINT-01]. They're worked out a moment after a change, never during a drag, and results go to the problems drawer with a mark of their own. A whole house takes a few milliseconds, so they need no worker. Daily routines that squeeze through less than 3′, or have no way, are hinted at too; their routes are remembered until the walls change. Dismissals are stored in the design's settings by kind and item IDs, and settings switch off whole kinds, or all [HINT-02]. The "McMansion" set is separate and off by default [HINT-03].
 
 Some choices that the table in the requirements leaves open: a **tight passage** is a hall's usual width, or the space in front of floor cabinets. A **door** hits what its swing covers, and also what stands within 18″ of the doorway. A **window** is also covered by a lower roof that rises in front of it. A **span** is measured to walls, and rooms with only a line between them are one space; ceiling beams and coffers count as support. An **outer wall upstairs** can stand out up to 2′ over the wall or posts below, as a jetty does.
 

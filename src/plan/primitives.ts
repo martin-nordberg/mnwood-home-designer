@@ -15,6 +15,7 @@ import { inArea, levelGraph, roomAreas } from "../derive/levelGraph.ts";
 import { openEdges } from "../derive/openBelow.ts";
 import type { PlatformPlan } from "../derive/platforms.ts";
 import { POST_WIDTH, postsAlong } from "../derive/posts.ts";
+import { privacyOf } from "../derive/privacy.ts";
 import type { RoofPlan } from "../derive/roofs.ts";
 import { turningPoints } from "../derive/roomSides.ts";
 import type { StairPlan } from "../derive/stairs.ts";
@@ -24,6 +25,7 @@ import type {
   GroundSurface,
   ItemColor,
   Level,
+  Privacy,
   Suite,
   SuiteId,
   SuiteTint,
@@ -97,6 +99,7 @@ export type PlanStyle =
   | "lot"
   | `ground-${GroundSurface}`
   | `suite-${SuiteTint | "shared"}`
+  | `privacy-${Privacy}`
   | `item-${ItemColor}`;
 
 export type Prim = {
@@ -202,6 +205,8 @@ export interface PlanOptions {
   headroom?: Headroom;
   /** Tints the rooms by suite [SUITE-02]. */
   suites?: Record<SuiteId, Suite> | undefined;
+  /** Tints them by who they're for, instead [FLOW-06]. */
+  privacy?: boolean;
   /** Roofs with their ridges and pitches, while they're worked on. */
   roofDetail?: boolean;
 }
@@ -228,11 +233,13 @@ export function levelPrimitives(level: Level, options: PlanOptions = {}): Prim[]
     });
     if (!room) continue;
     const tint = room.suite === "shared" ? "shared" : options.suites?.[room.suite ?? ""]?.tint;
-    if (tint && options.suites)
+    if (options.privacy || (tint && options.suites))
       out.push({
         id: `${id}:suite`,
         layer: "floors",
-        style: `suite-${tint}`,
+        style: options.privacy
+          ? `privacy-${privacyOf(room)}`
+          : `suite-${tint as SuiteTint | "shared"}`,
         kind: "path",
         d: pathData(rings.flatMap(polygonOps)),
       });

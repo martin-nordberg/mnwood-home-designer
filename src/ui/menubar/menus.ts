@@ -98,6 +98,7 @@ export const MENUS: MenuDef[] = [
       "view.facingWalls",
       "view.oneBuilding",
       "view.suites",
+      "view.privacy",
       "view.traffic",
       "view.dimensions",
       "view.fullDimensions",

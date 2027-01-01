@@ -1,6 +1,6 @@
 /** Suites of rooms, such as the main home and an in-law's [SUITE-01, SUITE-02]. */
 
-import type { LevelId, RoomId, Suite, SuiteId } from "../model/types.ts";
+import type { LevelId, Privacy, RoomId, Suite, SuiteId } from "../model/types.ts";
 import { activeVariant, defineCommand } from "./command.ts";
 
 const GONE = { error: "That suite is gone." };
@@ -62,5 +62,20 @@ export const deleteSuite = defineCommand<{ id: SuiteId }>({
     for (const b of Object.values(v.buildings))
       for (const l of Object.values(b.levels))
         for (const r of Object.values(l.rooms)) if (r.suite === id) delete r.suite;
+  },
+});
+
+/** Who rooms are for; `null` is what their use suggests [FLOW-06]. */
+export const setPrivacy = defineCommand<{ rooms: RoomAt[]; privacy: Privacy | null }>({
+  id: "room.privacy",
+  label: () => "Change who a room is for",
+  apply(draft, { rooms, privacy }, ctx) {
+    const v = activeVariant(draft, ctx);
+    for (const { building, level, id } of rooms) {
+      const room = v.buildings[building]?.levels[level]?.rooms[id];
+      if (!room) continue;
+      if (privacy) room.privacy = privacy;
+      else delete room.privacy;
+    }
   },
 });

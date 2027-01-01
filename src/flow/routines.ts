@@ -8,6 +8,7 @@ import { FIXTURES } from "../data/fixtures.ts";
 import { isWindow } from "../data/openings.ts";
 import { roomAreas } from "../derive/levelGraph.ts";
 import { onWall, openingAxes, outward } from "../derive/openings.ts";
+import { frontDoor } from "../derive/privacy.ts";
 import { type Thing, thingsIn } from "../derive/roomContents.ts";
 import { OUTSIDE, roomGraph } from "../derive/roomGraph.ts";
 import { toSite } from "../derive/section.ts";
@@ -219,21 +220,6 @@ export function allStops(v: Variant): { group: string; stops: Stop[] }[] {
   ].filter((g) => g.stops.length) as { group: string; stops: Stop[] }[];
 }
 
-/** The outside door that's most likely the front one. */
-function frontDoor(v: Variant): Stop | undefined {
-  const building = v.buildingOrder.find((b) => v.buildings[b]?.kind === "house");
-  const b = building ? v.buildings[building] : undefined;
-  const level = b?.levels[b.firstFloor];
-  if (!building || !b || !level) return undefined;
-  const all = Object.entries(level.openings).flatMap(([id, o]): { id: OpeningId; n: number }[] => {
-    const out =
-      isWindow(o.type) || o.type === "garage" || o.sill > 0 ? undefined : outward(level, o);
-    return out ? [{ id, n: out[1] + (o.type === "slidingGlass" ? 2 : 0) }] : [];
-  });
-  const id = all.sort((p, q) => p.n - q.n)[0]?.id;
-  return id ? { kind: "door", building, level: b.firstFloor, id } : undefined;
-}
-
 /** What most households do, as far as the home has the rooms for it. */
 export function usualRoutines(v: Variant): Routine[] {
   const rooms = allRooms(v);
@@ -253,7 +239,8 @@ export function usualRoutines(v: Variant): Routine[] {
   };
   const thing = (what: string): Stop | undefined =>
     things.has(what) ? { kind: "thing", what } : undefined;
-  const door = frontDoor(v);
+  const front = frontDoor(v);
+  const door: Stop | undefined = front && { kind: "door", ...front };
   const beds = rooms.filter((r) => r.room.use === "bedroom");
   const main = beds.find((r) => /main|primary|owner/i.test(r.room.name)) ?? beds[0];
   const bed = main && as(main);

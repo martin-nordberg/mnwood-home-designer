@@ -30,3 +30,14 @@ test("routes, daily routines and the traffic map [FLOW-02, FLOW-03, FLOW-04]", a
   await expect(page.locator(".flow-way")).toHaveCount(0);
   await expect(page.locator(".flow-traffic.busy-1")).toHaveAttribute("d", /M/);
 });
+
+test("public and private rooms are tinted [FLOW-06]", async ({ page }) => {
+  const plan = await openPlan(page, "&demo=house");
+  await page.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.getByText("Public and private", { exact: true }).click();
+  await expect(page.locator(".plan-privacy-public")).toHaveCount(4);
+  await expect(page.locator(".plan-privacy-private")).toHaveCount(1);
+  await plan.click(28, 3);
+  await page.getByLabel("Meant for").selectOption("public");
+  await expect(page.locator(".plan-privacy-private")).toHaveCount(0);
+});

@@ -41,6 +41,7 @@ export interface PlanSheet {
   full: boolean;
   /** To tint their rooms. */
   suites?: Record<SuiteId, Suite> | undefined;
+  privacy?: boolean;
   furniture: boolean;
   date: string;
 }
@@ -116,6 +117,7 @@ export function layoutSheet(s: PlanSheet): Layout {
             platforms: s.platforms,
             headroom: s.headroom,
             suites: s.suites,
+            ...(s.privacy ? { privacy: true } : {}),
           })
         : [])
     ).filter((p) => s.furniture || !p.id.startsWith("size:"));

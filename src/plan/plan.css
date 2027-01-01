@@ -359,11 +359,13 @@
 
 /* Suites [SUITE-02]. The tints work on both papers, and in the list of suites. */
 .suite-blue,
-.plan .plan-suite-blue {
+.plan .plan-suite-blue,
+.plan .plan-privacy-public {
   --suite: #5b9bd5;
 }
 .suite-rose,
-.plan .plan-suite-rose {
+.plan .plan-suite-rose,
+.plan .plan-privacy-private {
   --suite: #d9708a;
 }
 .suite-green,
@@ -371,7 +373,8 @@
   --suite: #6bb26b;
 }
 .suite-gold,
-.plan .plan-suite-gold {
+.plan .plan-suite-gold,
+.plan .plan-privacy-service {
   --suite: #d8a93f;
 }
 .suite-violet,
@@ -383,7 +386,8 @@
   --suite: #98a2ad;
 }
 
-.plan [class*="plan-suite-"] {
+.plan [class*="plan-suite-"],
+.plan [class*="plan-privacy-"] {
   fill: var(--suite);
   fill-opacity: 0.28;
   fill-rule: evenodd;

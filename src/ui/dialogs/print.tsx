@@ -149,6 +149,7 @@ export async function openPrint(session: Session): Promise<void> {
       ...levelStairs(d.building, id),
       roofs: roofsAt(d.building, id),
       headroom: headroom(d.building, id),
+      privacy: ui.privacyTints(),
       suites: ui.suiteTints() ? variant.suites : undefined,
       chimneys: chimneysOn(d.building, id),
       platforms: platformsOn(d.building, id),

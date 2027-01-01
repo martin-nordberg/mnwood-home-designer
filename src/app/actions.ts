@@ -221,6 +221,11 @@ const DEFS: Def[] = [
     hint: "Front, back, left and right show only the chosen building",
   },
   {
+    id: "view.privacy",
+    label: "Public and private",
+    hint: "In the plan: public rooms blue, private ones rose, and service rooms gold",
+  },
+  {
     id: "view.traffic",
     label: "Traffic map",
     hint: "In the plan, where your daily routines walk the most",
@@ -606,6 +611,10 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   });
   bind("tools.suites", {
     run: () => void import("../ui/dialogs/suites.tsx").then((m) => m.openSuites(session)),
+  });
+  bind("view.privacy", {
+    run: () => ui.setPrivacyTints(!ui.privacyTints()),
+    checked: ui.privacyTints,
   });
   bind("view.traffic", {
     run: () => ui.setTrafficShown(!ui.trafficShown()),

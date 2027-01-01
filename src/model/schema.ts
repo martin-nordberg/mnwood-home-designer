@@ -27,6 +27,7 @@ import {
   OPENING_TYPES,
   PLANT_KINDS,
   PLATFORM_KINDS,
+  PRIVACIES,
   ROOM_USES,
   SASH_TYPES,
   SHUTTER_STYLES,
@@ -124,6 +125,7 @@ export const room = v.object({
   ceilingTreatment: v.optional(ceilingTreatment),
   cabinets: v.optional(cabinetStyle),
   suite: v.optional(id),
+  privacy: v.optional(v.picklist(PRIVACIES)),
 });
 
 export const opening = v.object({

@@ -218,6 +218,9 @@ export interface UiState {
   /** Rooms have the color of their suite in the plan [SUITE-02]. */
   suiteTints: Accessor<boolean>;
   setSuiteTints(on: boolean): void;
+  /** Or of who they're for [FLOW-06]. */
+  privacyTints: Accessor<boolean>;
+  setPrivacyTints(on: boolean): void;
   /** Where people walk the most, in the plan [FLOW-04]. */
   trafficShown: Accessor<boolean>;
   setTrafficShown(on: boolean): void;
@@ -320,6 +323,7 @@ export function createUiState(): UiState {
   );
   const [section, setSection] = createSignal<Section>({ on: false });
   const [suiteTints, setSuiteTints] = createSignal(true);
+  const [privacyTints, setPrivacyTints] = createSignal(false);
   const [trafficShown, setTrafficShown] = createSignal(false);
   const [wall, setWall] = createSignal<WallRef | undefined>(undefined);
   const [lightTheme, setLightTheme] = createSignal(false);
@@ -359,6 +363,8 @@ export function createUiState(): UiState {
     section,
     suiteTints,
     setSuiteTints: (on) => setSuiteTints(on),
+    privacyTints,
+    setPrivacyTints: (on) => setPrivacyTints(on),
     trafficShown,
     setTrafficShown: (on) => setTrafficShown(on),
     wall,
