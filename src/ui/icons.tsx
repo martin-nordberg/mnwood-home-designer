@@ -20,6 +20,9 @@ const paths: Record<string, () => JSX.Element> = {
   site: () => (
     <path d="M2 16c4-3 6 1 9-1s4-1 7-1M6 13V8M6 8a2.5 2.5 0 1 1 .1 0M13 12V9l2.5-2L18 9v3" />
   ),
+  garden: () => (
+    <path d="M10 18v-6M10 13c-4 0-6-2-6-4.500a3 3 0 0 1 2.300-3A3.800 3.800 0 0 1 10 2.500a3.800 3.800 0 0 1 3.700 3 3 3 0 0 1 2.300 3c0 2.500-2 4.500-6 4.500zM3 18h14" />
+  ),
   paint: () => <path d="M4 3h11v5H4zM15 5h2v5h-7v3M8.7 13h2.6v5H8.7z" />,
   walk: () => <path d="M10 3.4a1 1 0 1 1 0 .1M10 6v5l-3 6M10 11l3 6M6.5 9L10 7l3.5 2" />,
   section: () => <path d="M3 5h14M3 15h14M10 2v16" stroke-dasharray="3 2" />,

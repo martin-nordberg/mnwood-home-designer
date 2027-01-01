@@ -29,6 +29,7 @@ import {
 import { turnedPlace } from "../../tools/siteSelect.ts";
 import { MeasureInput } from "../measure/MeasureInput.tsx";
 import { CabinetStyleFields } from "./CabinetStyleFields.tsx";
+import { FeatureProperties } from "./FeatureProperties.tsx";
 import { Check, Choice, NumberField, Row, Section, TextField, useEdit } from "./fields.tsx";
 import { GroundFields } from "./GroundFields.tsx";
 import { BUILDING_NAMES } from "./labels.ts";
@@ -74,6 +75,9 @@ export function PropertiesPane() {
         </Match>
         <Match when={one("site")}>
           <SiteProperties />
+        </Match>
+        <Match when={one("feature")}>
+          {(s) => <FeatureProperties id={(s() as Extract<SelItem, { kind: "feature" }>).id} />}
         </Match>
         <Match when={building()}>{(id) => <BuildingProperties id={id()} />}</Match>
         <Match when={one("room")}>

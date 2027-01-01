@@ -12,6 +12,7 @@ import { addLevel, duplicateLevel, moveLevel } from "../commands/levels.ts";
 import { deleteChimney, deleteDormer } from "../commands/roofParts.ts";
 import { deleteRoof, updateRoof, updateRoofEdge } from "../commands/roofs.ts";
 import { updateRoom } from "../commands/roomEdits.ts";
+import { copyFeatures, deleteFeatures, updateFeature } from "../commands/site.ts";
 import { deleteStairs } from "../commands/stairs.ts";
 import {
   addBuilding,
@@ -101,6 +102,7 @@ const TOOLS: [ToolId, string, string?, string?][] = [
   ["note", "Note", "J", "Note: click where it goes, then type"],
   ["measure", "Measure", "M", "Measure between two points. Enter keeps it as a dimension"],
   ["section", "Section", "S", "Section: click or drag a line to cut the house open along it"],
+  ["garden", "Outdoors", "Y", "Outdoors: paths, paving, beds, fences and trees on the site plan"],
   ["walk", "Walk", "G", "Walk through the house: click where to go, drag to look around"],
 ];
 
@@ -383,6 +385,12 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   const { store, prefs, ui, selection, place, dialogs } = session;
   /** Where one was before going to the site. */
   let lastPlace: Partial<Place> = {};
+  const toSitePlan = () => {
+    lastPlace = place();
+    goToSite(session);
+    if (ui.activeView()?.kind !== "plan" && prefs.current().layout.viewports === "single")
+      ui.viewRequests.emit({ kind: "view", view: "plan" });
+  };
   const report = (r: { ok: boolean; error?: string }) => {
     if (r.error) ui.notify(r.error, "error");
     return r.ok;
@@ -397,7 +405,7 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   bind("file.print", {
     // Loaded on demand: it's UI, and this module also runs in unit tests.
     run: () => void import("../ui/dialogs/print.tsx").then((m) => m.openPrint(session)),
-    enabled: () => !!place().level,
+    enabled: () => !!place().level || !!place().site,
   });
   bind("file.picture", { run: () => ui.viewRequests.emit({ kind: "picture" }) });
   bind("file.saveAs", { run: () => void session.files.saveAs() });
@@ -411,7 +419,11 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
   };
   const nameable = () => {
     const s = selection.one();
-    return s?.kind === "room" || s?.kind === "note" || s?.kind === "item" || s?.kind === "roof"
+    return s?.kind === "room" ||
+      s?.kind === "note" ||
+      s?.kind === "item" ||
+      s?.kind === "roof" ||
+      s?.kind === "feature"
       ? s
       : structural();
   };
@@ -443,10 +455,20 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
       }),
     enabled: () => !!place().level,
   });
-  bind("edit.duplicate", { run: () => clipboard.duplicate(), enabled: clipboard.canCopy });
+  const features = () => selection.items().flatMap((s) => (s.kind === "feature" ? [s.id] : []));
+  bind("edit.duplicate", {
+    run: () => {
+      const ids = features().map((id): [string, string] => [id, newId()]);
+      if (!ids.length) return clipboard.duplicate();
+      if (report(store.dispatch(copyFeatures, { ids, by: [48, -48] })))
+        selection.set(ids.map(([, id]) => ({ kind: "feature", id })));
+    },
+    enabled: () => clipboard.canCopy() || features().length > 0,
+  });
   bind("edit.mirror", { run: () => clipboard.duplicate(true), enabled: clipboard.canCopy });
   bind("edit.delete", {
     run: () => {
+      if (features().length) return report(store.dispatch(deleteFeatures, { ids: features() }));
       const one = selection.one();
       if (one?.kind === "tracing") {
         const { building, level } = one;
@@ -541,6 +563,7 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
             "dormer",
             "chimney",
             "tracing",
+            "feature",
           ].includes(s.kind),
         ),
   });
@@ -587,10 +610,7 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
         const id = lastPlace.buildingId ?? place().variant.buildingOrder[0];
         return id && ui.choose(id, lastPlace.levelId);
       }
-      lastPlace = place();
-      goToSite(session);
-      if (ui.activeView()?.kind !== "plan" && prefs.current().layout.viewports === "single")
-        ui.viewRequests.emit({ kind: "view", view: "plan" });
+      toSitePlan();
     },
     checked: () => !!place().site,
   });
@@ -876,6 +896,7 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
     bind(`tool.${tool}`, {
       run: () => {
         if (tool === "select" && ui.tool() === "select") selection.clear();
+        if (tool === "garden" && !place().site) toSitePlan();
         session.tools.set(tool === "walk" && ui.tool() === "walk" ? "select" : tool);
         // There's nothing to paint in a plan.
         if (tool === "paint" && prefs.current().layout.viewports === "single")
@@ -883,7 +904,10 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
       },
       checked: () => ui.tool() === tool,
       enabled: () =>
-        tool === "select" || !!place().level || (!!place().site && ON_SITE.includes(tool)),
+        tool === "select" ||
+        tool === "garden" ||
+        !!place().level ||
+        (!!place().site && ON_SITE.includes(tool)),
     });
   }
 }
@@ -891,13 +915,19 @@ function bindBuiltIns(session: Session, { bind, get }: ActionRegistry): void {
 /** Rename a building or level, from the tree or the properties. */
 export function renameItem(
   session: Session,
-  item: { building: string; level?: string; kind?: string; id?: string },
+  item: { building?: string; level?: string; kind?: string; id?: string },
   name: string,
 ): void {
   const text = name.trim();
   if (!text) return;
   const { store, ui } = session;
   const { building, level, id } = item;
+  if (item.kind === "feature" && id) {
+    const r = store.dispatch(updateFeature, { id, change: { name: text }, label: "Rename" });
+    if (!r.ok) ui.notify(r.error, "error");
+    return;
+  }
+  if (!building) return;
   if (item.kind === "room" && level && id) {
     const r = store.dispatch(updateRoom, { building, level, id, name: text });
     if (!r.ok) ui.notify(r.error, "error");
@@ -919,7 +949,7 @@ export function renameItem(
     return;
   }
   const r = item.level
-    ? store.dispatch(updateLevel, { building: item.building, id: item.level, name: text })
-    : store.dispatch(updateBuilding, { id: item.building, name: text });
+    ? store.dispatch(updateLevel, { building, id: item.level, name: text })
+    : store.dispatch(updateBuilding, { id: building, name: text });
   if (!r.ok) ui.notify(r.error, "error");
 }

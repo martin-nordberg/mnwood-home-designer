@@ -18,11 +18,28 @@ import { WALL_NAMES } from "../properties/labels.ts";
 export function DesignTree() {
   const session = useContext(SessionContext);
   const { place } = session;
+  const features = () => Object.keys(place().variant.site.features);
   return (
     <div class="parts-tree">
       <div class="tree-head">Design</div>
       <ul class="tree">
-        <Row item={{ kind: "site" }} name="Site" current={!!place().site} />
+        <Row
+          item={{ kind: "site" }}
+          name="Site"
+          current={!!place().site}
+          count={features().length}
+          holds={(s) => s.kind === "feature"}
+        >
+          <For each={features()}>
+            {(id) => (
+              <Row
+                item={{ kind: "feature", id }}
+                name={place().variant.site.features[id]?.name ?? ""}
+                rename
+              />
+            )}
+          </For>
+        </Row>
         <For each={place().variant.buildingOrder}>{(id) => <BuildingRow id={id} />}</For>
       </ul>
     </div>
@@ -332,7 +349,7 @@ function Row(props: {
   const finish = (name: string | undefined) => {
     if (ui.renaming() !== key()) return;
     ui.setRenaming(undefined);
-    if (name !== undefined && name !== props.name && "building" in props.item)
+    if (name !== undefined && name !== props.name && props.item.kind !== "site")
       renameItem(session, props.item, name);
   };
   return (

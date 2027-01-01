@@ -6,6 +6,7 @@
 
 import { type Accessor, createSignal } from "solid-js";
 import type { PaintTarget } from "../commands/finishes.ts";
+import type { GardenChoice } from "../data/garden.ts";
 import type { Choice } from "../derive/cabinetPlaces.ts";
 import type { SchemeTrial } from "../derive/finishes.ts";
 import type { WallRef } from "../derive/wallViews.ts";
@@ -46,7 +47,9 @@ export type ToolId =
   | "furniture"
   | "measure"
   | "section"
-  | "walk";
+  | "walk"
+  /** What's outdoors, on the site plan. */
+  | "garden";
 
 /** "auto" draws exterior walls outdoors and interior ones inside a room [DP-02]. */
 export type DrawKind = "auto" | WallKind;
@@ -74,6 +77,9 @@ export interface Drawing {
   style?: Opening["style"];
   grille?: Opening["grille"];
   head?: Opening["head"];
+  /** What the outdoors tool adds, and how wide its next path is. */
+  garden: GardenChoice;
+  gardenWidth: number;
   roof: RoofStyle;
   roofPart: "roof" | "gable" | "shed" | "hip" | "chimney";
   /** The next door or window's width, if it isn't the usual one. */
@@ -274,6 +280,8 @@ export function createUiState(): UiState {
     fixture: "toilet",
     stair: "straight",
     turn: "left",
+    garden: "strip:concrete",
+    gardenWidth: 120,
     roof: "gable",
     roofPart: "roof",
   });

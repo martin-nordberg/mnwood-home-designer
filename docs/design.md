@@ -505,6 +505,8 @@ Each kind has a data entry with its usual size (`data/fixtures.ts`) and a small 
 
 - Every building goes through the same evaluation, so an outbuilding can do whatever the house can [SITE-01, SITE-02].
 - The **site plan** (**Shift Y**, or the list of buildings) is the plan view with the site's own coordinates and no level. Buildings are dragged, and turned about their middles; the gaps to the nearest ones show, and sides line up. A second click goes inside. The tree and properties work as usual (`tools/siteSelect.ts`, `plan/sitePlan.ts`) [SITE-03].
+- What's outdoors is one list, `site.features`: strips (driveways and paths) and outlines of a surface, fences and hedges, plants, and the lot. One tool draws them all (**Y**). Later ones lie on top of earlier ones and are cut out of them. Fences are made of panels that step with the ground, and equal panels share a mesh. Walking goes around fences, hedges and trunks [SITE-04 to SITE-06].
+- **Print** offers the site plan too, with the north arrow, at scales down to 1/32″ = 1′ [SITE-06].
 - A **platform** (deck, porch or balcony) is an outline at a height, attached to a level. It gets a surface, a rim, posts down to the ground, and railings on edges that aren't against a wall or steps. A roofed porch adds an ordinary `Roof` that follows the platform's outline, with columns in place of posts [SITE-07].
 
 ---

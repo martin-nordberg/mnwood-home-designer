@@ -11,4 +11,4 @@ export type PaperId = (typeof PAPERS)[number]["id"];
 export const paper = (id: PaperId) => PAPERS.find((p) => p.id === id) ?? PAPERS[0];
 
 /** Inches on paper for a foot of the building. */
-export const SCALES = [1 / 8, 3 / 16, 1 / 4, 3 / 8, 1 / 2, 1] as const;
+export const SCALES = [1 / 32, 1 / 16, 1 / 8, 3 / 16, 1 / 4, 3 / 8, 1 / 2, 1] as const;

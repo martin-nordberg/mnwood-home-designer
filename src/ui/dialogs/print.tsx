@@ -19,6 +19,7 @@ import { PAPERS, type PaperId, paper, SCALES } from "../../plan/paper.ts";
 import { svgPicture } from "../../plan/picture.tsx";
 import { printPages } from "../../plan/print.tsx";
 import { layoutSheet, type PlanSheet, type ScaleChoice, scaleName } from "../../plan/sheet.ts";
+import { sitePrims } from "../../plan/sitePlan.ts";
 import type { FaceWall } from "../../tools/wallItems.ts";
 
 interface Drawing {
@@ -28,9 +29,14 @@ interface Drawing {
   level?: Level;
   side?: Side;
   wall?: FaceWall;
+  /** Or the whole site [SITE-06]. */
+  site?: true;
 }
 const named = (d: Drawing) =>
-  `${d.building.name}, ${d.level?.name.toLowerCase() ?? d.wall?.view.name.toLowerCase() ?? `${d.side} elevation`}`;
+  d.site
+    ? "Site plan"
+    : `${d.building.name}, ${d.level?.name.toLowerCase() ?? d.wall?.view.name.toLowerCase() ?? `${d.side} elevation`}`;
+const SITE = "site";
 const wallKey = (w: WallRef) =>
   `${w.building}/${w.level}/${w.room}/${w.at.map(Math.round)}/${w.look}`;
 interface Choices {
@@ -46,7 +52,7 @@ let last: Choices = { paper: "letter", scale: "standard", dims: true, furniture:
 
 export async function openPrint(session: Session): Promise<void> {
   const { place, store, ui, dialogs } = session;
-  const { variant, buildingId } = place();
+  const { variant, buildingId, site } = place();
   const { meta, settings } = store.current();
   const drawn = ({ level }: Drawing) =>
     !!level && Object.keys(level.walls).length + Object.keys(level.notes).length > 0;
@@ -78,9 +84,11 @@ export async function openPrint(session: Session): Promise<void> {
       ...(session.drawWall ? walls : []),
     ];
   });
+  const main = variant.buildings[variant.buildingOrder[0] ?? ""];
+  if (main) drawings.push({ key: SITE, building: main, site: true });
   const mine = drawings.filter((d) => d.key.startsWith(`${buildingId}/`) && drawn(d));
   const [ticked, setTicked] = createSignal<ReadonlySet<string>>(
-    new Set([...mine.map((d) => d.key), ...(seen ? [seen] : [])]),
+    new Set([...mine.map((d) => d.key), ...(seen ? [seen] : []), ...(site ? [SITE] : [])]),
     {
       ownedWrite: true,
     },
@@ -118,6 +126,7 @@ export async function openPrint(session: Session): Promise<void> {
       date,
     };
     const { level, side } = d;
+    if (d.site) return { ...page, draw: () => sitePrims(variant), north: variant.site.north };
     if (!level)
       return {
         ...page,
@@ -160,14 +169,14 @@ export async function openPrint(session: Session): Promise<void> {
         ticked={ticked()}
         onTick={(key) => {
           const d = drawings.find((x) => x.key === key);
-          if (d && !d.level) void wanted(d);
+          if (d && !d.level && !d.site) void wanted(d);
           setTicked((old) => {
             const next = new Set(old);
             if (!next.delete(key)) next.add(key);
             return next;
           });
         }}
-        ready={(d) => !!d.level || lines().has(d.key)}
+        ready={(d) => !!d.level || !!d.site || lines().has(d.key)}
         choices={choices()}
         onChange={change}
         sheet={(d) => sheet(d, choices())}
@@ -184,7 +193,7 @@ export async function openPrint(session: Session): Promise<void> {
   const list = chosen();
   let ready: (Lines | undefined)[];
   try {
-    ready = await Promise.all(list.map((d) => (d.level ? undefined : wanted(d))));
+    ready = await Promise.all(list.map((d) => (d.level || d.site ? undefined : wanted(d))));
   } catch {
     return; // said already
   }

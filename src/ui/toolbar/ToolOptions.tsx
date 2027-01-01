@@ -4,6 +4,7 @@ import { For, Show, useContext } from "solid-js";
 import { SessionContext } from "../../app/session.ts";
 import type { Drawing, DrawKind } from "../../app/ui.ts";
 import { APPLIANCES, CABINETS, SINKS } from "../../data/cabinets.ts";
+import { GARDEN, type GardenChoice, STRIP_WIDTHS } from "../../data/garden.ts";
 import {
   GRILLE_NAMES,
   HEAD_NAMES,
@@ -71,6 +72,9 @@ export function ToolOptions() {
             <FixtureOptions chosen={ui.drawing().fixture} />
           </select>
         </label>
+      </Show>
+      <Show when={ui.tool() === "garden"}>
+        <GardenOptions />
       </Show>
       <Show when={ui.tool() === "cabinet"}>
         <CabinetOptions />
@@ -207,6 +211,54 @@ const CABINET_CHOICES: [string, [Choice, string][]][] = [
   ["Sinks", SINK_TYPES.map((s) => [`sink:${s}`, SINKS[s].name])],
   ["Appliances", APPLIANCE_TYPES.map((t) => [`appliance:${t}`, APPLIANCES[t].name])],
 ];
+
+/** Paths, beds, fences and plants [SITE-04 to SITE-06]. */
+function GardenOptions() {
+  const { ui } = useContext(SessionContext);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
+    <div class="tool-options" role="group" aria-label="Tool options">
+      <label class="place-pick">
+        <span>Add</span>
+        <select
+          aria-label="Add"
+          onChange={(e) => ui.setDrawing({ garden: e.currentTarget.value as GardenChoice })}
+        >
+          <For each={GARDEN}>
+            {([group, list]) => (
+              <optgroup label={group}>
+                <For each={list}>
+                  {([value, name]) => (
+                    <option value={value} selected={value === ui.drawing().garden}>
+                      {name}
+                    </option>
+                  )}
+                </For>
+              </optgroup>
+            )}
+          </For>
+        </select>
+      </label>
+      <Show when={ui.drawing().garden.startsWith("strip:")}>
+        <label class="place-pick">
+          <span>Width</span>
+          <select
+            aria-label="Width"
+            onChange={(e) => ui.setDrawing({ gardenWidth: Number(e.currentTarget.value) })}
+          >
+            <For each={STRIP_WIDTHS}>
+              {(w) => (
+                <option value={String(w)} selected={w === ui.drawing().gardenWidth}>
+                  {formatLength(w, "feet")}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+      </Show>
+    </div>
+  );
+}
 
 /** Cabinets, or what goes among them [FIX-01, FIX-12]. */
 function CabinetOptions() {

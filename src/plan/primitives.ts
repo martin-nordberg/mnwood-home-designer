@@ -19,7 +19,15 @@ import { turningPoints } from "../derive/roomSides.ts";
 import type { StairPlan } from "../derive/stairs.ts";
 import type { P2, RoomArea, Segment } from "../derive/wallGraph.ts";
 import { formatAbout } from "../model/format.ts";
-import type { ItemColor, Level, Suite, SuiteId, SuiteTint, WallKind } from "../model/types.ts";
+import type {
+  GroundSurface,
+  ItemColor,
+  Level,
+  Suite,
+  SuiteId,
+  SuiteTint,
+  WallKind,
+} from "../model/types.ts";
 import { readableAngle } from "../render/projection.ts";
 import { cabinetPrims } from "./cabinetShapes.ts";
 import { fixturePrims } from "./fixtureShapes.ts";
@@ -80,6 +88,11 @@ export type PlanStyle =
   /** Of what hangs on the wall. */
   | "high"
   | "faint"
+  /** On the site. */
+  | "fence"
+  | "plant"
+  | "lot"
+  | `ground-${GroundSurface}`
   | `suite-${SuiteTint | "shared"}`
   | `item-${ItemColor}`;
 

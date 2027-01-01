@@ -159,7 +159,7 @@ export function Viewports() {
         house.sync(place().variant);
         bounds = orEmpty(house.bounds());
         const v = place().variant;
-        r.setGround(house.bounds().isEmpty() ? 0 : groundOf(v) - 0.5, sunken(v));
+        r.setGround(house.bounds().isEmpty() ? 0 : groundOf(v) - 6, sunken(v));
       }
       return bounds.clone();
     };

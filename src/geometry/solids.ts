@@ -10,6 +10,7 @@ import { type LandSpec, landHeight } from "./land.ts";
 import { belowRoof } from "./roofs/mesh.ts";
 import type { P3 } from "./roofs/solve.ts";
 import { type Sweep, sweepMesh } from "./sweep.ts";
+import { type Turned, turnedMesh } from "./turned.ts";
 
 /** A roof, as far as the walls and ceilings under it are concerned, and other roofs. */
 export interface RoofBody {
@@ -95,6 +96,7 @@ export interface SolidSpec {
   /** Trim along the edges of a room. */
   sweeps?: Sweep[];
   boards?: Board[];
+  turns?: Turned[];
   /** Part of the ground: only its surface. */
   land?: LandSpec;
   roof?: RoofSolid;
@@ -126,6 +128,7 @@ export function buildSolid(k: Kernel, spec: SolidSpec): SolidMesh {
   if (spec.roof) parts.push(roof(k, spec.roof));
   if (spec.ceiling) parts.push(ceiling(k, spec.ceiling));
   if (spec.land) parts.push(ground(k, spec.land));
+  if (spec.turns) parts.push(...spec.turns.map(turnedMesh));
   if (spec.boards) parts.push(boardsMesh(spec.boards));
   if (spec.sweeps) parts.push(...spec.sweeps.map(sweepMesh));
   const joined = <A extends Float32Array | Uint8Array>(

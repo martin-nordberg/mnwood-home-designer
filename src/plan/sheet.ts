@@ -158,6 +158,8 @@ export function layoutSheet(s: PlanSheet): Layout {
 }
 
 const FRACTIONS: Record<number, string> = {
+  0.03125: "1/32",
+  0.0625: "1/16",
   0.125: "1/8",
   0.1875: "3/16",
   0.25: "1/4",

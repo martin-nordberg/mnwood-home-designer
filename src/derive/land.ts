@@ -5,8 +5,10 @@ import type { LandSpec } from "../geometry/land.ts";
 import type { Prism } from "../geometry/solids.ts";
 import { floorHeights } from "../model/levels.ts";
 import type { Building, LevelId, Variant } from "../model/types.ts";
+import { ccw, coverOf } from "./features.ts";
+import { fencePieces, plantPiece } from "./fences.ts";
 import { type Surface, surface } from "./finishes.ts";
-import { groundBy, landOf } from "./ground.ts";
+import { groundAt, groundBy, landOf } from "./ground.ts";
 import { levelGraph } from "./levelGraph.ts";
 import { type Piece, piece, r3 } from "./pieces.ts";
 import { toSite } from "./section.ts";
@@ -22,16 +24,6 @@ const STEP = 30;
 const EMBED = 6;
 
 const looks = (look: NonNullable<Surface["look"]>): Surface => ({ base: look.color, look });
-
-const turn = ([a, ...rest]: readonly P2[]): P2[] => (a ? [a, ...rest.reverse()] : []);
-/** Counter-clockwise, whichever way it was drawn. */
-export const ccw = (o: readonly P2[]): P2[] =>
-  o.reduce((sum, [x, y], i) => {
-    const [u, v] = o[(i + 1) % o.length] as P2;
-    return sum + x * v - u * y;
-  }, 0) < 0
-    ? turn(o)
-    : [...o];
 
 /** Where the buildings stand, all the way down. */
 const footprints = (v: Variant): P2[][] =>
@@ -126,7 +118,24 @@ export function landPieces(v: Variant): readonly Piece[] {
   const holes = footprints(v);
   const lowest = Math.min(0, ...land.parts.flatMap((p) => p.sides.flat()));
   const down = land.base + lowest - 30;
-  out.push(sheet("lawn", { land, add: [yard], less: holes, down }, GROUND.lawn));
+  // Each leaves room for those that were drawn later.
+  const covers = Object.entries(v.site.features).flatMap(([id, f]) =>
+    f.type === "strip" || f.type === "area" ? [{ id, f, shapes: coverOf(f) }] : [],
+  );
+  const all = covers.flatMap((c) => c.shapes);
+  out.push(sheet("lawn", { land, add: [yard], less: [...holes, ...all], down }, GROUND.lawn));
+  for (const [i, { id, f, shapes }] of covers.entries()) {
+    if (!shapes.length) continue;
+    const less = [...holes, ...covers.slice(i + 1).flatMap((c) => c.shapes)];
+    const lift = f.surface === "lawn" || f.surface === "bed" ? 0 : 0.4;
+    const p = sheet(`feature:${id}`, { land, add: shapes, less, lift }, GROUND[f.surface]);
+    out.push({ ...p, item: { kind: "feature", id } });
+  }
+  const ground = (p: P2) => groundAt(v, p);
+  for (const [id, f] of Object.entries(v.site.features)) {
+    if (f.type === "fence") out.push(...fencePieces(id, f, ground));
+    if (f.type === "plant") out.push(plantPiece(id, f, ground));
+  }
   const far = boxCorners(grow(box, FAR));
   out.push(sheet("far", { land, add: [far], less: [yard], step: 400 }, FIELD));
   out.push(...retaining(v));

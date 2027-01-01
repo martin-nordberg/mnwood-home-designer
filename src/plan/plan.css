@@ -388,3 +388,58 @@
   fill-opacity: 0.28;
   fill-rule: evenodd;
 }
+
+/* What's outdoors. The colors work on both papers. */
+.plan [class*="plan-ground-"] {
+  fill-opacity: 0.45;
+}
+
+.plan .plan-ground-asphalt {
+  fill: #55585b;
+}
+
+.plan .plan-ground-concrete {
+  fill: #bdbcb6;
+}
+
+.plan .plan-ground-gravel {
+  fill: #b8ae9c;
+}
+
+.plan .plan-ground-brick {
+  fill: #9a6250;
+}
+
+.plan .plan-ground-stone {
+  fill: #a39d90;
+}
+
+.plan .plan-ground-lawn {
+  fill: #8fa674;
+}
+
+.plan .plan-ground-bed {
+  fill: #75855a;
+}
+
+.plan .plan-ground-mulch {
+  fill: #7a5f4a;
+}
+
+.plan .plan-fence {
+  stroke: var(--plan-line);
+  stroke-width: 2px;
+}
+
+.plan .plan-plant {
+  fill: #6f9a58;
+  fill-opacity: 0.35;
+  stroke: #6f9a58;
+  stroke-width: 1.2px;
+}
+
+.plan .plan-lot {
+  stroke: var(--plan-line);
+  stroke-width: 1.5px;
+  stroke-dasharray: 18 5 4 5;
+}

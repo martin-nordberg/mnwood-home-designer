@@ -4,6 +4,7 @@ import type { ToolId } from "../app/ui.ts";
 import { cabinetTool } from "./cabinet.ts";
 import { fixtureTool } from "./fixture.ts";
 import { furnitureTool } from "./furniture.ts";
+import { gardenTool } from "./garden.ts";
 import { dimensionTool, measureTool, noteTool } from "./measure.ts";
 import { casedTool, doorTool, windowTool } from "./opening.ts";
 import { paintTool } from "./paint.ts";
@@ -38,4 +39,5 @@ export const TOOLS: Partial<Record<ToolId, ToolFactory>> = {
   scaleImage: scaleImageTool,
   section: sectionTool,
   walk: walkTool,
+  garden: gardenTool,
 };

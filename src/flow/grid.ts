@@ -6,6 +6,7 @@
 
 import { runAreas } from "../derive/cabinetShape.ts";
 import { levelChimneys } from "../derive/chimneys.ts";
+import { fenceLine, stripShapes } from "../derive/features.ts";
 import { groundAlong, groundBy, landOf } from "../derive/ground.ts";
 import { standingRoom } from "../derive/headroom.ts";
 import { levelGraph, roomAreas } from "../derive/levelGraph.ts";
@@ -364,6 +365,25 @@ function tooSteep(s: Sheet): void {
     }
 }
 
+/** Fences, hedges and the trunks of trees. */
+const inTheWay = (v: Variant): P2[][] =>
+  Object.values(v.site.features).flatMap((f) => {
+    if (f.type === "fence") {
+      const thick = f.style === "stone" ? 16 : f.style === "hedge" ? 28 : 7;
+      return stripShapes(fenceLine(f), thick);
+    }
+    if (f.type !== "plant") return [];
+    const r = f.kind === "shrub" ? f.width * 0.4 : 9;
+    return [
+      [
+        [f.x - r, f.y - r],
+        [f.x + r, f.y - r],
+        [f.x + r, f.y + r],
+        [f.x - r, f.y + r],
+      ],
+    ];
+  });
+
 const grids = new WeakMap<Variant, WalkGrid>();
 
 export function walkGrid(v: Variant): WalkGrid {
@@ -419,6 +439,7 @@ export function walkGrid(v: Variant): WalkGrid {
         if (b.stairs[id]?.drop !== undefined)
           for (const o of stairPlan(b, id)?.outline ?? [])
             fill(s, [o.map((p) => toSite(b.place, p))], Number.NaN);
+    for (const o of inTheWay(v)) fill(s, [o], Number.NaN);
     outside = sheets.push(measure(s)) - 1;
   }
   for (const [id, b] of Object.entries(v.buildings)) {
