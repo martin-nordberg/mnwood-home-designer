@@ -30,7 +30,7 @@ function Swatch(props: {
           ? `linear-gradient(135deg, ${props.color.hex} 70%, ${props.second} 70%)`
           : props.color.hex,
       }}
-      title={label()}
+      data-tip={label()}
       aria-label={label()}
       aria-pressed={props.current === props.color.id ? "true" : "false"}
       onClick={() => props.onPick(props.color)}

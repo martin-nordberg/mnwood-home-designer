@@ -48,7 +48,7 @@ export function FinishField(props: {
             <button
               type="button"
               class="side-button"
-              title="Back to the usual color"
+              data-tip="Back to the usual color"
               aria-label={`${props.label}: back to the usual color`}
               onClick={() => props.onChange({})}
             >

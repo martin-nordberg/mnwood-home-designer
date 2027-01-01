@@ -25,7 +25,7 @@ export function Splitter(props: SplitterProps) {
       aria-orientation={props.direction === "col" ? "vertical" : "horizontal"}
       aria-label={props.label}
       tabindex="0"
-      title={`${props.label}: drag to resize, double-click to hide or show`}
+      data-tip={`${props.label}: drag to resize, double-click to hide or show`}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         dragging = true;

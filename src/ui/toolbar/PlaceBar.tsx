@@ -11,7 +11,7 @@ function Pick(props: {
   onPick: (id: string) => void;
 }) {
   return (
-    <label class="place-pick" title={props.hint}>
+    <label class="place-pick" data-tip={props.hint}>
       <span>{props.label}</span>
       <select
         aria-label={props.label}

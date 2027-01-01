@@ -155,7 +155,8 @@ export function MeasureInput(props: MeasureInputProps) {
           placeholder={Number.isFinite(props.value) ? undefined : "mixed"}
           aria-label={props.label}
           aria-invalid={error() ? "true" : undefined}
-          title={error() ?? `${props.label}. A plain number is in ${kind().unit}.`}
+          aria-description={error()}
+          data-tip={error() ?? `${props.label}. A plain number is in ${kind().unit}.`}
           disabled={props.disabled}
           value={draft()}
           onInput={(e) => {
@@ -186,7 +187,7 @@ export function MeasureInput(props: MeasureInputProps) {
             type="button"
             tabindex="-1"
             aria-label={`Increase ${props.label}`}
-            title="Step up (Shift: ×10)"
+            data-tip="Step up (Shift: ×10)"
             disabled={props.disabled}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -201,7 +202,7 @@ export function MeasureInput(props: MeasureInputProps) {
             type="button"
             tabindex="-1"
             aria-label={`Decrease ${props.label}`}
-            title="Step down (Shift: ×10)"
+            data-tip="Step down (Shift: ×10)"
             disabled={props.disabled}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -217,7 +218,7 @@ export function MeasureInput(props: MeasureInputProps) {
           <select
             class="measure-picks"
             aria-label={`${props.label}: usual sizes`}
-            title="Usual sizes"
+            data-tip="Usual sizes"
             disabled={props.disabled}
             onChange={(e) => {
               const v = Number(e.currentTarget.value);

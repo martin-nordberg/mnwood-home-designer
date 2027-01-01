@@ -129,7 +129,7 @@ export function FrontEditor(props: {
         <button
           type="button"
           class="prop-button"
-          title="One above the other"
+          data-tip="One above the other"
           onClick={() => apply(splitPart(props.front, leaf().path, "rows"))}
         >
           Divide into rows
@@ -137,7 +137,7 @@ export function FrontEditor(props: {
         <button
           type="button"
           class="prop-button"
-          title="Side by side"
+          data-tip="Side by side"
           onClick={() => apply(splitPart(props.front, leaf().path, "columns"))}
         >
           Divide into columns

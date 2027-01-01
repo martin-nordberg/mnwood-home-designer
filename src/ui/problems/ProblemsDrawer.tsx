@@ -16,17 +16,17 @@ export function ProblemsTitle() {
       Problems
       <Show when={problems.all().length} fallback={<span class="badge ok">0</span>}>
         <Show when={errors()}>
-          <span class="badge error" title={`${errors()} errors`}>
+          <span class="badge error" data-tip={`${errors()} errors`}>
             {errors()}
           </span>
         </Show>
         <Show when={warnings()}>
-          <span class="badge warning" title={`${warnings()} warnings`}>
+          <span class="badge warning" data-tip={`${warnings()} warnings`}>
             {warnings()}
           </span>
         </Show>
         <Show when={hints()}>
-          <span class="badge hint" title={`${hints()} hints`}>
+          <span class="badge hint" data-tip={`${hints()} hints`}>
             {hints()}
           </span>
         </Show>
@@ -83,7 +83,7 @@ export function ProblemsDrawer() {
                         type="button"
                         class={["problem", p().severity]}
                         onClick={() => open(p())}
-                        title="Select and zoom to it"
+                        data-tip="Select and zoom to it"
                       >
                         <span class="problem-icon" aria-hidden="true">
                           {ICONS[p().severity]}
@@ -94,7 +94,7 @@ export function ProblemsDrawer() {
                         <button
                           type="button"
                           class="problem-dismiss"
-                          title="Don't show this one again"
+                          data-tip="Don't show this one again"
                           aria-label={`Dismiss: ${p().message}`}
                           onClick={() => store.dispatch(changeHints, { dismiss: p().id })}
                         >

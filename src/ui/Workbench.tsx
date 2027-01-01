@@ -16,6 +16,7 @@ import { ProblemsDrawer, ProblemsTitle } from "./problems/ProblemsDrawer.tsx";
 import { PropertiesPane } from "./properties/PropertiesPane.tsx";
 import { Shell } from "./shell/Shell.tsx";
 import { StatusBar } from "./status/StatusBar.tsx";
+import { Tooltip } from "./Tooltip.tsx";
 import { PlaceBar } from "./toolbar/PlaceBar.tsx";
 import { Toolbar } from "./toolbar/Toolbar.tsx";
 import { ToolOptions } from "./toolbar/ToolOptions.tsx";
@@ -149,6 +150,7 @@ export function Workbench() {
       <InlineEntry />
       <DialogHost />
       <Toasts />
+      <Tooltip />
     </ActionsContext>
   );
 }

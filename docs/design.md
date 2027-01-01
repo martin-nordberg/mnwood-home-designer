@@ -657,6 +657,7 @@ An assets-only Worker at `home-designer.emmenwood.com`, with the same security h
 ## 15. User interface
 
 - **Themes** [UI-02]: Emmenwood Designer's styles refer to colors by name, such as `--c-navy-900`, about 230 times, and it has some 66 fixed color values in its code. Copied UI is converted to names by **purpose** (`--surface`, `--text`, `--border`, `--accent`), with one set of values per theme. This is done **as the code is copied**, since adding it later would touch every file again.
+- **Tooltips** [UI-07] are the app's own (`ui/Tooltip.tsx`, from Emmenwood Designer): an element's `data-tip` text, after 600 ms of hovering with a mouse or pen, over dialogs too. A press, key, scroll or leaving hides it. `title` attributes aren't used, as the browser would show its own.
 - **Selector** [UI-04]: three drop-downs at the top of the drawing area: variant, building, level.
 - **Tools and keys** [UI-05, INPUT-04]: view keys as in the requirements, plus:
 

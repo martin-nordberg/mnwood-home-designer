@@ -81,7 +81,7 @@ function SideButton(props: { arrow: string; moves: string; onClick: () => void }
     <button
       type="button"
       class="side-button"
-      title={`Moves ${props.moves}. Click for the other one`}
+      data-tip={`Moves ${props.moves}. Click for the other one`}
       aria-label={`Moves ${props.moves}`}
       onClick={props.onClick}
     >

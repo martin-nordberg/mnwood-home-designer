@@ -163,7 +163,7 @@ function RecentFiles(props: { onDone: () => void }) {
             class="menu-item recent-item"
             role="menuitem"
             tabindex="-1"
-            title={r.title ? `${r.title} (${r.name})` : r.name}
+            data-tip={r.title ? `${r.title} (${r.name})` : r.name}
             onClick={() => pick(() => void files.openRecent(r))}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -230,7 +230,7 @@ export function MenuItem(props: { id: string; onDone: () => void }) {
           role="menuitem"
           aria-disabled={action().enabled() ? undefined : "true"}
           tabindex="-1"
-          title={action().hint}
+          data-tip={action().hint}
           onClick={run}
           onKeyDown={onKeyDown}
         >
@@ -244,7 +244,7 @@ export function MenuItem(props: { id: string; onDone: () => void }) {
         aria-checked={action().checked() ? "true" : "false"}
         aria-disabled={action().enabled() ? undefined : "true"}
         tabindex="-1"
-        title={action().hint}
+        data-tip={action().hint}
         onClick={run}
         onKeyDown={onKeyDown}
       >

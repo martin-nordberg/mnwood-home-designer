@@ -138,7 +138,7 @@ export function ShapeFields(props: { at: ItemAt; run: CabinetRun; unit: CabinetU
           <button
             type="button"
             class="prop-button"
-            title="Up to the ceiling, along its slope if it has one"
+            data-tip="Up to the ceiling, along its slope if it has one"
             onClick={underCeiling}
           >
             Fit under the ceiling

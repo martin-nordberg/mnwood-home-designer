@@ -88,7 +88,7 @@ function SavedViewsForm(props: { session: Session }) {
                   </button>
                   <button
                     type="button"
-                    title="Replace it with the active view as it is now"
+                    data-tip="Replace it with the active view as it is now"
                     onClick={() => setError(saveCurrentView(props.session, v().name, id()) ?? "")}
                   >
                     Update

@@ -129,18 +129,18 @@ test("menus and help work from the keyboard [UI-07]", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cabinets", exact: true })).toHaveAttribute(
-    "title",
+    "data-tip",
     /along a wall.*\(C\)/,
   );
   await expect(page.getByRole("button", { name: "Wall", exact: true })).toHaveAttribute(
-    "title",
+    "data-tip",
     /click each corner.*\(W\)/,
   );
   // Every button on the page says what it does.
   const silent = await page.evaluate(() =>
     [...document.querySelectorAll("button")]
       .filter((b) => !(b.textContent?.trim().length ?? 0) || b.textContent?.trim().length === 1)
-      .filter((b) => !b.title && !b.getAttribute("aria-label"))
+      .filter((b) => !b.getAttribute("aria-label"))
       .map((b) => b.outerHTML),
   );
   expect(silent).toEqual([]);

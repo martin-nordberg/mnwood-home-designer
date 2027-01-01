@@ -50,7 +50,7 @@ export function SchemePane(props: { side: SchemeSide }) {
               type="button"
               class={["paint-current", { chosen: set().active === id }]}
               aria-pressed={set().active === id ? "true" : "false"}
-              title="Point at it to see the house in it"
+              data-tip="Point at it to see the house in it"
               onPointerEnter={() => ui.setSchemeTrial({ side: props.side, id })}
               onPointerLeave={() => ui.setSchemeTrial(undefined)}
               onClick={() =>
@@ -69,7 +69,7 @@ export function SchemePane(props: { side: SchemeSide }) {
         <button
           type="button"
           class="prop-button"
-          title="A copy of this scheme, to change"
+          data-tip="A copy of this scheme, to change"
           onClick={() =>
             edit.run(addScheme, {
               side: props.side,

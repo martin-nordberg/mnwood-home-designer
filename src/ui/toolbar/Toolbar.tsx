@@ -25,7 +25,7 @@ function ToolButton(props: { action: string; icon: string }) {
       disabled={!a().enabled()}
       aria-pressed={a().isToggle() ? (a().checked() ? "true" : "false") : undefined}
       aria-label={a().label}
-      title={tip()}
+      data-tip={tip()}
       onClick={() => a().run()}
     >
       <Icon name={props.icon} />

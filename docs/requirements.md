@@ -216,7 +216,7 @@ Each becomes an acceptance test at the end of the phase that completes its featu
 - **UI-04** [M][D] An always-visible **selector** for the building, level and variant being edited.
 - **UI-05** [M][D] Toolbar groups (proposed): Save · Select · Wall / Room · Door / Window / Opening · Stairs · Built-ins and fixtures · Roof · Site · Paint and trim · Dimension / Measure · Display.
 - **UI-06** [M][D] The properties pane shows the selected item, or the design's settings when nothing is selected.
-- **UI-07** [M][E] Tooltips throughout, plus a shortcut and pen reference.
+- **UI-07** [M][E] Tooltips throughout, after 600 ms of hovering (the app's own, not the browser's), plus a shortcut and pen reference.
 - **UI-08** [M][A] A new window opens with **one large plan view**. Side-by-side (plan and 3-D) and four-view layouts are a click away.
 - **UI-09** [M][A] The plan is drawn **blueprint style** (light lines on navy) or as **dark lines on white**. It follows the theme unless you switch it separately [D]. Prints and exported plans are always white.
 

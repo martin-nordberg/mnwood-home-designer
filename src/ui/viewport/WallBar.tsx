@@ -14,7 +14,7 @@ export function WallBar() {
           <button
             type="button"
             aria-label="Turn left"
-            title="The next wall to the left"
+            data-tip="The next wall to the left"
             onClick={() => turnWall(session, -1)}
           >
             ‹
@@ -23,7 +23,7 @@ export function WallBar() {
           <button
             type="button"
             aria-label="Turn right"
-            title="The next wall to the right"
+            data-tip="The next wall to the right"
             onClick={() => turnWall(session, 1)}
           >
             ›

@@ -31,7 +31,7 @@ export function useEdit() {
 
 export function Row(props: { label: string; children: JSX.Element; for?: string; hint?: string }) {
   return (
-    <div class="prop-row" title={props.hint}>
+    <div class="prop-row" data-tip={props.hint}>
       <span class="prop-label">{props.label}</span>
       <div class="prop-value">{props.children}</div>
     </div>

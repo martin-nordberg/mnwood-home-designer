@@ -23,7 +23,7 @@ export function StatusBar() {
         {tools.tool().prompt() || ui.prompt()}
       </span>
       <Show when={store.dirty()}>
-        <span class="status-flag subtle" title="There are unsaved changes">
+        <span class="status-flag subtle" data-tip="There are unsaved changes">
           Unsaved
         </span>
       </Show>

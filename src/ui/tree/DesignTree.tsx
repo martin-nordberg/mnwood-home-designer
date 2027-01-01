@@ -208,7 +208,7 @@ function Eye(props: { building: BuildingId; level: LevelId; name: string }) {
     <button
       type="button"
       class={["tree-eye", { off: !shown() }]}
-      title={shown() ? "Hide this level in 3-D" : "Show this level in 3-D"}
+      data-tip={shown() ? "Hide this level in 3-D" : "Show this level in 3-D"}
       aria-label={`Show ${props.name} in 3-D`}
       aria-pressed={shown() ? "true" : "false"}
       onClick={() => ui.toggleLevel(props.building, props.level)}
@@ -350,7 +350,7 @@ function Row(props: {
             <button
               type="button"
               class="tree-name"
-              title={props.name}
+              data-tip={props.name}
               aria-pressed={selection.has(props.item) ? "true" : "false"}
               onClick={pick}
               onDblClick={() => props.rename && ui.setRenaming(key())}

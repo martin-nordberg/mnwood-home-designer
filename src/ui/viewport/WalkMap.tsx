@@ -54,7 +54,7 @@ export function WalkMap() {
     <div class="walk-map">
       <div class="walk-map-title">
         <span>{place().level?.name}</span>
-        <button type="button" title="Stop walking (Esc)" onClick={() => tools.set("select")}>
+        <button type="button" data-tip="Stop walking (Esc)" onClick={() => tools.set("select")}>
           Stop
         </button>
       </div>

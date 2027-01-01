@@ -106,7 +106,7 @@ function StairOptions() {
         </select>
       </label>
       <Show when={ui.drawing().stair === "L" || ui.drawing().stair === "U"}>
-        <label class="place-pick" title="Looking up the stairs. X changes it too">
+        <label class="place-pick" data-tip="Looking up the stairs. X changes it too">
           <span>Turns</span>
           <select
             aria-label="Turns"
@@ -156,7 +156,7 @@ function RoofOptions() {
         </select>
       </label>
       <Show when={ui.drawing().roofPart === "roof"}>
-        <label class="place-pick" title="Every edge can be changed afterwards">
+        <label class="place-pick" data-tip="Every edge can be changed afterwards">
           <span>Style</span>
           <select
             aria-label="Style"
@@ -182,7 +182,7 @@ function FurnitureOptions() {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset
     <div class="tool-options" role="group" aria-label="Tool options">
-      <label class="place-pick" title="Or drag a size of your own">
+      <label class="place-pick" data-tip="Or drag a size of your own">
         <span>Size of</span>
         <select
           aria-label="Size of"
@@ -251,7 +251,7 @@ function CabinetOptions() {
           <button
             type="button"
             class="side-button"
-            title={`Take “${c().name}” out of my cabinets`}
+            data-tip={`Take “${c().name}” out of my cabinets`}
             aria-label={`Take ${c().name} out of my cabinets`}
             onClick={() => {
               const { id, kind } = c();
@@ -305,7 +305,7 @@ function OpeningOptions() {
           </select>
         </label>
       </Show>
-      <label class="place-pick" title="Or type a number while pointing at a wall">
+      <label class="place-pick" data-tip="Or type a number while pointing at a wall">
         <span>Width</span>
         <select
           aria-label="Width"
@@ -402,7 +402,7 @@ function WallOptions() {
       {/* biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset */}
       <div class="tool-options" role="group" aria-label="Tool options">
         <Show when={ui.tool() === "room"}>
-          <label class="place-pick" title="A regular shape goes from its middle outward">
+          <label class="place-pick" data-tip="A regular shape goes from its middle outward">
             <span>Shape</span>
             <select
               aria-label="Shape"
@@ -426,7 +426,10 @@ function WallOptions() {
             </select>
           </label>
         </Show>
-        <label class="place-pick" title="Automatic: exterior walls outdoors, interior ones inside">
+        <label
+          class="place-pick"
+          data-tip="Automatic: exterior walls outdoors, interior ones inside"
+        >
           <span>Draw</span>
           <select
             aria-label="Kind of wall"
@@ -441,7 +444,7 @@ function WallOptions() {
             </For>
           </select>
         </label>
-        <label class="place-pick" title="Which part of the wall you draw (X)">
+        <label class="place-pick" data-tip="Which part of the wall you draw (X)">
           <span>By its</span>
           <select
             aria-label="Drawn by"

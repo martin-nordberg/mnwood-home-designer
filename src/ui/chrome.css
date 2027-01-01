@@ -520,3 +520,25 @@
 .list-page .room-list {
   font-size: 8pt;
 }
+
+/* Tooltips [UI-07] */
+.tooltip {
+  position: fixed;
+  inset: auto;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: 20rem;
+  margin: 0;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 45%);
+  pointer-events: none;
+}

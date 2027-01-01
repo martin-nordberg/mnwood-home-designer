@@ -361,7 +361,7 @@ function UnitProperties(props: {
                 <button
                   type="button"
                   class="prop-button"
-                  title="For this design and others: it's in the cabinet tool, under My cabinets"
+                  data-tip="For this design and others: it's in the cabinet tool, under My cabinets"
                   onClick={() => void save()}
                 >
                   Save to my cabinets…
@@ -392,7 +392,7 @@ function UnitProperties(props: {
               <button
                 type="button"
                 class="prop-button"
-                title={title}
+                data-tip={title}
                 aria-label={text.length > 1 ? text : title}
                 onClick={click}
               >

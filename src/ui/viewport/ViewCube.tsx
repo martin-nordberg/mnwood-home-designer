@@ -36,8 +36,12 @@ export function ViewCube(props: {
     props.onMenu(r.left + r.width / 2, r.top + r.height / 2);
   };
   return (
+    // biome-ignore lint/a11y/useSemanticElements: an SVG can't be a <fieldset>
     <svg
       class="view-cube"
+      role="group"
+      aria-label="View cube"
+      data-tip="View cube: click a face for that view, right-click for more"
       width={SIZE}
       height={SIZE}
       viewBox={`0 0 ${SIZE} ${SIZE}`}
@@ -46,7 +50,6 @@ export function ViewCube(props: {
         props.onMenu(e.clientX, e.clientY);
       }}
     >
-      <title>View cube</title>
       <For each={faces()}>
         {(f) => (
           // biome-ignore lint/a11y/useSemanticElements: an SVG face can't be a <button>

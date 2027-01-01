@@ -65,7 +65,7 @@ export function PaintPane() {
           <button
             type="button"
             class={["paint-current", { chosen: isAccent() }]}
-            title="The scheme's accent color: it changes with the scheme"
+            data-tip="The scheme's accent color: it changes with the scheme"
             onClick={() => ui.setBrush({ finish: ACCENT })}
           >
             <span class="swatch" style={{ background: colorOf(ACCENT, look()) ?? "" }} />
@@ -74,7 +74,7 @@ export function PaintPane() {
           <button
             type="button"
             class={["paint-current", { chosen: !!ui.brush() && !finish() }]}
-            title="Takes paint off: back to the room's color, or the scheme's"
+            data-tip="Takes paint off: back to the room's color, or the scheme's"
             onClick={() => ui.setBrush({})}
           >
             <span class="paint-name">Take paint off</span>
@@ -82,7 +82,7 @@ export function PaintPane() {
           <button
             type="button"
             class={["paint-current", { chosen: ui.sampling() }]}
-            title="Click something in the house to paint with its color"
+            data-tip="Click something in the house to paint with its color"
             aria-pressed={ui.sampling() ? "true" : "false"}
             onClick={() => ui.setSampling(!ui.sampling())}
           >
